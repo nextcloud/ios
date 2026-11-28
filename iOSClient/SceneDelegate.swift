@@ -141,7 +141,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         nkLog(debug: "Account active \(activeTblAccount.account)")
 
         // Networking Certificate
-        NCNetworking.shared.activeAccountCertificate(account: activeTblAccount.account)
+        NCNetworking.shared.activeAccountCertificate(account: activeTblAccount.account, urlBase: activeTblAccount.urlBase)
 
         Task {
             if let capabilities = await NCManageDatabase.shared.getCapabilities(account: activeTblAccount.account) {

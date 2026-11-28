@@ -106,7 +106,7 @@ class NCAccount: NSObject {
 
             // Update the account and the file context together, before starting network requests.
             controller?.account = account
-            NCNetworking.shared.activeAccountCertificate(account: account)
+            NCNetworking.shared.activeAccountCertificate(account: account, urlBase: tblAccount.urlBase)
 
             // Color
             NotificationCenter.default.postOnMainThread(name: self.global.notificationCenterChangeTheming, userInfo: ["account": account])
