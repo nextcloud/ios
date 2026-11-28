@@ -126,8 +126,7 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
 
             // Continuing without a certificate keeps servers with optional client authentication working.
             if let p12Data = self.p12Data,
-               let cert = (p12Data, self.p12Password) as? UserCertificate,
-               let pkcs12 = try? PKCS12(pkcs12Data: cert.data, password: cert.password, onIncorrectPassword: {
+               let pkcs12 = try? PKCS12(pkcs12Data: p12Data, password: self.p12Password ?? "", onIncorrectPassword: {
                    nkLog(error: "The client certificate password is incorrect.")
                }) {
                 let creds = PKCS12.urlCredential(for: pkcs12)

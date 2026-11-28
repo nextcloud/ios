@@ -5,8 +5,6 @@
 import Foundation
 import UIKit
 
-typealias UserCertificate = (data: Data, password: String)
-
 enum PKCS12Error: Error {
     case wrongPasswordError(String)
     case runtimeError(String)
