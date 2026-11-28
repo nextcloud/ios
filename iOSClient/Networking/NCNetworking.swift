@@ -340,9 +340,7 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
         guard let certificate, host.lowercased() == certificate.host else { return nil }
 
         do {
-            let pkcs12 = try PKCS12(pkcs12Data: certificate.data, password: certificate.password, onIncorrectPassword: {
-                nkLog(error: "The client certificate password is incorrect.")
-            })
+            let pkcs12 = try PKCS12(pkcs12Data: certificate.data, password: certificate.password)
 
             return PKCS12.urlCredential(for: pkcs12)
         } catch {

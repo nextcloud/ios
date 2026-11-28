@@ -21,12 +21,11 @@ class PKCS12 {
     /// - Parameters:
     ///   - pkcs12Data: the actual data we want to parse.
     ///   - password: he password required to unlock the PKCS12 data.
-    public init(pkcs12Data: Data, password: String, onIncorrectPassword: () -> Void) throws {
+    public init(pkcs12Data: Data, password: String) throws {
         let importPasswordOption: NSDictionary = [kSecImportExportPassphrase as NSString: password]
         var items: CFArray?
         let secError: OSStatus = SecPKCS12Import(pkcs12Data as NSData, importPasswordOption, &items)
         if secError == errSecAuthFailed {
-            onIncorrectPassword()
             throw PKCS12Error.wrongPasswordError("Wrong password entered")
         }
         guard let theItemsCFArray = items else { throw PKCS12Error.runtimeError("") }
