@@ -124,6 +124,7 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
 
             recordClientCertificateRequest(host: host)
 
+            // Continuing without a certificate keeps servers with optional client authentication working.
             if let p12Data = self.p12Data,
                let cert = (p12Data, self.p12Password) as? UserCertificate,
                let pkcs12 = try? PKCS12(pkcs12Data: cert.data, password: cert.password, onIncorrectPassword: {
@@ -132,7 +133,7 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
                 let creds = PKCS12.urlCredential(for: pkcs12)
                 completionHandler(URLSession.AuthChallengeDisposition.useCredential, creds)
             } else {
-                completionHandler(URLSession.AuthChallengeDisposition.cancelAuthenticationChallenge, nil)
+                completionHandler(URLSession.AuthChallengeDisposition.performDefaultHandling, nil)
             }
         } else {
             self.checkTrustedChallenge(session, didReceive: challenge, completionHandler: completionHandler)
