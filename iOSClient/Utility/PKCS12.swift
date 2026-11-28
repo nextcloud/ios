@@ -14,7 +14,7 @@ class PKCS12 {
     let label: String?
     let keyID: NSData?
     let trust: SecTrust?
-    let certChain: [SecTrust]?
+    let certChain: [SecCertificate]?
     let identity: SecIdentity?
 
     /// Creates a PKCS12 instance from a piece of data.
@@ -47,9 +47,16 @@ class PKCS12 {
             return nil
         }
 
-        // In most cases you should pass nil to the certArray parameter. You only need to supply an array of intermediate certificates if the server needs those intermediate certificates to authenticate the client. Typically this isn’t necessary because the server already has a copy of the relevant intermediate certificates.
+        var leaf: SecCertificate?
+
+        SecIdentityCopyCertificate(identity, &leaf)
+
+        let leafData = leaf.map { SecCertificateCopyData($0) as Data }
+        let intermediates = pkcs12.certChain?.filter { (SecCertificateCopyData($0) as Data) != leafData } ?? []
+
+        // Without the intermediates iOS can't chain the certificate to a CA the server accepts and sends none.
         // See https://developer.apple.com/documentation/foundation/urlcredential/1418121-init
-        return URLCredential(identity: identity, certificates: nil, persistence: .none)
+        return URLCredential(identity: identity, certificates: intermediates.isEmpty ? nil : intermediates, persistence: .none)
     }
 }
 
