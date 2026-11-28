@@ -65,6 +65,12 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
     )
     private var certificateTrustStatuses: [String: NCServerCertificateTrustStatus] = [:]
 
+    private let clientCertificateQueue = DispatchQueue(
+        label: "com.nextcloud.networking.client-certificate",
+        attributes: .concurrent
+    )
+    private var clientCertificateHosts: Set<String> = []
+
     var lastReachability: Bool = true
     var networkReachability: NKTypeReachability?
     var p12Data: Data?
@@ -114,6 +120,10 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
         }
 #else
         if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate {
+            let host = challenge.protectionSpace.host
+
+            recordClientCertificateRequest(host: host)
+
             if let p12Data = self.p12Data,
                let cert = (p12Data, self.p12Password) as? UserCertificate,
                let pkcs12 = try? PKCS12(pkcs12Data: cert.data, password: cert.password, onIncorrectPassword: {
@@ -173,6 +183,26 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
 
         certificateTrustStatusQueue.async(flags: .barrier) {
             self.certificateTrustStatuses[host.lowercased()] = status
+        }
+    }
+
+    func didRequestClientCertificate(host: String) -> Bool {
+        guard !host.isEmpty else {
+            return false
+        }
+
+        return clientCertificateQueue.sync {
+            clientCertificateHosts.contains(host.lowercased())
+        }
+    }
+
+    private func recordClientCertificateRequest(host: String) {
+        guard !host.isEmpty else {
+            return
+        }
+
+        clientCertificateQueue.async(flags: .barrier) {
+            self.clientCertificateHosts.insert(host.lowercased())
         }
     }
 

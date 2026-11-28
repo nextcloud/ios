@@ -216,7 +216,7 @@ final class NCAccountSetupModel {
     // MARK: - Server errors
 
     func recover(from error: NKError, serverURL: URL) async -> LoginFlowConfiguration.Recovery {
-        switch NCLoginServerErrorClassifier.classify(error, serverURL: serverURL) {
+        switch NCLoginServerErrorClassifier.classify(error, serverURL: serverURL, didRequestClientCertificate: NCNetworking.shared.didRequestClientCertificate) {
         case .untrustedCertificate(let host):
             certificateHost = host
 
