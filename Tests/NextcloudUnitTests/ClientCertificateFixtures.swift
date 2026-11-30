@@ -12,19 +12,35 @@ import Foundation
 enum ClientCertificateFixtures {
     static let password = "test"
 
-    /// SHA-256 of the certificate in ``legacy``.
+    /// SHA-256 of the certificate in ``legacy`` and ``modern``.
     static let fingerprint = "480eebc63da9feda95081a12a5962652ba8675156cdc48eead11998fdc76ae8c"
 
     static let renewedFingerprint = "f8617fa1b08dddbc854b70a0e5e7f3d9f37cb55feaf4fb2b7d9901f5c465fc47"
+
+    /// 1 January 2126, when the certificate in ``legacy`` and ``modern`` expires.
+    static let notValidAfter = Date(timeIntervalSince1970: 4_922_899_200)
 
     /// Encrypted with RC2 and SHA-1 (`openssl pkcs12 -legacy`), which every supported iOS version reads.
     static var legacy: Data {
         data(legacyBase64)
     }
 
+    /// Encrypted with AES-256 and PBKDF2, OpenSSL 3's default, which iOS reads from version 18 on.
+    static var modern: Data {
+        data(modernBase64)
+    }
+
     /// The same key and subject as ``legacy``, in a certificate valid from 1 June 2026; legacy encryption.
     static var renewed: Data {
         data(renewedBase64)
+    }
+
+    static var readsModernFormat: Bool {
+        if #available(iOS 18, *) {
+            return true
+        }
+
+        return false
     }
 
     private static func data(_ base64: String) -> Data {
@@ -70,6 +86,48 @@ enum ClientCertificateFixtures {
         FMnegg5nxIQ7fqr5u+K4jzyiHSSKMCUGCSqGSIb3DQEJFDEYHhYAVABlAHMAdAAgAEMAbABpAGUA
         bgB0MDkwITAJBgUrDgMCGgUABBRE0OSbZPNJKlqrhyxn55Kc4lkwyAQQnrTnV6kt2aEHPUpt8BRV
         UAICCAA=
+        """
+
+    private static let modernBase64 = """
+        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
         """
 
     private static let renewedBase64 = """
