@@ -186,7 +186,6 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
 
         let directoryCertificate = utilityFileSystem.directoryCertificates
         let host = protectionSpace.host
-        let certificateSavedPath = (directoryCertificate as NSString).appendingPathComponent("\(host).der")
 
         guard let trust = protectionSpace.serverTrust,
               let certificates = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
@@ -199,25 +198,11 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
         DispatchQueue.global(qos: .utility).async {
             self.saveX509Certificate(certificate, host: host, directoryCertificate: directoryCertificate)
 
-            let isServerTrusted = SecTrustEvaluateWithError(trust, nil)
-            let certificateCopyData = SecCertificateCopyData(certificate)
-            let data = CFDataGetBytePtr(certificateCopyData)
-            let size = CFDataGetLength(certificateCopyData)
-            let certificateData = Data(bytes: data!, count: size)
-
+            // Kept for the trust prompt, which saves it as the host's trusted certificate.
             let tmpPath = (directoryCertificate as NSString).appendingPathComponent("\(host).tmp")
-            try? certificateData.write(to: URL(fileURLWithPath: tmpPath), options: .atomic)
+            try? (SecCertificateCopyData(certificate) as Data).write(to: URL(fileURLWithPath: tmpPath), options: .atomic)
 
-            let trustStatus: NCServerCertificateTrustStatus
-
-            if isServerTrusted {
-                trustStatus = .systemTrusted
-            } else if let savedData = try? Data(contentsOf: URL(fileURLWithPath: certificateSavedPath)),
-                      savedData == certificateData {
-                trustStatus = .userTrusted
-            } else {
-                trustStatus = .untrusted
-            }
+            let trustStatus = NCServerTrust.status(of: trust, host: host, directory: directoryCertificate)
 
             self.setCertificateTrustStatus(trustStatus, for: host)
 
