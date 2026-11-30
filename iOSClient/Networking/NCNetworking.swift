@@ -65,17 +65,6 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
     )
     private var certificateTrustStatuses: [String: NCServerCertificateTrustStatus] = [:]
 
-    private let clientCertificateQueue = DispatchQueue(
-        label: "com.nextcloud.networking.client-certificate",
-        attributes: .concurrent
-    )
-    private var clientCertificateHosts: Set<String> = []
-
-    private typealias LegacyClientCertificate = (data: Data, password: String, host: String)
-
-    /// Kept as one value so a challenge never pairs one account's certificate with another account's host.
-    private var legacyClientCertificate: LegacyClientCertificate?
-
     var lastReachability: Bool = true
     var networkReachability: NKTypeReachability?
 
@@ -122,20 +111,8 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
             completionHandler(.performDefaultHandling, nil)
         }
 #else
-        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate {
-            let host = challenge.protectionSpace.host
-
-            recordClientCertificateRequest(host: host)
-
-            // Continuing without a certificate keeps servers with optional client authentication working.
-            if let credential = clientCertificateCredential(host: host) {
-                completionHandler(.useCredential, credential)
-            } else {
-                completionHandler(.performDefaultHandling, nil)
-            }
-        } else {
-            self.checkTrustedChallenge(session, didReceive: challenge, completionHandler: completionHandler)
-        }
+        // Client certificate challenges are answered by NextcloudKit from NCClientIdentity.store.
+        self.checkTrustedChallenge(session, didReceive: challenge, completionHandler: completionHandler)
 #endif
     }
 
@@ -182,26 +159,6 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
 
         certificateTrustStatusQueue.async(flags: .barrier) {
             self.certificateTrustStatuses[host.lowercased()] = status
-        }
-    }
-
-    func didRequestClientCertificate(host: String) -> Bool {
-        guard !host.isEmpty else {
-            return false
-        }
-
-        return clientCertificateQueue.sync {
-            clientCertificateHosts.contains(host.lowercased())
-        }
-    }
-
-    private func recordClientCertificateRequest(host: String) {
-        guard !host.isEmpty else {
-            return
-        }
-
-        clientCertificateQueue.async(flags: .barrier) {
-            self.clientCertificateHosts.insert(host.lowercased())
         }
     }
 
@@ -315,39 +272,6 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
         }
 
         BIO_free(mem)
-    }
-
-    func activeAccountCertificate(account: String, urlBase: String) {
-        let (data, password) = NCPreferences().getClientCertificate(account: account)
-        var certificate: LegacyClientCertificate?
-
-        if let data, let host = URL(string: urlBase)?.host?.lowercased() {
-            certificate = (data, password ?? "", host)
-        }
-
-        // Synchronous, so requests started after an account switch already see its certificate.
-        clientCertificateQueue.sync(flags: .barrier) {
-            legacyClientCertificate = certificate
-        }
-    }
-
-    /// The legacy client certificate, only for the server of the account it belongs to.
-    private func clientCertificateCredential(host: String) -> URLCredential? {
-        let certificate = clientCertificateQueue.sync {
-            legacyClientCertificate
-        }
-
-        guard let certificate, host.lowercased() == certificate.host else { return nil }
-
-        do {
-            let pkcs12 = try PKCS12(pkcs12Data: certificate.data, password: certificate.password)
-
-            return PKCS12.urlCredential(for: pkcs12)
-        } catch {
-            nkLog(error: "The client certificate could not be read, continuing without it: \(error)")
-
-            return nil
-        }
     }
 #endif
 

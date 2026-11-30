@@ -26,20 +26,16 @@ enum NCLoginServerErrorClassifier {
         NSURLErrorDNSLookupFailed
     ]
 
-    /// The server wants a client certificate, which plain http can't provide.
+    /// A failed client certificate handshake, which plain http can't fix; NextcloudKit reports -1206 after a certificate was sent as a 403.
     private static let clientCertificateErrorCodes = [
         NSURLErrorClientCertificateRequired,
         NSURLErrorClientCertificateRejected
     ]
 
-    /// The pages nginx answers with HTTP 400 when a client certificate is missing or invalid.
-    private static let nginxClientCertificateMessages = [
-        "No required SSL certificate was sent",
-        "The SSL certificate error"
-    ]
-
-    /// - Parameter didRequestClientCertificate: Whether a host asked for a client certificate, so plain http won't fix its other errors either, such as HTTP 400 from nginx.
-    static func classify(_ error: NKError, serverURL: URL, didRequestClientCertificate: (String) -> Bool = { _ in false }) -> Resolution {
+    /// - Parameter presentsCertificate: Whether a client certificate is presented to the host of a URL.
+    static func classify(_ error: NKError,
+                         serverURL: URL,
+                         presentsCertificate: (URL) -> Bool = { NCClientIdentity.store.identity(for: $0) != nil }) -> Resolution {
         if certificateErrorCodes.contains(error.errorCode), let host = serverURL.host {
             return .untrustedCertificate(host: host)
         }
@@ -49,9 +45,14 @@ enum NCLoginServerErrorClassifier {
               error.kind != .offline,
               !unknownHostErrorCodes.contains(error.errorCode),
               !error.isClientCertificateError,
-              !isClientCertificateFailure(error, serverURL: serverURL, didRequestClientCertificate: didRequestClientCertificate),
+              !clientCertificateErrorCodes.contains(error.errorCode),
               serverURL.scheme?.lowercased() == "https",
               var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else {
+            return .generic
+        }
+
+        // A TLS 1.3 server rejects a presented certificate after the handshake, which NextcloudKit can't tell from a network failure.
+        guard !presentsCertificate((error.error as? URLError)?.failingURL ?? serverURL) else {
             return .generic
         }
 
@@ -60,23 +61,5 @@ enum NCLoginServerErrorClassifier {
         guard let httpURL = components.url else { return .generic }
 
         return .insecureFallback(httpURL)
-    }
-
-    private static func isClientCertificateFailure(_ error: NKError, serverURL: URL, didRequestClientCertificate: (String) -> Bool) -> Bool {
-        if clientCertificateErrorCodes.contains(error.errorCode) {
-            return true
-        }
-
-        if error.errorCode == 400,
-           let responseData = error.responseData,
-           let body = String(data: responseData, encoding: .utf8),
-           nginxClientCertificateMessages.contains(where: { body.contains($0) }) {
-            return true
-        }
-
-        // After a redirect, a failed handshake names the host it was redirected to.
-        let failingHost = (error.error as? URLError)?.failingURL?.host
-
-        return [serverURL.host, failingHost].compactMap { $0 }.contains(where: didRequestClientCertificate)
     }
 }
