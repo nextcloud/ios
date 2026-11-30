@@ -4,6 +4,7 @@
 
 import SwiftUI
 import NextcloudKit
+import NextcloudKitUI
 
 struct NCAccountSettingsView: View {
     @ObservedObject var model: NCAccountSettingsModel
@@ -160,6 +161,22 @@ struct NCAccountSettingsView: View {
                                         .cappedFont(.body, maxDynamicType: .accessibility2)
                                         .foregroundStyle(Color(NCBrandColor.shared.textColor))
                                 }
+                            }
+                        }
+                    }
+
+                    //
+                    // Client certificate
+                    if let tblAccount = model.tblAccount, let serverURL = URL(string: tblAccount.urlBase) {
+                        NavigationLink(destination: ClientCertificateSettingsView(store: NCClientIdentity.store, account: tblAccount.account, serverURL: serverURL)) {
+                            HStack {
+                                Image(systemName: "person.badge.key")
+                                    .font(.icon())
+                                    .foregroundStyle(Color(NCBrandColor.shared.iconImageColor))
+                                    .frame(width: 26)
+                                Text(NSLocalizedString("_client_certificate_", comment: ""))
+                                    .cappedFont(.body, maxDynamicType: .accessibility2)
+                                    .foregroundStyle(Color(NCBrandColor.shared.textColor))
                             }
                         }
                     }

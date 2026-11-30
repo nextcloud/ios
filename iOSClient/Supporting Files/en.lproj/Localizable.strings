@@ -472,6 +472,7 @@
 "_certificate_pn_details_"  = "Certificate Push Notification details";
 "_certificate_view_"        = "Certificate Server";
 "_certificate_pn_view_"     = "Certificate Push Notification";
+"_client_certificate_"      = "Client certificate";
 "_save_as_scan_"            = "Save as scan";
 "_save_changes_"            = "Save changes?";
 "_modify_"                  = "Modify";
