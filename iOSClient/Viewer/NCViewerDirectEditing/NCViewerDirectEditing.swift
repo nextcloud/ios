@@ -193,6 +193,8 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         }
 
         if let url = URL(string: link) {
+            NCClientIdentity.allowEditorHosts(of: url, capabilities: database.getDataCapabilities(account: metadata.account), account: metadata.account, urlBase: session.urlBase)
+
             var request = URLRequest(url: url)
             request.addValue("true", forHTTPHeaderField: "OCS-APIRequest")
             let language = NSLocale.preferredLanguages[0] as String
@@ -641,8 +643,14 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
     // MARK: -
 
     public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let account = metadata.account
+
         DispatchQueue.global().async {
-            if let serverTrust = challenge.protectionSpace.serverTrust {
+            if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate {
+                let answer = NCClientIdentity.store.resolve(challenge, account: account)
+
+                completionHandler(answer.disposition, answer.credential)
+            } else if let serverTrust = challenge.protectionSpace.serverTrust {
                 completionHandler(Foundation.URLSession.AuthChallengeDisposition.useCredential, URLCredential(trust: serverTrust))
             } else {
                 completionHandler(URLSession.AuthChallengeDisposition.useCredential, nil)
