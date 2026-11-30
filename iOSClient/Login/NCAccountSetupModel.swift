@@ -93,6 +93,15 @@ final class NCAccountSetupModel {
             await self?.recover(from: error, serverURL: serverURL) ?? .presentError
         }
 
+        configuration.offersClientCertificateImport = true
+
+        // The in-app login page trusts the same server certificates as the app, including those trusted in the prompt.
+        let certificatesDirectory = NCUtilityFileSystem().directoryCertificates
+
+        configuration.serverTrustEvaluator = { trust, host in
+            NCServerTrust.status(of: trust, host: host, directory: certificatesDirectory) != .untrusted
+        }
+
         return configuration
     }
 
@@ -128,7 +137,8 @@ final class NCAccountSetupModel {
 
     // MARK: - Account
 
-    func addAccount(host: URL, user: String, password: String) async throws {
+    /// - Parameter clientIdentityFingerprint: The client certificate the login presented to the server.
+    func addAccount(host: URL, user: String, password: String, clientIdentityFingerprint: String?) async throws {
         guard let presenter else { return }
 
         // The setup may still be sliding in, as for the managed auto-login, while the QR code scanner stays open and closes with the setup.
@@ -137,7 +147,12 @@ final class NCAccountSetupModel {
         let controller = self.controller ?? SceneManager.shared.getController(window: UIApplication.shared.mainAppWindow)
 
         // A certificate is trusted only from the prompt in recover(from:serverURL:), never by adding the account.
-        try await NCAccount().createAccount(viewController: presenter, urlBase: host.absoluteString, user: user, password: password, controller: controller)
+        try await NCAccount().createAccount(viewController: presenter,
+                                            urlBase: host.absoluteString,
+                                            user: user,
+                                            password: password,
+                                            clientIdentityFingerprint: clientIdentityFingerprint,
+                                            controller: controller)
     }
 
     /// Publishes the accounts for other apps and logs in with the managed configuration, once.
@@ -207,7 +222,7 @@ final class NCAccountSetupModel {
                 throw NKError.urlError
             }
 
-            try await addAccount(host: host, user: user, password: password)
+            try await addAccount(host: host, user: user, password: password, clientIdentityFingerprint: NCClientIdentity.store.identity(for: host)?.fingerprint)
         } catch {
             await showErrorBanner(windowScene: presenter?.view.window?.windowScene, error: error as? NKError ?? NKError(error: error), context: .login)
         }

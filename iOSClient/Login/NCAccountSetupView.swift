@@ -26,8 +26,8 @@ struct NCAccountSetupView: View {
                                   brandImage: Image("logo"),
                                   sharedAccounts: model.sharedAccounts,
                                   userAgent: userAgent,
-                                  configuration: model.configuration) { host, name, password in
-                    try await model.addAccount(host: host, user: name, password: password)
+                                  configuration: model.configuration) { host, name, password, context in
+                    try await model.addAccount(host: host, user: name, password: password, clientIdentityFingerprint: context.clientIdentityFingerprint)
                 }
                 .onAppear {
                     model.loginDidAppear()

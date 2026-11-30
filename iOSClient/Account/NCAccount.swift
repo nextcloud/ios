@@ -39,7 +39,31 @@ class NCAccount: NSObject {
         }
     }
 
-    func createAccount(viewController: UIViewController, urlBase: String, user: String, password: String, controller: NCMainTabBarController?) async throws {
+    /// Binds the client certificate the login presented to the new account once it is stored, and drops a legacy one left by a removed account of the same name.
+    nonisolated static func adoptClientIdentity(_ fingerprint: String?,
+                                                account: String,
+                                                urlBase: String,
+                                                isAccountStored: Bool,
+                                                store: NKClientIdentityStore = NCClientIdentity.store,
+                                                preferences: NCPreferences = NCPreferences()) {
+        try? preferences.removeLegacyClientCertificate(account: account)
+
+        guard isAccountStored, let fingerprint else { return }
+
+        do {
+            guard let serverURL = URL(string: urlBase) else {
+                throw NKError.urlError
+            }
+
+            try store.bind(fingerprint, account: account, serverURL: serverURL)
+        } catch {
+            // The login attempt still presents the certificate for a day; the account settings can import it again.
+            nkLog(error: "Binding the client certificate to \(account) failed: \(error)")
+        }
+    }
+
+    /// - Parameter clientIdentityFingerprint: The client certificate the login presented to the server, bound to the account once it is stored.
+    func createAccount(viewController: UIViewController, urlBase: String, user: String, password: String, clientIdentityFingerprint: String?, controller: NCMainTabBarController?) async throws {
         nkLog(debug: "Creating account...")
 
         var urlBase = urlBase
@@ -80,8 +104,9 @@ class NCAccount: NSObject {
         NCSession.shared.appendSession(account: account, urlBase: urlBase, user: user, userId: userProfile.userId)
         await self.database.addAccountAsync(account, urlBase: urlBase, user: user, userId: userProfile.userId, password: password)
 
-        // A certificate left by a removed account of the same name must not be migrated into this one.
-        try? NCPreferences().removeLegacyClientCertificate(account: account)
+        let isAccountStored = await database.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account)) != nil
+
+        Self.adoptClientIdentity(clientIdentityFingerprint, account: account, urlBase: urlBase, isAccountStored: isAccountStored)
 
         // FPE Domains
         try? await FileProviderDomain().ensureDomainRegistered(userId: userProfile.userId,
