@@ -67,6 +67,13 @@ struct NCAccountSetupView: View {
                 model.certificateDetailsDidClose()
             }
         }
+        .sheet(isPresented: $model.isPresentingClientCertificateImport) {
+            model.clientCertificateImportDidClose()
+        } content: {
+            ClientCertificateImportView(store: NCClientIdentity.store, serverURL: model.clientCertificateServerURL, reason: model.clientCertificateImportReason) { identity in
+                model.clientCertificateImported(identity)
+            }
+        }
         .onAppear {
             // Turns to portrait right away when shown over the files in landscape.
             model.presenter?.setNeedsUpdateOfSupportedInterfaceOrientations()
@@ -74,6 +81,7 @@ struct NCAccountSetupView: View {
         .onDisappear {
             // A login must not wait for a prompt of a setup that is gone.
             model.answer(false)
+            model.clientCertificateImportDidClose()
         }
     }
 
