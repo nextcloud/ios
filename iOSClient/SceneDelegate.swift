@@ -158,16 +158,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Set up networking session for all configured accounts
         for tblAccount in NCManageDatabase.shared.getAllTableAccount() {
             // Append account to NextcloudKit shared session
-            NextcloudKit.shared.appendSession(account: tblAccount.account,
-                                              urlBase: tblAccount.urlBase,
-                                              user: tblAccount.user,
-                                              userId: tblAccount.userId,
-                                              password: NCPreferences().getPassword(account: tblAccount.account),
-                                              userAgent: userAgent,
-                                              httpMaximumConnectionsPerHost: NCBrandOptions.shared.httpMaximumConnectionsPerHost,
-                                              httpMaximumConnectionsPerHostInDownload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInDownload,
-                                              httpMaximumConnectionsPerHostInUpload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInUpload,
-                                              groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
+            NCAccount.appendNextcloudKitSession(for: tblAccount)
 
             // Perform async setup: restore capabilities and ensure file provider domain
             Task {

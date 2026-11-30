@@ -13,6 +13,32 @@ class NCAccount: NSObject {
     let global = NCGlobal.shared
     let utilityFileSystem = NCUtilityFileSystem()
 
+    /// Adds the NextcloudKit session of a stored account, or updates it when it exists.
+    static func appendNextcloudKitSession(for tblAccount: tableAccount) {
+        NextcloudKit.shared.appendSession(account: tblAccount.account,
+                                          urlBase: tblAccount.urlBase,
+                                          user: tblAccount.user,
+                                          userId: tblAccount.userId,
+                                          password: NCPreferences().getPassword(account: tblAccount.account),
+                                          userAgent: userAgent,
+                                          httpMaximumConnectionsPerHost: NCBrandOptions.shared.httpMaximumConnectionsPerHost,
+                                          httpMaximumConnectionsPerHostInDownload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInDownload,
+                                          httpMaximumConnectionsPerHostInUpload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInUpload,
+                                          groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
+    }
+
+    /// The account whose background session has this identifier; `nil` for the File Provider's shared sessions.
+    nonisolated static func account(forBackgroundSessionIdentifier identifier: String, among accounts: [String]) -> String? {
+        let nkCommon = NextcloudKit.shared.nkCommonInstance
+        let sessions = [nkCommon.identifierSessionDownloadBackground,
+                        nkCommon.identifierSessionUploadBackground,
+                        nkCommon.identifierSessionUploadBackgroundWWan]
+
+        return accounts.first { account in
+            sessions.contains { nkCommon.getSessionConfigurationIdentifier($0, account: account) == identifier }
+        }
+    }
+
     func createAccount(viewController: UIViewController, urlBase: String, user: String, password: String, controller: NCMainTabBarController?) async throws {
         nkLog(debug: "Creating account...")
 
