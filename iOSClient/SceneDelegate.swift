@@ -70,6 +70,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         print("-----------------------------------------")
         #endif
 
+        let isFirstLaunch = lastVersion == nil
+
         if lastVersion != versionApp {
             // Suspending Database for blocked the realm access (better be sure 100%)
             isSuspendingDatabaseOperation = true
@@ -78,15 +80,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 isSuspendingDatabaseOperation = false
                 maintenanceMode = false
                 // Start App
-                self.startNextcloud(scene: scene, withActivateSceneForAccount: true)
+                self.startNextcloud(scene: scene, withActivateSceneForAccount: true, isFirstLaunch: isFirstLaunch)
             }))
             window?.makeKeyAndVisible()
         } else {
-            self.startNextcloud(scene: scene, withActivateSceneForAccount: false)
+            self.startNextcloud(scene: scene, withActivateSceneForAccount: false, isFirstLaunch: isFirstLaunch)
         }
     }
 
-    private func startNextcloud(scene: UIScene, withActivateSceneForAccount activateSceneForAccount: Bool) {
+    /// - Parameter isFirstLaunch: Whether the app group has no data yet, as after a new install.
+    private func startNextcloud(scene: UIScene, withActivateSceneForAccount activateSceneForAccount: Bool, isFirstLaunch: Bool) {
         // iOS also connects scenes when it launches the app in the background (background
         // tasks, URLSession events, location). The app stays in background mode then, so
         // upload results are written to the database directly instead of waiting for a flush
@@ -140,6 +143,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             //
             if !isHostingUnitTests {
                 NCPreferences().removeAll()
+
+                // Keychain items outlive an uninstall; certificates kept for a signed-out account's server stay.
+                if isFirstLaunch {
+                    do {
+                        try NCClientIdentity.store.removeAll()
+                    } catch {
+                        nkLog(error: "Removing the client certificates failed: \(error)")
+                    }
+                }
             }
 
             passcodeWindow?.hide()

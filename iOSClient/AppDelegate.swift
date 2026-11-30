@@ -312,6 +312,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
         NCPreferences().removeAll()
 
+        do {
+            try NCClientIdentity.store.removeAll()
+        } catch {
+            nkLog(error: "Removing the client certificates failed: \(error)")
+        }
+
 #if DEBUG
         // Let UI tests observe the completed reset before terminating the process themselves.
         if isUiTestingEnabled,
