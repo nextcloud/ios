@@ -80,6 +80,9 @@ class NCAccount: NSObject {
         NCSession.shared.appendSession(account: account, urlBase: urlBase, user: user, userId: userProfile.userId)
         await self.database.addAccountAsync(account, urlBase: urlBase, user: user, userId: userProfile.userId, password: password)
 
+        // A certificate left by a removed account of the same name must not be migrated into this one.
+        try? NCPreferences().removeLegacyClientCertificate(account: account)
+
         // FPE Domains
         try? await FileProviderDomain().ensureDomainRegistered(userId: userProfile.userId,
                                                                  user: "\(user)",
@@ -201,6 +204,7 @@ class NCAccount: NSObject {
         NCPreferences().setPassword(account: account, password: nil)
         NCPreferences().clearAllKeysEndToEnd(account: account)
         NCPreferences().clearAllKeysPushNotification(account: account)
+        try? NCPreferences().removeLegacyClientCertificate(account: account)
         // Remove Account Server in Error
         NCNetworking.shared.removeServerErrorAccount(account)
         // Stop offering the account to other apps

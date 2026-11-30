@@ -670,6 +670,23 @@ final class NCPreferences: NSObject {
         setPushNotificationDeviceIdentifierSignature(account: account, deviceIdentifierSignature: nil)
     }
 
+    // MARK: - Legacy client certificates
+
+    /// The PKCS #12 file and password older versions stored for the account; throws when the keychain can't be read, e.g. before the first unlock.
+    func legacyClientCertificate(account: String) throws -> (data: Data, password: String?)? {
+        guard let data = try keychain.getData("ClientCertificateData" + account) else { return nil }
+
+        let password = try keychain.get("ClientCertificatePassword" + account)
+
+        return (data, password)
+    }
+
+    func removeLegacyClientCertificate(account: String) throws {
+        // The file first, as a password left alone is never read.
+        try keychain.remove("ClientCertificateData" + account)
+        try keychain.remove("ClientCertificatePassword" + account)
+    }
+
     // MARK: - Albums
 
     func setAutoUploadAlbumIds(account: String, albumIds: [String]) {

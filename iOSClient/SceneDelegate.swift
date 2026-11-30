@@ -21,6 +21,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private let global = NCGlobal.shared
     private let alreadyMigratedMultiDomains = UserDefaults.standard.bool(forKey: NCGlobal.shared.udMigrationMultiDomains)
 
+    /// Unit tests run in the app and share its keychain, so the launch must not clear it under them.
+    private var isHostingUnitTests: Bool {
+#if DEBUG
+        return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+#else
+        return false
+#endif
+    }
+
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = (scene as? UIWindowScene) else {
             return
@@ -122,7 +131,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             //
             // NO account found, start with the Login
             //
-            NCPreferences().removeAll()
+            if !isHostingUnitTests {
+                NCPreferences().removeAll()
+            }
+
             passcodeWindow?.hide()
             passcodeWindow = nil
 
@@ -139,6 +151,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                                      activeTblAccount: tableAccount,
                                      withActivateSceneForAccount activateSceneForAccount: Bool) {
         nkLog(debug: "Account active \(activeTblAccount.account)")
+
+        NCLegacyClientCertificateMigration.start(accounts: NCManageDatabase.shared.getAllTableAccount())
 
         Task {
             if let capabilities = await NCManageDatabase.shared.getCapabilities(account: activeTblAccount.account) {
