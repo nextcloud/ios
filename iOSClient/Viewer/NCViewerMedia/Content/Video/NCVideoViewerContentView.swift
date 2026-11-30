@@ -40,6 +40,7 @@ struct NCVideoViewerContentView: View {
     @State var hasRequestedPlayback = false
     @State var isLaunchingPlayback = false
     @State private var resolvedPlaybackURL: URL?
+    @State private var presentsClientCertificate = false
     @State private var isDownloadingPlayback = false
     @State private var playbackDownloadTask: Task<Void, Never>?
     @State private var loadGeneration = UUID()
@@ -180,7 +181,7 @@ private extension NCVideoViewerContentView {
             return
         }
 
-        if requiresUserTrustedCertificateDownload {
+        if requiresDownloadBeforePlayback {
             guard downloadVideo != nil,
                   !isDownloadingPlayback else {
                 return
@@ -226,7 +227,7 @@ private extension NCVideoViewerContentView {
             failedView(errorMessage)
         } else if !hasRequestedPlayback {
             if case .failed(let message) = playback.engine,
-               !requiresUserTrustedCertificateDownload {
+               !requiresDownloadBeforePlayback {
                 failedView(message)
             } else if shouldHideCoverDuringAutomaticLocalPlayback {
                 // Local auto-advance should not briefly expose the underlying
@@ -362,7 +363,7 @@ private extension NCVideoViewerContentView {
             return false
         }
 
-        if requiresUserTrustedCertificateDownload {
+        if requiresDownloadBeforePlayback {
             return isDownloadingPlayback
         }
 
@@ -378,7 +379,7 @@ private extension NCVideoViewerContentView {
             return false
         }
 
-        if requiresUserTrustedCertificateDownload {
+        if requiresDownloadBeforePlayback {
             return downloadVideo != nil && !isDownloadingPlayback
         }
 
@@ -406,7 +407,7 @@ private extension NCVideoViewerContentView {
 
         isLaunchingPlayback = true
 
-        if requiresUserTrustedCertificateDownload {
+        if requiresDownloadBeforePlayback {
             downloadAndPlayVideo()
             return
         }
@@ -557,8 +558,9 @@ private extension NCVideoViewerContentView {
 
         hasRequestedPlayback = false
         resolvedPlaybackURL = url
+        presentsClientCertificate = NCClientIdentity.store.identity(for: url, account: metadata.account) != nil
 
-        if requiresUserTrustedCertificateDownload(for: url) {
+        if requiresDownloadBeforePlayback(for: url) {
             playback.stopIfCurrent(ocId: metadata.ocId)
             return
         }
@@ -582,19 +584,19 @@ private extension NCVideoViewerContentView {
     }
 }
 
-// MARK: - User-Trusted Certificate Download
+// MARK: - Download Before Playback
 
 private extension NCVideoViewerContentView {
-    var requiresUserTrustedCertificateDownload: Bool {
+    var requiresDownloadBeforePlayback: Bool {
         guard localURL == nil,
               let resolvedPlaybackURL else {
             return false
         }
 
-        return requiresUserTrustedCertificateDownload(for: resolvedPlaybackURL)
+        return requiresDownloadBeforePlayback(for: resolvedPlaybackURL)
     }
 
-    func requiresUserTrustedCertificateDownload(for url: URL) -> Bool {
+    func requiresDownloadBeforePlayback(for url: URL) -> Bool {
         guard !url.isFileURL else {
             return false
         }
@@ -609,9 +611,12 @@ private extension NCVideoViewerContentView {
         ]
         .compactMap { $0 }
 
-        return hosts.contains { host in
-            NCNetworking.shared.requiresUserTrustedCertificate(for: host)
+        if hosts.contains(where: { NCNetworking.shared.requiresUserTrustedCertificate(for: $0) }) {
+            return true
         }
+
+        // AVPlayer and VLC can't present a client certificate; checked once the URL resolves, as it reads the keychain.
+        return presentsClientCertificate
     }
 
     @MainActor
