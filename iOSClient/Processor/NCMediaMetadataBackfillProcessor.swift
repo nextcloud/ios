@@ -190,8 +190,9 @@ final class NCMediaMetadataBackfillProcessor {
             return .completed(account: account.account, processed: processed, inserted: inserted, updated: updated)
         }
 
+        // Compare time intervals: `Date >=` crashes on early iOS 27.2 betas (weak back-deployed symbol).
         if let previousCursorDate,
-           cursorDate >= previousCursorDate {
+           cursorDate.timeIntervalSinceReferenceDate >= previousCursorDate.timeIntervalSinceReferenceDate {
             return .failed(
                 account: account.account,
                 processed: processed,
