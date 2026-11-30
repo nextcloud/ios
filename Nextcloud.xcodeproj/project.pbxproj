@@ -1068,6 +1068,14 @@
 		F7EFA47825ADBA500083159A /* NCViewerProviderContextMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7EFA47725ADBA500083159A /* NCViewerProviderContextMenu.swift */; };
 		F7F1FB9D2E27CE7200C79E20 /* NCNetworking.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A9EE523796C6F0044CFCE /* NCNetworking.swift */; };
 		F7F1FB9E2E27CE7200C79E20 /* NCNetworking.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A9EE523796C6F0044CFCE /* NCNetworking.swift */; };
+		0A47CBAAE7E9D0B02CAFD7AF /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
+		48B00E5914D3682E764EEF24 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
+		6121C7EB80978E30DBB837A9 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
+		AC67D431711D7BE48CB1F798 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
+		ADB881ACC6D0CDCA04252EA9 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
+		B7C9EAFDE1AE7222586E98DA /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
+		DD70F4191C8AEAC7EB72399F /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
+		E43CDBA5E5FE61C2BBE908B6 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
 		F7F3E58E2D3BB65600A32B14 /* NCNetworking+Recommendations.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F3E58A2D3BB65000A32B14 /* NCNetworking+Recommendations.swift */; };
 		F7F563042E15762B00631A11 /* MigrationMultiDomains.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F562FF2E15761500631A11 /* MigrationMultiDomains.swift */; };
 		F7F623B52A5EF4D30022D3D4 /* Gzip in Frameworks */ = {isa = PBXBuildFile; productRef = F7F623B42A5EF4D30022D3D4 /* Gzip */; };
@@ -1762,6 +1770,7 @@
 		F75A64AB307DFC370059B78E /* NCOfflineNavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCOfflineNavigationController.swift; sourceTree = "<group>"; };
 		F75A64AD307DFC490059B78E /* NCTrashNavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTrashNavigationController.swift; sourceTree = "<group>"; };
 		F75A9EE523796C6F0044CFCE /* NCNetworking.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NCNetworking.swift; sourceTree = "<group>"; };
+		CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientIdentity.swift; sourceTree = "<group>"; };
 		F75B91E21ECAE17800199C96 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		F75B91F71ECAE26300199C96 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		F75B923D1ECAE55E00199C96 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -2833,6 +2842,7 @@
 				4463A0C1300D000100A00001 /* NCAutoUploadKnownFiles.swift */,
 				F77BC3EC293E528A005F2B08 /* NCConfigServer.swift */,
 				F75A9EE523796C6F0044CFCE /* NCNetworking.swift */,
+				CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */,
 				F70898662EDDB39300EF85BD /* NCNetworking+TransferDelegate.swift */,
 				F76341172EBE0BB80056F538 /* NCNetworking+NextcloudKitDelegate.swift */,
 				F7327E1F2B73A42F00A462C7 /* NCNetworking+Download.swift */,
@@ -4738,6 +4748,7 @@
 				F782FDC424E6933900666099 /* NCUtility.swift in Sources */,
 				F7E250002FE1000000000002 /* NCDocumentEditorSupport.swift in Sources */,
 				F74B6D9B2A7E239A00F03C5F /* NCManageDatabase+Chunk.swift in Sources */,
+				ADB881ACC6D0CDCA04252EA9 /* NCClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4858,6 +4869,7 @@
 				F763413A2EBE5DAB0056F538 /* FileProviderEnumerator.swift in Sources */,
 				F760A48A2FE95D06001B212E /* NCTransferDelegateDispatcher.swift in Sources */,
 				F763412F2EBE255B0056F538 /* NCNetworking+NextcloudKitDelegate.swift in Sources */,
+				E43CDBA5E5FE61C2BBE908B6 /* NCClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4966,6 +4978,7 @@
 				F76B3CCF1EAE01BD00921AC9 /* NCBrand.swift in Sources */,
 				F72944F32A84246400246839 /* NCEndToEndMetadataV2.swift in Sources */,
 				F7BAADCC1ED5A87C00B7EAD4 /* NCManageDatabase.swift in Sources */,
+				AC67D431711D7BE48CB1F798 /* NCClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5042,6 +5055,7 @@
 				F72FD3B6297ED49A00075D28 /* NCManageDatabase+E2EE.swift in Sources */,
 				F783030128B4C49700B84583 /* UIImage+Extension.swift in Sources */,
 				F72EA95428B7BABA00C88F0C /* FilesWidgetProvider.swift in Sources */,
+				0A47CBAAE7E9D0B02CAFD7AF /* NCClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5082,6 +5096,7 @@
 				F76882392C0DD230001CF441 /* NCPreferences.swift in Sources */,
 				A1E2EE010000000000000006 /* NCEndToEndKeySet.swift in Sources */,
 				F77DD6AC2C5CC093009448FB /* NCSession.swift in Sources */,
+				6121C7EB80978E30DBB837A9 /* NCClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5552,6 +5567,7 @@
 				F711A4DC2AF92CAE00095DD8 /* NCUtility+Date.swift in Sources */,
 				F7BDC1D5300F440A00C5D9FA /* NCManageDatabase+MediaPreviewBackfill.swift in Sources */,
 				AF4BF61E27562B3F0081CEEF /* NCManageDatabase+Activity.swift in Sources */,
+				B7C9EAFDE1AE7222586E98DA /* NCClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5632,6 +5648,7 @@
 				F77DD6AA2C5CC093009448FB /* NCSession.swift in Sources */,
 				F760A48E2FE95D06001B212E /* NCTransferDelegateDispatcher.swift in Sources */,
 				F7A8D73628F17E1A008BBE1C /* NCManageDatabase+Activity.swift in Sources */,
+				48B00E5914D3682E764EEF24 /* NCClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5675,6 +5692,7 @@
 				F793E7B1304161BD00F011FE /* NCEndToEndKeySet.swift in Sources */,
 				F70CAC7B30408EB200CCCB7F /* NCGlobal.swift in Sources */,
 				F76BED82306D13D5002E1442 /* NCLocalDatabaseMigrator.swift in Sources */,
+				DD70F4191C8AEAC7EB72399F /* NCClientIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

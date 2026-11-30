@@ -48,6 +48,7 @@ enum NCLoginServerErrorClassifier {
         guard error.kind != .cancelled,
               error.kind != .offline,
               !unknownHostErrorCodes.contains(error.errorCode),
+              !error.isClientCertificateError,
               !isClientCertificateFailure(error, serverURL: serverURL, didRequestClientCertificate: didRequestClientCertificate),
               serverURL.scheme?.lowercased() == "https",
               var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else {

@@ -62,8 +62,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
         // Setup Networking
         //
-        NextcloudKit.shared.setup(groupIdentifier: NCBrandOptions.shared.capabilitiesGroup,
-                                  delegate: NCNetworking.shared)
+        NCClientIdentity.setupNextcloudKit(delegate: NCNetworking.shared)
         NCNetworking.shared.setupTransferDelegate()
 
         NextcloudKit.configureLogger(

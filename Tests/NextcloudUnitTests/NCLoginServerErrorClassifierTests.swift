@@ -80,6 +80,13 @@ struct NCLoginServerErrorClassifierTests {
         #expect(NCLoginServerErrorClassifier.classify(error, serverURL: httpsURL) == .generic)
     }
 
+    @Test("Other failures NextcloudKit attributes to the client certificate are shown", arguments: [NSURLErrorSecureConnectionFailed, NSURLErrorNetworkConnectionLost, 400])
+    func clientCertificateErrorKind(errorCode: Int) {
+        for kind in [NKError.Kind.clientCertificateRequired, .clientCertificateRejected] {
+            #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode, kind: kind), serverURL: httpsURL) == .generic)
+        }
+    }
+
     @Test("Failures over http are shown")
     func httpFailure() {
         let httpURL = URL(string: "http://cloud.example.com/")!

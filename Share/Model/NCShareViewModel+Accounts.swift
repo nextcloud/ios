@@ -60,7 +60,7 @@ extension NCShareViewModel {
                 showAlert(description: "_no_active_account_") { [weak self] in self?.cancel(with: .noAccount) }
                 return
             }
-            NextcloudKit.shared.setup(groupIdentifier: NCBrandOptions.shared.capabilitiesGroup, delegate: NCNetworking.shared)
+            NCClientIdentity.setupNextcloudKit(delegate: NCNetworking.shared)
             NextcloudKit.shared.appendSession(account: tblAccount.account,
                                               urlBase: tblAccount.urlBase,
                                               user: tblAccount.user,

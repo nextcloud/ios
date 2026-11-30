@@ -63,7 +63,7 @@ final class BackgroundUploadExtension: PHBackgroundResourceUploadJobExtension {
             logLevel: NCBrandOptions.shared.disable_log ? .disabled : NCPreferences().log,
             logDirectory: NCPreferences.sharedLogDirectory
         )
-        NextcloudKit.shared.setup(groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
+        NCClientIdentity.setupNextcloudKit()
         isDatabaseAvailable = NCManageDatabase.shared.openRealm()
 
         if isDatabaseAvailable {
