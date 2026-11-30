@@ -113,10 +113,10 @@ jobs:
             const sleep = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000));
 
             // GitHub's secondary rate limit answers 403 with a retry-after header; wait and try again.
-            const graphql = async (text, variables) => {
+            const retrying = async request => {
               for (let attempt = 1; ; attempt += 1) {
                 try {
-                  return await github.graphql(text, variables);
+                  return await request();
                 } catch (error) {
                   if (error.status !== 403 || !/secondary rate limit/i.test(error.message) || attempt === 5) throw error;
 
@@ -132,7 +132,7 @@ jobs:
             let cursor = null;
 
             do {
-              const { repository } = await graphql(query, { owner, repo, cursor });
+              const { repository } = await retrying(() => github.graphql(query, { owner, repo, cursor }));
               issues.push(...repository.issues.nodes);
               cursor = repository.issues.pageInfo.hasNextPage ? repository.issues.pageInfo.endCursor : null;
             } while (cursor);
@@ -149,7 +149,7 @@ jobs:
 
             const isMaintainer = async login => {
               if (!maintainers.has(login)) {
-                const maintainer = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: login })
+                const maintainer = await retrying(() => github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: login }))
                   .then(({ data }) => ['admin', 'maintain', 'write', 'triage'].includes(data.role_name) || ['admin', 'write'].includes(data.permission), () => false);
 
                 maintainers.set(login, maintainer);
@@ -194,7 +194,7 @@ jobs:
             for (const issue of issues.filter(isStale)) {
               if (!await waiting(issue)) continue;
 
-              const { repository } = await graphql(markersQuery, { owner, repo, number: issue.number });
+              const { repository } = await retrying(() => github.graphql(markersQuery, { owner, repo, number: issue.number }));
               const comments = repository.issue.comments.nodes;
 
               // Read again just before acting, so a reply posted while the scan ran is not missed.
