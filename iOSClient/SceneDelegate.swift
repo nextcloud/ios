@@ -20,6 +20,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var widgetOpenTask: Task<Void, Never>?
     private let global = NCGlobal.shared
     private let alreadyMigratedMultiDomains = UserDefaults.standard.bool(forKey: NCGlobal.shared.udMigrationMultiDomains)
+    private static var hasFinishedClientIdentityRemovals = false
 
     /// Unit tests run in the app and share its keychain, so the launch must not clear it under them.
     private var isHostingUnitTests: Bool {
@@ -102,6 +103,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if activeTblAccount == nil {
             NCManageDatabase.shared.restoreTableAccountFromFile()
             activeTblAccount = NCManageDatabase.shared.getActiveTableAccount()
+        }
+
+        // Once per launch, as another window may be in the middle of a remote wipe.
+        if !Self.hasFinishedClientIdentityRemovals {
+            Self.hasFinishedClientIdentityRemovals = true
+            NCAccount.finishClientIdentityRemovals(accounts: NCManageDatabase.shared.getAllTableAccount().map(\.account))
         }
 
         // Activation singleton

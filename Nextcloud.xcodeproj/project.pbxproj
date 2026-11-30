@@ -192,6 +192,7 @@
 		16A6642E8FFDA5DBF964473B /* NCClientIdentityKeychainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9800E3C5EAB2F1A462FE5154 /* NCClientIdentityKeychainTests.swift */; };
 		AFA5434C0DF3B6357C5304E1 /* NCServerTrustTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 287B71B1FE7EFEE8DD2C779F /* NCServerTrustTests.swift */; };
 		B729F4B779B02547D6161D43 /* NCAccountClientIdentityBindingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 177E163A4ECBB6E1AB37114C /* NCAccountClientIdentityBindingTests.swift */; };
+		E925C584C938F7C4B3625D20 /* NCAccountClientIdentityRemovalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DFF69492F55D06E0BA03D8E /* NCAccountClientIdentityRemovalTests.swift */; };
 		B4E53A6C802E7B5B1017FFC5 /* AuthenticationChallengeSenderStub.swift in Sources */ = {isa = PBXBuildFile; fileRef = C958548C4F28DA6EFFA2A582 /* AuthenticationChallengeSenderStub.swift */; };
 		CB3666201AF7550816B5CD6A /* NCContextMenuComment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8932E90EC4278026D86CCCC9 /* NCContextMenuComment.swift */; };
 		D56DFFE5D5014F66A7C9FED0 /* PasscodeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6C501EF1104A6A8569D9C1 /* PasscodeUITests.swift */; };
@@ -1100,6 +1101,7 @@
 		F7FDFF6D2E437E55000D7688 /* NCAccountSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7FDFF562E437E55000D7688 /* NCAccountSettingsModel.swift */; };
 		F7FDFF6E2E437E55000D7688 /* NCAccountSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7FDFF572E437E55000D7688 /* NCAccountSettingsView.swift */; };
 		F7FDFF6F2E437E55000D7688 /* NCAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7FDFF592E437E55000D7688 /* NCAccount.swift */; };
+		27EA961C0F1293D2085BB910 /* NCAccountClientIdentityRemoval.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA15F48025044F3689A5E72A /* NCAccountClientIdentityRemoval.swift */; };
 		F7FF2CB12842159500EBB7A1 /* NCSectionHeader.xib in Resources */ = {isa = PBXBuildFile; fileRef = F7FF2CB02842159500EBB7A1 /* NCSectionHeader.xib */; };
 		F7FFFCA22FB300600015441E /* NCAssistantSharedTextStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7FFFC9D2FB300440015441E /* NCAssistantSharedTextStore.swift */; };
 /* End PBXBuildFile section */
@@ -1527,6 +1529,7 @@
 		9800E3C5EAB2F1A462FE5154 /* NCClientIdentityKeychainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientIdentityKeychainTests.swift; sourceTree = "<group>"; };
 		287B71B1FE7EFEE8DD2C779F /* NCServerTrustTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCServerTrustTests.swift; sourceTree = "<group>"; };
 		177E163A4ECBB6E1AB37114C /* NCAccountClientIdentityBindingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccountClientIdentityBindingTests.swift; sourceTree = "<group>"; };
+		9DFF69492F55D06E0BA03D8E /* NCAccountClientIdentityRemovalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccountClientIdentityRemovalTests.swift; sourceTree = "<group>"; };
 		C958548C4F28DA6EFFA2A582 /* AuthenticationChallengeSenderStub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationChallengeSenderStub.swift; sourceTree = "<group>"; };
 		D5B6AA7727200C7200D49C24 /* NCActivityTableViewCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCActivityTableViewCell.swift; sourceTree = "<group>"; };
 		DCCD8BFC693B6BB556D97C47 /* NCLoginAppConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCLoginAppConfigTests.swift; sourceTree = "<group>"; };
@@ -2155,6 +2158,7 @@
 		F7FDFF562E437E55000D7688 /* NCAccountSettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccountSettingsModel.swift; sourceTree = "<group>"; };
 		F7FDFF572E437E55000D7688 /* NCAccountSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccountSettingsView.swift; sourceTree = "<group>"; };
 		F7FDFF592E437E55000D7688 /* NCAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccount.swift; sourceTree = "<group>"; };
+		EA15F48025044F3689A5E72A /* NCAccountClientIdentityRemoval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccountClientIdentityRemoval.swift; sourceTree = "<group>"; };
 		F7FF2CB02842159500EBB7A1 /* NCSectionHeader.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = NCSectionHeader.xib; sourceTree = "<group>"; };
 		F7FFFC9D2FB300440015441E /* NCAssistantSharedTextStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAssistantSharedTextStore.swift; sourceTree = "<group>"; };
 		F902B24E44354B6D9F329F12 /* NCPasscodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCPasscodeView.swift; sourceTree = "<group>"; };
@@ -2386,6 +2390,7 @@
 				9800E3C5EAB2F1A462FE5154 /* NCClientIdentityKeychainTests.swift */,
 				287B71B1FE7EFEE8DD2C779F /* NCServerTrustTests.swift */,
 				177E163A4ECBB6E1AB37114C /* NCAccountClientIdentityBindingTests.swift */,
+				9DFF69492F55D06E0BA03D8E /* NCAccountClientIdentityRemovalTests.swift */,
 				C958548C4F28DA6EFFA2A582 /* AuthenticationChallengeSenderStub.swift */,
 				AC13ADAF2026101300000001 /* NCMediaAdaptiveLayoutViewTests.swift */,
 				C0DEDA7E30C1000100A00001 /* NCAutoUploadDateTests.swift */,
@@ -3995,6 +4000,7 @@
 				F7FDFF552E437E55000D7688 /* Account Request */,
 				F7FDFF582E437E55000D7688 /* Account Settings */,
 				F7FDFF592E437E55000D7688 /* NCAccount.swift */,
+				EA15F48025044F3689A5E72A /* NCAccountClientIdentityRemoval.swift */,
 				F34E1AD52ECB935E00FA10C3 /* StatusMessage */,
 				F7EFC0CB256BF89300461AAD /* UserStatus */,
 			);
@@ -4830,6 +4836,7 @@
 				16A6642E8FFDA5DBF964473B /* NCClientIdentityKeychainTests.swift in Sources */,
 				AFA5434C0DF3B6357C5304E1 /* NCServerTrustTests.swift in Sources */,
 				B729F4B779B02547D6161D43 /* NCAccountClientIdentityBindingTests.swift in Sources */,
+				E925C584C938F7C4B3625D20 /* NCAccountClientIdentityRemovalTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5524,6 +5531,7 @@
 				F7FDFF6D2E437E55000D7688 /* NCAccountSettingsModel.swift in Sources */,
 				F7FDFF6E2E437E55000D7688 /* NCAccountSettingsView.swift in Sources */,
 				F7FDFF6F2E437E55000D7688 /* NCAccount.swift in Sources */,
+				27EA961C0F1293D2085BB910 /* NCAccountClientIdentityRemoval.swift in Sources */,
 				F75A64A8307DFC090059B78E /* NCSharesNavigationController.swift in Sources */,
 				F769454822E9F20D000A798A /* NCShareNetworking.swift in Sources */,
 				F749B64A297B0CBB00087535 /* NCManageDatabase+Share.swift in Sources */,

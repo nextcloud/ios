@@ -179,7 +179,7 @@ class NCAccount: NSObject {
         }
     }
 
-    func deleteAccount(_ account: String, wipe: Bool = true) async {
+    func deleteAccount(_ account: String, wipe: Bool = true, clientIdentity: NCAccountClientIdentityRemoval = .delete) async {
         UIApplication.shared.allSceneSessionDestructionExceptFirst()
         let tblAccount = await database.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account))
 
@@ -230,10 +230,45 @@ class NCAccount: NSObject {
         NCPreferences().clearAllKeysEndToEnd(account: account)
         NCPreferences().clearAllKeysPushNotification(account: account)
         try? NCPreferences().removeLegacyClientCertificate(account: account)
+
+        switch clientIdentity {
+        case .delete:
+            Self.unbindClientIdentity(account: account, deleteIdentity: true)
+        case .keepForServer:
+            Self.unbindClientIdentity(account: account, deleteIdentity: false)
+        case .deferred:
+            // Finished at the next launch if the app ends before the caller removes it.
+            NCPreferences().setPendingClientIdentityRemoval(account: account, deleteIdentity: true)
+        }
+
         // Remove Account Server in Error
         NCNetworking.shared.removeServerErrorAccount(account)
         // Stop offering the account to other apps
         _ = await updateAppsShareAccounts()
+    }
+
+    /// Removes the client certificate binding of a removed account, or keeps the removal for the next launch when it fails.
+    static func unbindClientIdentity(account: String, deleteIdentity: Bool, store: NKClientIdentityStore = NCClientIdentity.store, preferences: NCPreferences = NCPreferences()) {
+        do {
+            try store.unbind(account: account, deleteIdentity: deleteIdentity)
+            preferences.setPendingClientIdentityRemoval(account: account, deleteIdentity: nil)
+        } catch {
+            nkLog(error: "Removing the client certificate of \(account) failed: \(error)")
+            preferences.setPendingClientIdentityRemoval(account: account, deleteIdentity: deleteIdentity)
+        }
+    }
+
+    /// Finishes the client certificate removals of accounts that are gone, e.g. after the app ended during a remote wipe.
+    static func finishClientIdentityRemovals(accounts: [String], store: NKClientIdentityStore = NCClientIdentity.store, preferences: NCPreferences = NCPreferences()) {
+        for (account, deleteIdentity) in preferences.pendingClientIdentityRemovals {
+            guard !accounts.contains(account) else {
+                // Added again since, with a binding of its own.
+                preferences.setPendingClientIdentityRemoval(account: account, deleteIdentity: nil)
+                continue
+            }
+
+            unbindClientIdentity(account: account, deleteIdentity: deleteIdentity, store: store, preferences: preferences)
+        }
     }
 
     func deleteAllAccounts() async {
@@ -298,10 +333,13 @@ class NCAccount: NSObject {
               remoteUserCredentialsMatch(session, token: token) else {
             return
         }
-        await NCAccount().deleteAccount(account, wipe: resultsWipe.wipe)
+        // Revoked credentials keep the client certificate for logging in again; a wipe removes it once the server got the completion.
+        await NCAccount().deleteAccount(account, wipe: resultsWipe.wipe, clientIdentity: resultsWipe.wipe ? .deferred : .keepForServer)
         if resultsWipe.wipe {
             let resultsSetWipe = await NextcloudKit.shared.setRemoteWipeCompletitionAsync(serverUrl: tblAccount.urlBase, token: token, account: tblAccount.account)
             nkLog(debug: "Set Remote Wipe Completition result: \(resultsSetWipe.error.logDescription)")
+
+            Self.unbindClientIdentity(account: account, deleteIdentity: true)
         }
 
         if !account.isEmpty, controller == nil || controller?.account == account {
