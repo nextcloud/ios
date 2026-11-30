@@ -122,9 +122,13 @@ extension NCCollectionViewCommon {
             //   - `lastSyncDate >= Date().addingTimeInterval(-3 * 3600)`: skips only if the last sync occurred less than 3 hours ago.
             //
             // In all other cases (different ETag, missing date, or sync older than 3 hours), the loop proceeds normally.
+            //
+            // Note: compare `timeIntervalSinceReferenceDate` instead of using `Date >=`.
+            // `Date.>=` is `@backDeployed(before: iOS 27.2)` and weak-imported; early iOS 27.2 betas
+            // report 27.2 but don't export the symbol yet, so the call jumps to NULL and crashes.
             if directory?.etag == metadata.etag,
                let lastSyncDate = directory?.lastSyncDate as? Date,
-               lastSyncDate >= Date().addingTimeInterval(-3 * 3600) {
+               lastSyncDate.timeIntervalSinceReferenceDate >= Date().addingTimeInterval(-3 * 3600).timeIntervalSinceReferenceDate {
                 continue
             }
 
