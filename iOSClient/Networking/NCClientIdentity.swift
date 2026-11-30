@@ -17,6 +17,13 @@ enum NCClientIdentity {
                                   clientIdentityStore: store)
     }
 
+    /// Whether NextcloudKit presents a client certificate to the account's server.
+    static func presentsCertificate(account: String, urlBase: String) -> Bool {
+        guard let url = URL(string: urlBase) else { return false }
+
+        return store.identity(for: url, account: account) != nil
+    }
+
     /// Also presents the account's identity to the editor at `link` and to the document servers in the raw `capabilities`, when hosted elsewhere.
     static func allowEditorHosts(of link: URL, capabilities: Data?, account: String, urlBase: String) {
         let urls = [link] + documentServers(inCapabilities: capabilities)

@@ -41,6 +41,12 @@ final class NCBackgroundUploadExtensionManager {
             return false
         }
 
+        // PhotoKit upload jobs can't present a client certificate.
+        guard !NCClientIdentity.presentsCertificate(account: account.account, urlBase: account.urlBase) else {
+            nkLog(tag: global.logTagBackgroundUpload, message: "Background upload extension unavailable for account \(account.account): it uses a client certificate")
+            return false
+        }
+
         let capabilities = await NKCapabilities.shared.getCapabilities(for: account.account)
 
         guard NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v35) else {
@@ -60,6 +66,7 @@ final class NCBackgroundUploadExtensionManager {
         }
 
         guard await shouldUseExtension() else {
+            await stopForClientCertificate()
             return false
         }
 
@@ -83,6 +90,29 @@ final class NCBackgroundUploadExtensionManager {
             nkLog(tag: global.logTagBackgroundUpload, message: "Background upload extension enable failed: \(error)")
             return false
         }
+    }
+
+    /// Hands the uploads of an Auto Upload account that got a client certificate back to the app, as PhotoKit jobs can't present it.
+    private func stopForClientCertificate() async {
+        guard PHPhotoLibrary.authorizationStatus(for: .readWrite) != .notDetermined,
+              let account = await database.getTableAccountAsync(predicate: NSPredicate(format: "autoUploadStart == true")),
+              NCClientIdentity.presentsCertificate(account: account.account, urlBase: account.urlBase) else {
+            return
+        }
+
+        let predicate = NSPredicate(format: "account == %@ AND sessionSelector == %@ AND backgroundUploadJobIdentifier != ''", account.account, global.selectorUploadAutoUpload)
+        let metadatas: [tableMetadata] = await database.getMetadatasAsync(predicate: predicate)
+
+        guard PHPhotoLibrary.shared().uploadJobExtensionEnabled || !metadatas.isEmpty || hasOutstandingUploadJobs() else {
+            return
+        }
+
+        logUploadMessage("Moving the uploads of \(account.account) back to the app, as PhotoKit can't present its client certificate")
+
+        await database.requestBackgroundAutoUploadCancellationAsync(account: account.account)
+        await cancelUploads(account: account.account)
+        await discardCancelledTransfers(account: account.account)
+        _ = await disableIfIdle(force: true)
     }
 
     /// Reads PhotoKit's actionable jobs without changing their state or requesting another upload.
@@ -394,26 +424,30 @@ final class NCBackgroundUploadExtensionManager {
             }
         }
         if stoppingAutoUpload {
-            // Discard the local transfers even if cancellation raced with completion or failed.
-            // PhotoKit job removal is best effort; folder refresh recovers completed server files.
-            let cancelled: [tableMetadata] = await database.getMetadatasAsync(predicate: NSPredicate(
-                format: "account == %@ AND sessionSelector == %@ AND backgroundUploadCancellationRequested == true AND backgroundUploadJobIdentifier != ''",
-                account, global.selectorUploadAutoUpload
-            ))
-            for metadata in cancelled {
-                if metadata.status == global.metadataStatusNormal {
-                    metadata.backgroundUploadJobIdentifier = ""
-                    metadata.backgroundUploadCancellationRequested = false
-                    await database.replaceMetadataAsync(ocId: metadata.ocId, metadata: metadata)
-                } else {
-                    await database.deleteMetadataAsync(predicate: NSPredicate(
-                        format: "ocId == %@ AND backgroundUploadJobIdentifier == %@ AND backgroundUploadCancellationRequested == true AND status != %d",
-                        metadata.ocId, metadata.backgroundUploadJobIdentifier, global.metadataStatusNormal
-                    ))
-                }
-            }
+            await discardCancelledTransfers(account: account)
         }
         _ = await disableIfIdle(force: stoppingAutoUpload)
+    }
+
+    /// Discards the local transfers even if cancellation raced with completion or failed.
+    /// PhotoKit job removal is best effort; folder refresh recovers completed server files.
+    private func discardCancelledTransfers(account: String) async {
+        let cancelled: [tableMetadata] = await database.getMetadatasAsync(predicate: NSPredicate(
+            format: "account == %@ AND sessionSelector == %@ AND backgroundUploadCancellationRequested == true AND backgroundUploadJobIdentifier != ''",
+            account, global.selectorUploadAutoUpload
+        ))
+        for metadata in cancelled {
+            if metadata.status == global.metadataStatusNormal {
+                metadata.backgroundUploadJobIdentifier = ""
+                metadata.backgroundUploadCancellationRequested = false
+                await database.replaceMetadataAsync(ocId: metadata.ocId, metadata: metadata)
+            } else {
+                await database.deleteMetadataAsync(predicate: NSPredicate(
+                    format: "ocId == %@ AND backgroundUploadJobIdentifier == %@ AND backgroundUploadCancellationRequested == true AND status != %d",
+                    metadata.ocId, metadata.backgroundUploadJobIdentifier, global.metadataStatusNormal
+                ))
+            }
+        }
     }
 
     /// Includes queued jobs and terminal results still waiting for acknowledgement.
@@ -455,7 +489,7 @@ final class NCBackgroundUploadExtensionManager {
         }
     }
 
-    /// Disables the PhotoKit extension after the feature or Auto Upload is turned off.
+    /// Disables the PhotoKit extension after the feature or Auto Upload is turned off, or the account got a client certificate.
     /// An explicit stop forces disabling after cancellation, even if PhotoKit still exposes jobs.
     func disableIfIdle(force: Bool = false) async -> Bool {
         // Foreground cleanup must not trigger the initial Photos permission prompt.
@@ -465,8 +499,9 @@ final class NCBackgroundUploadExtensionManager {
 
         let featureEnabled = NCPreferences().shouldUseBackgroundUploadExtension
         let account = await database.getTableAccountAsync(predicate: NSPredicate(format: "autoUploadStart == true"))
+        let hasEligibleAccount = account.map { !NCClientIdentity.presentsCertificate(account: $0.account, urlBase: $0.urlBase) } ?? false
 
-        guard !featureEnabled || account == nil else {
+        guard !featureEnabled || !hasEligibleAccount else {
             return false
         }
 

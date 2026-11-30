@@ -43,6 +43,7 @@ final class NCAutoUploadCounter {
               NCPreferences().shouldUseBackgroundUploadExtension,
               PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized,
               let account,
+              !presentsClientCertificate,
               let capabilities = NCNetworking.shared.capabilities[account] else { return false }
         return NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v35)
     }
@@ -83,6 +84,7 @@ final class NCAutoUploadCounter {
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var account: String?
     @ObservationIgnored private var autoUploadServerUrlBase: String?
+    @ObservationIgnored private var presentsClientCertificate = false
 
     func start(account: String,
                urlBase: String,
@@ -117,6 +119,7 @@ final class NCAutoUploadCounter {
 
             self.account = account
             self.autoUploadServerUrlBase = base
+            self.presentsClientCertificate = NCClientIdentity.presentsCertificate(account: account, urlBase: urlBase)
 
             // PhotoKit can replace completed jobs without changing the queue count.
             // Refresh while the view is subscribed so the incremental date stays current too.
@@ -142,6 +145,7 @@ final class NCAutoUploadCounter {
 
         account = nil
         autoUploadServerUrlBase = nil
+        presentsClientCertificate = false
         sinceDate = nil
         count = 0
         failedCount = 0

@@ -49,6 +49,7 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
     private let locationExplanationShownKey = "locationExplanationShown"
     /// Whether the experimental PhotoKit background upload extension is enabled.
     @Published var backgroundUploadExtensionEnabled: Bool = false
+    private var presentsClientCertificate = false
 
     /// Legacy controls remain available when PhotoKit is disabled or unsupported for this account.
     var usesPhotoKitAutoUpload: Bool {
@@ -56,6 +57,7 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
               NCPreferences.canConfigureBackgroundUploadExtension,
               backgroundUploadExtensionEnabled,
               PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized,
+              !presentsClientCertificate,
               let capabilities = NCNetworking.shared.capabilities[session.account] else { return false }
         return NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v35)
     }
@@ -107,6 +109,7 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
         }
 
         serverUrl = NCUtilityFileSystem().getHomeServer(session: session)
+        presentsClientCertificate = NCClientIdentity.presentsCertificate(account: session.account, urlBase: session.urlBase)
         backgroundUploadExtensionEnabled = NCPreferences().backgroundUploadExtensionEnabled
 
         requestAuthorization()

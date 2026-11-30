@@ -168,7 +168,15 @@ struct NCAccountSettingsView: View {
                     //
                     // Client certificate
                     if let tblAccount = model.tblAccount, let serverURL = URL(string: tblAccount.urlBase) {
-                        NavigationLink(destination: ClientCertificateSettingsView(store: NCClientIdentity.store, account: tblAccount.account, serverURL: serverURL)) {
+                        NavigationLink(destination: ClientCertificateSettingsView(store: NCClientIdentity.store, account: tblAccount.account, serverURL: serverURL)
+                            .onDisappear {
+                                // Photos can upload only for an account without a client certificate.
+                                if #available(iOS 27, *) {
+                                    Task {
+                                        _ = await NCBackgroundUploadExtensionManager.shared.ensureEnabled()
+                                    }
+                                }
+                            }) {
                             HStack {
                                 Image(systemName: "person.badge.key")
                                     .font(.icon())
