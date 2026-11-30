@@ -122,6 +122,22 @@ steps:
         const scannedAt = new Date().toISOString();
         const blockingLabels = ['human escalated', 'closed by agent', 'good first issue'];
 
+        // GitHub's secondary rate limit answers 403 with a retry-after header; wait and try again.
+        const retrying = async request => {
+          for (let attempt = 1; ; attempt += 1) {
+            try {
+              return await request();
+            } catch (error) {
+              if (error.status !== 403 || !/secondary rate limit/i.test(error.message) || attempt === 5) throw error;
+
+              const wait = Number(error.response?.headers?.['retry-after']) || 60;
+
+              core.warning(`Secondary rate limit; retrying in ${wait} seconds`);
+              await new Promise(resolve => setTimeout(resolve, wait * 1000));
+            }
+          }
+        };
+
         fs.mkdirSync('/tmp/issue-triage', { recursive: true });
 
         // Findings of earlier runs, handed from run to run as an artifact.
@@ -180,7 +196,7 @@ steps:
         let cursor = null;
 
         do {
-          const { repository } = await github.graphql(scanQuery, { owner, repo, cursor });
+          const { repository } = await retrying(() => github.graphql(scanQuery, { owner, repo, cursor }));
           issues.push(...repository.issues.nodes);
           cursor = repository.issues.pageInfo.hasNextPage ? repository.issues.pageInfo.endCursor : null;
         } while (cursor);
@@ -274,7 +290,7 @@ steps:
 
         for (const [login] of [...commenters].sort((a, b) => b[1] - a[1]).slice(0, 150)) {
           try {
-            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: login });
+            const { data } = await retrying(() => github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: login }));
 
             if (['admin', 'maintain', 'write', 'triage'].includes(data.role_name) || ['admin', 'write'].includes(data.permission)) {
               team.add(login);
@@ -329,10 +345,10 @@ steps:
           };
         });
 
-        const { repository: { latestRelease } } = await github.graphql(
+        const { repository: { latestRelease } } = await retrying(() => github.graphql(
           `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { latestRelease { tagName publishedAt } } }`,
           { owner, repo },
-        );
+        ));
 
         fs.mkdirSync('/tmp/gh-aw/agent', { recursive: true });
 
