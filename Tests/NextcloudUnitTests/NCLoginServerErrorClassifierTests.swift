@@ -23,16 +23,16 @@ struct NCLoginServerErrorClassifierTests {
         #expect(resolution == .untrustedCertificate(host: "cloud.example.com"))
     }
 
-    @Test("An untrusted server certificate asks to trust it even when NextcloudKit also reports a client certificate error", arguments: [
+    @Test("A client certificate error never asks to trust the server certificate", arguments: [
         NSURLErrorServerCertificateUntrusted,
         NSURLErrorServerCertificateHasBadDate,
         NSURLErrorServerCertificateHasUnknownRoot,
         NSURLErrorServerCertificateNotYetValid
     ])
-    func untrustedCertificateWithClientCertificateError(errorCode: Int) {
+    func clientCertificateErrorWithUntrustedCode(errorCode: Int) {
         let resolution = NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode, kind: .clientCertificateRequired), serverURL: httpsURL)
 
-        #expect(resolution == .untrustedCertificate(host: "cloud.example.com"))
+        #expect(resolution == .clientCertificate)
     }
 
     @Test("Other https failures offer http with the same port and path", arguments: [NSURLErrorCannotConnectToHost, NSURLErrorSecureConnectionFailed, 400, 404])
@@ -61,9 +61,9 @@ struct NCLoginServerErrorClassifierTests {
         #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode), serverURL: httpsURL) == .generic)
     }
 
-    @Test("A required or rejected client certificate is shown, as http can't help", arguments: [NSURLErrorClientCertificateRequired, NSURLErrorClientCertificateRejected])
+    @Test("A required or rejected client certificate is left to the import, as http can't help", arguments: [NSURLErrorClientCertificateRequired, NSURLErrorClientCertificateRejected])
     func clientCertificateErrorCode(errorCode: Int) {
-        #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode), serverURL: httpsURL) == .generic)
+        #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode), serverURL: httpsURL) == .clientCertificate)
     }
 
     @Test("A 403 that CFNetwork reports as a missing client certificate is shown")
@@ -73,10 +73,10 @@ struct NCLoginServerErrorClassifierTests {
         #expect(NCLoginServerErrorClassifier.classify(error, serverURL: httpsURL) == .generic)
     }
 
-    @Test("Other failures NextcloudKit attributes to the client certificate are shown", arguments: [NSURLErrorSecureConnectionFailed, NSURLErrorNetworkConnectionLost, 400])
+    @Test("Other failures NextcloudKit attributes to the client certificate are left to the import", arguments: [NSURLErrorSecureConnectionFailed, NSURLErrorNetworkConnectionLost, 400])
     func clientCertificateErrorKind(errorCode: Int) {
         for kind in [NKError.Kind.clientCertificateRequired, .clientCertificateRejected] {
-            #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode, kind: kind), serverURL: httpsURL) == .generic)
+            #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode, kind: kind), serverURL: httpsURL) == .clientCertificate)
         }
     }
 

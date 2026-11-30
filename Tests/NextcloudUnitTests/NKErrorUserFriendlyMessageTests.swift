@@ -70,6 +70,17 @@ struct NKErrorUserFriendlyMessageTests {
         #expect(timeout.userFriendlyMessage(for: .login) == timeout.userFriendlyMessage())
     }
 
+    @Test("Points to the account settings for client certificate errors, except while logging in")
+    func clientCertificateMessages() {
+        let required = NKError(errorCode: NSURLErrorClientCertificateRequired, errorDescription: "Technical", kind: .clientCertificateRequired)
+        let rejected = NKError(errorCode: NSURLErrorClientCertificateRejected, errorDescription: "Technical", kind: .clientCertificateRejected)
+
+        #expect(required.userFriendlyMessage() == localized("_error_client_certificate_required_"))
+        #expect(rejected.userFriendlyMessage(for: .upload(fileName: "a.jpg")) == localized("_error_client_certificate_rejected_"))
+        #expect(required.userFriendlyMessage(for: .login) == required.localizedGenericMessage)
+        #expect(rejected.userFriendlyMessage(for: .login) == rejected.localizedGenericMessage)
+    }
+
     @Test("Words different kinds of failure differently")
     func kindMessages() {
         let timeout = NKError(errorCode: NSURLErrorTimedOut, errorDescription: "The request timed out.").userFriendlyMessage()

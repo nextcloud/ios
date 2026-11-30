@@ -315,7 +315,7 @@ final class NCAccountSetupModel {
 #else
             return await ask(\.isPresentingInsecureConnectionPrompt) ? .retry(httpURL) : .cancel
 #endif
-        case .generic:
+        case .clientCertificate, .generic:
             return .presentError
         }
     }

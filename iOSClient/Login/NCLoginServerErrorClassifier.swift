@@ -10,6 +10,8 @@ enum NCLoginServerErrorClassifier {
     enum Resolution: Equatable {
         case untrustedCertificate(host: String)
         case insecureFallback(URL)
+        /// Left to the client certificate import of NextcloudKitUI, never to http or a trust prompt.
+        case clientCertificate
         case generic
     }
 
@@ -36,15 +38,18 @@ enum NCLoginServerErrorClassifier {
     static func classify(_ error: NKError,
                          serverURL: URL,
                          presentsCertificate: (URL) -> Bool = { NCClientIdentity.store.identity(for: $0) != nil }) -> Resolution {
+        if error.isClientCertificateError {
+            return .clientCertificate
+        }
+
         if certificateErrorCodes.contains(error.errorCode), let host = serverURL.host {
             return .untrustedCertificate(host: host)
         }
 
-        // Other failed https attempts may fall back to plain http, unless there is no network, no such host or a client certificate is needed.
+        // Other failed https attempts may fall back to plain http, unless there is no network, no such host or a client certificate is involved.
         guard error.kind != .cancelled,
               error.kind != .offline,
               !unknownHostErrorCodes.contains(error.errorCode),
-              !error.isClientCertificateError,
               !clientCertificateErrorCodes.contains(error.errorCode),
               serverURL.scheme?.lowercased() == "https",
               var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else {

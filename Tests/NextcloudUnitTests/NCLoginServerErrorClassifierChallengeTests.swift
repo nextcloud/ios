@@ -24,7 +24,7 @@ extension NCClientIdentityKeychainTests {
             NCClientIdentityKeychainTests.removeFixtures()
         }
 
-        @Test("A failure after the challenge got no certificate is shown without offering http, also after a redirect", arguments: [
+        @Test("A failure after the challenge got no certificate is left to the import, also after a redirect", arguments: [
             NSURLErrorSecureConnectionFailed,
             NSURLErrorNetworkConnectionLost,
             NSURLErrorClientCertificateRejected,
@@ -38,16 +38,16 @@ extension NCClientIdentityKeychainTests {
 
             #expect(answer.disposition == .performDefaultHandling)
             #expect(error.kind == .clientCertificateRequired)
-            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: serverURL) == .generic)
+            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: serverURL) == .clientCertificate)
         }
 
-        @Test("A rejected certificate is shown without offering http")
+        @Test("A rejected certificate is left to the import")
         func rejectedCertificate() throws {
             let failingURL = try presentCertificate()
             let error = urlError(NSURLErrorClientCertificateRejected, failingURL: failingURL)
 
             #expect(error.kind == .clientCertificateRejected)
-            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: failingURL) == .generic)
+            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: failingURL) == .clientCertificate)
         }
 
         @Test("A failed handshake after a certificate was presented is shown without offering http, also after a redirect", arguments: [
