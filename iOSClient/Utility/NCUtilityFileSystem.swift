@@ -395,6 +395,48 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Evicts cached data while keeping zero-byte files at the paths used by the File Provider.
+    func removeCachedFilesAsync(fileNamesByOcId: [String: Set<String>], userId: String, urlBase: String, progress: (@MainActor @Sendable (Double) -> Void)?) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            fileIO.async {
+                self.removeCachedFiles(fileNamesByOcId: fileNamesByOcId, userId: userId, urlBase: urlBase, progress: progress)
+                continuation.resume()
+            }
+        }
+    }
+
+    private func removeCachedFiles(fileNamesByOcId: [String: Set<String>], userId: String, urlBase: String, progress: (@MainActor @Sendable (Double) -> Void)?) {
+        let storage = getDocumentStorage(userId: userId, urlBase: urlBase)
+        guard !storage.isEmpty else { return }
+        let storageURL = URL(fileURLWithPath: storage, isDirectory: true)
+
+        let total = fileNamesByOcId.count
+        let progressStep = max(1, (total + 99) / 100)
+        for (index, entry) in fileNamesByOcId.enumerated() {
+            let directory = storageURL.appendingPathComponent(entry.key, isDirectory: true)
+            do {
+                try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+                for fileName in entry.value {
+                    let fileURL = directory.appendingPathComponent(fileName, isDirectory: false)
+                    try Data().write(to: fileURL, options: .atomic)
+                }
+
+                let cachedItems = try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                for item in cachedItems where !entry.value.contains(item.lastPathComponent) {
+                    try fileManager.removeItem(at: item)
+                }
+            } catch {
+                print(error)
+            }
+
+            let completed = index + 1
+            if let progress, completed % progressStep == 0 || completed == total {
+                let fraction = Double(completed) / Double(total)
+                DispatchQueue.main.async { progress(fraction) }
+            }
+        }
+    }
+
     func replaceExtension(fileName: String, with newExtension: String) -> String {
         URL(fileURLWithPath: fileName)
             .deletingPathExtension()
@@ -453,12 +495,27 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
         let appScan = directoryGroup + "/" + NCGlobal.shared.appScan
         if !fileManager.fileExists(atPath: appScan) { try? fileManager.createDirectory(atPath: appScan, withIntermediateDirectories: true) }
         if !fileManager.fileExists(atPath: NSTemporaryDirectory()) { try? fileManager.createDirectory(atPath: NSTemporaryDirectory(), withIntermediateDirectories: true) }
-        // Directory Excluded From Backup
-        if let url = NSURL(string: directoryDocuments) {
-            try? url.setResourceValue(true, forKey: URLResourceKey.isExcludedFromBackupKey)
-        }
-        if let url = NSURL(string: directoryGroup) {
-            try? url.setResourceValue(true, forKey: URLResourceKey.isExcludedFromBackupKey)
+        // Keep downloaded and offline files out of iCloud Backup: they can be downloaded
+        // again from the server. The database and account data stay in the backup, so a
+        // restored device keeps its accounts.
+        excludeFromBackup(path: directoryDocuments)
+        excludeFromBackup(path: getDirectoryProviderStorage())
+        excludeFromBackup(path: appScan)
+    }
+
+    /// Excludes a directory and everything inside it from iCloud and device backups.
+    @discardableResult
+    func excludeFromBackup(path: String) -> Bool {
+        guard !path.isEmpty else { return false }
+        var url = URL(fileURLWithPath: path, isDirectory: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        do {
+            try url.setResourceValues(values)
+            return true
+        } catch {
+            nkLog(error: "Unable to exclude \(url.lastPathComponent) from backup: \(error)")
+            return false
         }
     }
 

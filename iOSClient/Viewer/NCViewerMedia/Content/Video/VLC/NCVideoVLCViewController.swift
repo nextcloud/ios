@@ -13,7 +13,10 @@ final class NCVideoVLCViewController: UIViewController {
 
     // MARK: - Input
 
-    private var metadata: tableMetadata
+    private var metadata: NCMediaViewerItem
+    private var appMetadata: tableMetadata? {
+        mediaViewerModel?.appMetadata(for: metadata)
+    }
     private var preparedPlayback: NCVideoVLCPreparedPlayback
     private var url: URL
     private var userAgent: String?
@@ -26,7 +29,7 @@ final class NCVideoVLCViewController: UIViewController {
 
     // MARK: - Paging Callbacks
 
-    private var mediaViewerModel: NCMediaViewerModel?
+    private(set) var mediaViewerModel: NCMediaViewerModel?
     private var onSelectPage: ((_ index: Int) -> Void)?
 
     var onPrevious: (() -> Void)?
@@ -39,13 +42,14 @@ final class NCVideoVLCViewController: UIViewController {
 
     func configureAdaptivePaging(model: NCMediaViewerModel?, onSelectPage: ((_ index: Int) -> Void)?) {
         mediaViewerModel = model
+        normalControlsView.setPlaybackProgressTint(model?.playbackProgressTint(metadata.account) ?? .accentColor)
         self.onSelectPage = onSelectPage
         updateAdaptivePagingIfFolded()
     }
 
     private func updateAdaptivePagingIfFolded() {
         guard (viewIfLoaded as? NCMediaAdaptiveLayoutView)?.isFoldedLayout == true else { return }
-        adaptiveControlsView.setFileName(metadata.fileNameView.isEmpty ? metadata.fileName : metadata.fileNameView, account: metadata.account)
+        adaptiveControlsView.setFileName(metadata.fileNameView.isEmpty ? metadata.fileName : metadata.fileNameView, playbackProgressTint: mediaViewerModel?.playbackProgressTint(metadata.account) ?? .accentColor)
         adaptiveControlsView.configurePaging(model: mediaViewerModel, onSelectPage: { [weak self] index in self?.onSelectPage?(index) })
     }
 
@@ -60,7 +64,7 @@ final class NCVideoVLCViewController: UIViewController {
             closeAction: UIAction { [weak self] _ in self?.close() },
             moreButton: NCContextMenuViewer.mediaActionsButton(
                 viewController: self,
-                metadataProvider: { [weak self] in self?.metadata },
+                metadataProvider: { [weak self] in self?.appMetadata },
                 controllerProvider: { [weak self] in self?.contextMenuController }
             )
         )
@@ -78,7 +82,7 @@ final class NCVideoVLCViewController: UIViewController {
 
     private lazy var moreNavigationItem = NCContextMenuViewer.mediaNavigationItem(
         viewController: self,
-        metadataProvider: { [weak self] in self?.metadata },
+        metadataProvider: { [weak self] in self?.appMetadata },
         controllerProvider: { [weak self] in self?.contextMenuController }
     )
 
@@ -95,6 +99,8 @@ final class NCVideoVLCViewController: UIViewController {
     internal let mediaPlayer = VLCMediaPlayer()
     private var externalSubtitleURL: URL?
     private var isStopInFlight = false
+    /// The URL whose media `start()` loaded; cleared once the player has fully stopped.
+    private var startedPlaybackURL: URL?
     private var hasEnteredPlaybackPipeline = false
     private var hasReportedPlaybackError = false
     private var playbackStartupTimeoutTask: Task<Void, Never>?
@@ -125,7 +131,7 @@ final class NCVideoVLCViewController: UIViewController {
     // MARK: - Init
 
     init(
-        metadata: tableMetadata,
+        metadata: NCMediaViewerItem,
         preparedPlayback: NCVideoVLCPreparedPlayback,
         userAgent: String?,
         shouldAutoPlayOnStart: Bool = true,
@@ -225,6 +231,15 @@ final class NCVideoVLCViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
+        // Returning from a full-screen presentation must not reload the media: that would
+        // restart playback from the beginning and drop an imported external subtitle.
+        guard startedPlaybackURL != url || mediaPlayer.media == nil else {
+            attachDrawable()
+            updatePlayPauseButton()
+            updateProgressControls()
+            return
+        }
+
         start()
     }
 
@@ -249,7 +264,7 @@ final class NCVideoVLCViewController: UIViewController {
     // MARK: - Public API
 
     func update(
-        metadata: tableMetadata,
+        metadata: NCMediaViewerItem,
         preparedPlayback: NCVideoVLCPreparedPlayback,
         userAgent: String?,
         shouldAutoPlayOnStart: Bool = true,
@@ -319,15 +334,15 @@ final class NCVideoVLCViewController: UIViewController {
 
     }
 
-    func updateMetadata(_ metadata: tableMetadata) {
+    func updateMetadata(_ metadata: NCMediaViewerItem) {
         guard self.metadata.ocId == metadata.ocId, self.metadata.account == metadata.account else { return }
 
         self.metadata = metadata
         updateTitleLabel(metadata: metadata)
     }
 
-    private func updateTitleLabel(metadata: tableMetadata) {
-        normalControlsView.setAccount(metadata.account)
+    private func updateTitleLabel(metadata: NCMediaViewerItem) {
+        normalControlsView.setPlaybackProgressTint(mediaViewerModel?.playbackProgressTint(metadata.account) ?? .accentColor)
         let primaryTitle = metadata.fileNameView.isEmpty
             ? metadata.fileName
             : metadata.fileNameView
@@ -462,6 +477,7 @@ final class NCVideoVLCViewController: UIViewController {
     // MARK: - Playback
 
     private func start() {
+        startedPlaybackURL = url
         hasEnteredPlaybackPipeline = false
         hasReportedPlaybackError = false
         isPlaybackRequested = shouldAutoPlayOnStart
@@ -536,6 +552,7 @@ final class NCVideoVLCViewController: UIViewController {
 
     private func finishStop() {
         isStopInFlight = false
+        startedPlaybackURL = nil
         mediaPlayer.media = nil
         mediaPlayer.drawable = nil
         externalSubtitleURL = nil
@@ -846,7 +863,7 @@ final class NCVideoVLCViewController: UIViewController {
     func selectSubtitleTrack(index: Int32) {
         mediaPlayer.currentVideoSubTitleIndex = index
 
-        NCManageDatabase.shared.addVideo(metadata: metadata, currentVideoSubTitleIndex: Int(index))
+        mediaViewerModel?.loader.saveVideoSubtitleTrack(Int(index), for: metadata)
 
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
@@ -857,7 +874,7 @@ final class NCVideoVLCViewController: UIViewController {
     func selectAudioTrack(index: Int32) {
         mediaPlayer.currentAudioTrackIndex = index
 
-        NCManageDatabase.shared.addVideo(metadata: metadata, currentAudioTrackIndex: Int(index))
+        mediaViewerModel?.loader.saveVideoAudioTrack(Int(index), for: metadata)
 
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
@@ -1013,7 +1030,7 @@ final class NCVideoVLCViewController: UIViewController {
             return playerIndex
         }
 
-        return NCManageDatabase.shared.getVideo(metadata: metadata)?.currentVideoSubTitleIndex
+        return mediaViewerModel?.loader.videoSubtitleTrack(for: metadata)
     }
 
     private func currentAudioTrackIndex() -> Int? {
@@ -1023,7 +1040,7 @@ final class NCVideoVLCViewController: UIViewController {
             return playerIndex
         }
 
-        return NCManageDatabase.shared.getVideo(metadata: metadata)?.currentAudioTrackIndex
+        return mediaViewerModel?.loader.videoAudioTrack(for: metadata)
     }
 
     private func makeTrackMenuItems(titles: [Any], indexes: [Any], currentIndex: Int?) -> [NCVideoTrackMenuItem] {
@@ -1187,32 +1204,28 @@ extension NCVideoVLCViewController: NCSelectDelegate {
         session: NCSession.Session,
         controller: NCMainTabBarController?
     ) {
-        guard let metadata else {
+        guard let metadata, let model = mediaViewerModel else {
             showControls(animated: true)
             return
         }
+        let item = model.viewerItem(from: metadata)
 
         Task { @MainActor [weak self] in
-            guard let self else {
-                return
-            }
+            guard let self else { return }
+            defer { showControls(animated: true) }
 
-            let utilityFileSystem = NCUtilityFileSystem()
-
-            if !utilityFileSystem.fileProviderStorageExists(metadata) {
-                let result = await NCNetworking.shared.downloadFile(metadata: metadata)
-
-                guard result.nkError == .success else {
-                    nkLog(tag: NCGlobal.shared.logTagViewer, emoji: .error, message: "VIDEO VLC subtitle download error: \(result.nkError.errorDescription)", consoleOnly: true)
-                    showControls(animated: true)
-                    return
+            do {
+                let localURL: URL
+                if let existingURL = await model.loader.localMediaURL(for: item) {
+                    localURL = existingURL
+                } else {
+                    localURL = try await model.loader.downloadMedia(for: item, onDownloadStarted: nil)
                 }
+                guard !Task.isCancelled else { return }
+                loadExternalSubtitle(url: localURL)
+            } catch {
+                nkLog(tag: NCGlobal.shared.logTagViewer, emoji: .error, message: "VIDEO VLC subtitle download error: \(error)", consoleOnly: true)
             }
-
-            let localPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId, fileName: metadata.fileName, userId: metadata.userId, urlBase: metadata.urlBase)
-
-            loadExternalSubtitle(url: URL(fileURLWithPath: localPath))
-            showControls(animated: true)
         }
     }
 }

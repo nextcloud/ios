@@ -1,0 +1,353 @@
+# SPDX-FileCopyrightText: Nextcloud GmbH
+# SPDX-FileCopyrightText: 2026 Milen Pivchev
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Labels issues "stale" after 30 days without a human comment and removes the label once someone replies.
+# Stale bug reports labelled "needs info" that wait for the reporter get a notice and are closed 14 days later.
+# Issues closed that way or by the AI triage agent (issue-triage.md) are reopened when a non-maintainer replies.
+# Comment and reopen events only run from the default branch.
+
+name: Issue lifecycle
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only log the changes
+        type: boolean
+        default: false
+      max_writes:
+        description: Maximum number of label changes, stale notices and closes in this run
+        type: number
+        default: 200
+  issue_comment:
+    types: [created]
+  issues:
+    types: [reopened]
+
+permissions: {}
+
+jobs:
+  scan:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    concurrency:
+      group: issue-lifecycle-scan
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          MAX_WRITES: ${{ inputs.max_writes }}
+        with:
+          retries: 3
+          retry-exempt-status-codes: 400,401,404,422
+          script: |
+            const { owner, repo } = context.repo;
+            const dryRun = process.env.DRY_RUN === 'true';
+            // Empty for scheduled runs.
+            const maxWrites = process.env.MAX_WRITES ? Math.max(0, Math.floor(Number(process.env.MAX_WRITES)) || 0) : 200;
+            const day = 24 * 60 * 60 * 1000;
+            const staleAfter = 30 * day;
+            const closeAfter = 14 * day;
+            const now = Date.now();
+            const noticeMarker = '<!-- issue-lifecycle: stale -->';
+            const closedMarker = '<!-- issue-lifecycle: closed-stale -->';
+
+            const noticeBody = [
+              'This issue is now marked as stale: it is waiting for more information (**needs info**), and nobody has commented in the last 30 days.',
+              '',
+              'If it still happens with the latest version, please reply with the requested details. Otherwise it will be closed automatically in 14 days.',
+              '',
+              noticeMarker,
+            ].join('\n');
+
+            const closeBody = [
+              'Closing this issue because the requested information did not arrive in the 14 days since it was marked as stale.',
+              '',
+              'If it still happens with the latest version, reply here with the details and it will be reopened.',
+              '',
+              closedMarker,
+            ].join('\n');
+
+            const labels = {
+              'stale': { color: 'cfd3d7', description: 'No human comment in the last 30 days' },
+              'closed as stale': { color: 'ededed', description: 'Closed after 14 days without the requested information' },
+              'human escalated': { color: 'd93f0b', description: 'A human disagreed with the triage agent; needs a maintainer' },
+              'closed by agent': { color: 'ededed', description: 'Closed by the AI triage agent as already fixed' },
+            };
+
+            for (const [name, { color, description }] of Object.entries(labels)) {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+
+                core.info(`${dryRun ? 'Would create' : 'Creating'} label "${name}"`);
+
+                if (!dryRun) {
+                  await github.rest.issues.createLabel({ owner, repo, name, color, description });
+                }
+              }
+            }
+
+            const query = `query($owner: String!, $repo: String!, $cursor: String) {
+              repository(owner: $owner, name: $repo) {
+                issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes {
+                    number
+                    createdAt
+                    locked
+                    author { login }
+                    labels(first: 30) { nodes { name } }
+                    comments(last: 20) { nodes { createdAt author { login __typename } } }
+                  }
+                }
+              }
+            }`;
+
+            const sleep = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000));
+
+            // GitHub's secondary rate limit answers 403 with a retry-after header; wait and try again.
+            const retrying = async request => {
+              for (let attempt = 1; ; attempt += 1) {
+                try {
+                  return await request();
+                } catch (error) {
+                  if (error.status !== 403 || !/secondary rate limit/i.test(error.message) || attempt === 5) throw error;
+
+                  const wait = Number(error.response?.headers?.['retry-after']) || 60;
+
+                  core.warning(`Secondary rate limit; retrying in ${wait} seconds`);
+                  await sleep(wait);
+                }
+              }
+            };
+
+            const issues = [];
+            let cursor = null;
+
+            do {
+              const { repository } = await retrying(() => github.graphql(query, { owner, repo, cursor }));
+              issues.push(...repository.issues.nodes);
+              cursor = repository.issues.pageInfo.hasNextPage ? repository.issues.pageInfo.endCursor : null;
+            } while (cursor);
+
+            // Deleted users have no author; they count as human.
+            const humanComments = issue => issue.comments.nodes.filter(comment => comment.author?.__typename !== 'Bot');
+
+            const lastHumanActivity = issue => Math.max(Date.parse(issue.createdAt), ...humanComments(issue).map(comment => Date.parse(comment.createdAt)));
+
+            const isStale = issue => now - lastHumanActivity(issue) > staleAfter;
+
+            // Same rule as the escalate job; looked up only for the few "needs info" bug reports.
+            const maintainers = new Map();
+
+            const isMaintainer = async login => {
+              if (!maintainers.has(login)) {
+                const maintainer = await retrying(() => github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: login }))
+                  .then(({ data }) => ['admin', 'maintain', 'write', 'triage'].includes(data.role_name) || ['admin', 'write'].includes(data.permission), () => false);
+
+                maintainers.set(login, maintainer);
+              }
+
+              return maintainers.get(login);
+            };
+
+            // A bug report labelled "needs info" waits for the reporter until someone other than a maintainer replies.
+            const waiting = async issue => {
+              const names = issue.labels.nodes.map(label => label.name.toLowerCase());
+
+              if (issue.locked || !names.includes('bug') || !names.includes('needs info')) return false;
+
+              const last = humanComments(issue).at(-1);
+
+              if (!last) return true;
+
+              const login = last.author?.login;
+
+              return Boolean(login) && login !== issue.author?.login && await isMaintainer(login);
+            };
+
+            const labelChanges = issues
+              .map(issue => ({
+                kind: 'label',
+                number: issue.number,
+                labeled: issue.labels.nodes.some(label => label.name.toLowerCase() === 'stale'),
+                stale: isStale(issue),
+              }))
+              .filter(change => change.labeled !== change.stale);
+
+            const markersQuery = `query($owner: String!, $repo: String!, $number: Int!) {
+              repository(owner: $owner, name: $repo) {
+                issue(number: $number) { comments(last: 50) { nodes { createdAt body author { login __typename } } } }
+              }
+            }`;
+
+            // Waiting issues get a stale notice, and are closed once the notice is 14 days old.
+            const followUps = [];
+
+            for (const issue of issues.filter(isStale)) {
+              if (!await waiting(issue)) continue;
+
+              const { repository } = await retrying(() => github.graphql(markersQuery, { owner, repo, number: issue.number }));
+              const comments = repository.issue.comments.nodes;
+
+              // Read again just before acting, so a reply posted while the scan ran is not missed.
+              const lastHuman = Math.max(
+                lastHumanActivity(issue),
+                ...comments.filter(comment => comment.author?.__typename !== 'Bot').map(comment => Date.parse(comment.createdAt)),
+              );
+
+              if (now - lastHuman <= staleAfter) continue;
+
+              // A closing comment newer than the last notice means the issue was reopened since.
+              const marker = comments
+                .filter(comment => comment.author?.login === 'github-actions' && (comment.body.includes(noticeMarker) || comment.body.includes(closedMarker)))
+                .at(-1);
+
+              const noticed = marker?.body.includes(noticeMarker) && Date.parse(marker.createdAt) > lastHuman ? Date.parse(marker.createdAt) : null;
+
+              if (!noticed) {
+                followUps.push({ kind: 'notice', number: issue.number });
+              } else if (now - noticed >= closeAfter) {
+                followUps.push({ kind: 'close', number: issue.number });
+              }
+            }
+
+            const link = number => `[#${number}](https://github.com/${owner}/${repo}/issues/${number})`;
+            const list = (writes, filter) => writes.filter(filter).map(write => link(write.number)).join(', ') || 'none';
+
+            await core.summary
+              .addHeading(`${dryRun ? 'Dry run: ' : ''}pending stale changes`, 3)
+              .addRaw(`${issues.length} open issues.\n\n`)
+              .addRaw(`Add "stale" to ${labelChanges.filter(change => change.stale).length}: ${list(labelChanges, change => change.stale)}\n\n`)
+              .addRaw(`Remove "stale" from ${labelChanges.filter(change => !change.stale).length}: ${list(labelChanges, change => !change.stale)}\n\n`)
+              .addRaw(`Stale notice on: ${list(followUps, write => write.kind === 'notice')}\n\n`)
+              .addRaw(`Close as stale: ${list(followUps, write => write.kind === 'close')}\n`)
+              .write();
+
+            if (dryRun) return;
+
+            // The few notices and closes go first.
+            const writes = [...followUps, ...labelChanges];
+
+            for (const write of writes.slice(0, maxWrites)) {
+              const issue_number = write.number;
+
+              if (write.kind === 'notice') {
+                core.info(`Stale notice on #${issue_number}`);
+                await github.rest.issues.createComment({ owner, repo, issue_number, body: noticeBody })
+                  .catch(error => core.warning(`Stale notice on #${issue_number} failed: ${error.message}`));
+              } else if (write.kind === 'close') {
+                core.info(`Close #${issue_number} as stale`);
+
+                try {
+                  await github.rest.issues.addLabels({ owner, repo, issue_number, labels: ['closed as stale'] });
+                  await github.rest.issues.createComment({ owner, repo, issue_number, body: closeBody });
+                  await github.rest.issues.update({ owner, repo, issue_number, state: 'closed', state_reason: 'not_planned' });
+                } catch (error) {
+                  core.warning(`Closing #${issue_number} failed: ${error.message}`);
+
+                  // An open issue must not keep it: the escalate job keys on it.
+                  await github.rest.issues.removeLabel({ owner, repo, issue_number, name: 'closed as stale' }).catch(() => {});
+                }
+              } else if (write.stale) {
+                core.info(`Add "stale" on #${issue_number}`);
+                await github.rest.issues.addLabels({ owner, repo, issue_number, labels: ['stale'] });
+              } else {
+                core.info(`Remove "stale" on #${issue_number}`);
+                await github.rest.issues.removeLabel({ owner, repo, issue_number, name: 'stale' })
+                  .catch(error => { if (error.status !== 404) throw error; });
+              }
+
+              // Stays below GitHub's secondary limit for content-creating requests.
+              await sleep(1);
+            }
+
+            if (writes.length > maxWrites) {
+              core.notice(`${writes.length - maxWrites} changes left for the next run`);
+            }
+
+  unstale:
+    if: >-
+      github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+      github.event.issue.state == 'open' && github.event.comment.user.type != 'Bot' &&
+      contains(github.event.issue.labels.*.name, 'stale')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          retries: 3
+          retry-exempt-status-codes: 400,401,404,422
+          script: |
+            await github.rest.issues.removeLabel({ ...context.repo, issue_number: context.issue.number, name: 'stale' })
+              .catch(error => { if (error.status !== 404) throw error; });
+
+  # Reporters can't reopen issues someone else closed, so a comment from a non-maintainer reopens it instead.
+  escalate:
+    if: >-
+      !github.event.issue.pull_request && (
+        contains(github.event.issue.labels.*.name, 'closed by agent') || contains(github.event.issue.labels.*.name, 'closed as stale')
+      ) && (
+        (github.event_name == 'issues' && github.event.sender.type != 'Bot') ||
+        (github.event_name == 'issue_comment' && github.event.issue.state == 'closed' && github.event.comment.user.type != 'Bot')
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          retries: 3
+          retry-exempt-status-codes: 400,401,404,422
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const names = context.payload.issue.labels.map(label => label.name);
+
+            // A stale closure after a failed agent closure is not a disagreement with the agent.
+            const byAgent = names.includes('closed by agent') && !names.includes('closed as stale');
+
+            if (context.eventName === 'issue_comment') {
+              let maintainer = false;
+
+              // When in doubt, escalate.
+              try {
+                const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                  owner,
+                  repo,
+                  username: context.payload.comment.user.login,
+                });
+
+                maintainer = ['admin', 'maintain', 'write', 'triage'].includes(data.role_name) || ['admin', 'write'].includes(data.permission);
+              } catch (error) {
+                core.warning(`Permission lookup failed (${error.status}); treating the commenter as a reporter`);
+              }
+
+              if (maintainer) {
+                core.info('Comment from a maintainer; the issue stays closed.');
+                return;
+              }
+
+              await github.rest.issues.update({ owner, repo, issue_number, state: 'open' });
+            }
+
+            // Only the agent's closures are escalated; a stale closure just reopens.
+            if (byAgent) {
+              await github.rest.issues.addLabels({ owner, repo, issue_number, labels: ['human escalated'] });
+            }
+
+            // The issue is open again either way. A reply also counts as activity; a bare reopen doesn't.
+            const obsolete = ['closed by agent', 'closed as stale', ...(context.eventName === 'issue_comment' ? ['stale'] : [])];
+
+            for (const name of obsolete) {
+              await github.rest.issues.removeLabel({ owner, repo, issue_number, name })
+                .catch(error => { if (error.status !== 404) throw error; });
+            }

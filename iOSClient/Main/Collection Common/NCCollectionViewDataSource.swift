@@ -101,8 +101,8 @@ class NCCollectionViewDataSource: NSObject {
             // like inserted
         } else {
             // normal
-            let favorite = NSLocalizedString("favorite", comment: "").lowercased().firstUppercased
-            let directory = NSLocalizedString("directory", comment: "").lowercased().firstUppercased
+            let favorite = NSLocalizedString("_favorite_short_", comment: "").lowercased().firstUppercased
+            let directory = NSLocalizedString("_directory_", comment: "").lowercased().firstUppercased
 
             self.sections = self.sections.sorted { lhs, rhs in
                 // 1. favorite on top
@@ -156,7 +156,7 @@ class NCCollectionViewDataSource: NSObject {
 
     // MARK: -
 
-    func appendMetadatasToSection(_ metadatas: [tableMetadata], metadataForSection: NCMetadataForSection, lastSearchResult: NKSearchResult) {
+    func appendMetadatasToSection(_ metadatas: [tableMetadata], metadataForSection: NCMetadataForSection) {
         guard let sectionIndex = getSectionIndex(metadataForSection.section)
         else {
             return
@@ -165,7 +165,6 @@ class NCCollectionViewDataSource: NSObject {
 
         self.metadatas.append(contentsOf: metadatas)
         metadataForSection.metadatas.append(contentsOf: metadatas)
-        metadataForSection.lastSearchResult = lastSearchResult
         metadataForSection.createMetadatas()
 
         for metadata in metadatas {

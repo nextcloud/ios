@@ -9,9 +9,10 @@ import NextcloudKit
 // MARK: - Audio Viewer View
 
 struct NCAudioViewerContentView: View {
-    let metadata: tableMetadata
+    let metadata: NCMediaViewerItem
     let localURL: URL
     let previewURL: URL?
+    let playbackProgressTint: Color
     let backgroundStyle: NCViewerBackgroundStyle
     let navigationBar: UINavigationBar?
     let canGoPrevious: Bool
@@ -30,10 +31,11 @@ struct NCAudioViewerContentView: View {
     @StateObject private var model: NCAudioViewerModel
 
     init(
-        metadata: tableMetadata,
+        metadata: NCMediaViewerItem,
         localURL: URL,
         previewURL: URL? = nil,
         backgroundStyle: NCViewerBackgroundStyle = .system,
+        playbackProgressTint: Color = .accentColor,
         navigationBar: UINavigationBar? = nil,
         canGoPrevious: Bool = false,
         canGoNext: Bool = false,
@@ -52,6 +54,7 @@ struct NCAudioViewerContentView: View {
         self.localURL = localURL
         self.previewURL = previewURL
         self.backgroundStyle = backgroundStyle
+        self.playbackProgressTint = playbackProgressTint
         self.navigationBar = navigationBar
         self.canGoPrevious = canGoPrevious
         self.canGoNext = canGoNext
@@ -177,7 +180,7 @@ struct NCAudioViewerContentView: View {
                                 in: 0...max(model.duration, 1)
                             )
                             .disabled(!isSelected || model.duration <= 0)
-                            .tint(Color.ncViewerPlaybackProgressTint(account: metadata.account))
+                            .tint(playbackProgressTint)
 
                             Text(model.remainingTimeText)
                                 .font(.subheadline.monospacedDigit())

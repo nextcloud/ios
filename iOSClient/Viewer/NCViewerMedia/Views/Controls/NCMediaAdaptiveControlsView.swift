@@ -22,7 +22,7 @@ struct NCMediaAdaptiveControlsView: View {
         VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
             NCMediaAdaptiveActionsHost(
                 makeActionsView: makeActionsView,
-                showsInformation: !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
+                showsInformation: false,
                 showsAudioOptions: !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.audio.rawValue,
                 playbackOptions: model.playbackOptions,
                 fileName: model.selectedMetadata.map { $0.fileNameView.isEmpty ? $0.fileName : $0.fileNameView } ?? ""
@@ -62,7 +62,7 @@ struct NCMediaAdaptiveControlsView: View {
     // Audio handles swipes locally outside its slider; keep this common gesture away from seeking.
     // Other media preserve information scrolling/map gestures and the action/thumbnail rows.
     private var isPageSwipeEnabled: Bool {
-        state.isFoldedLayout && state.detailView == nil && model.numberOfPages > 1 && model.selectedMetadata?.classFile != NKTypeClassFile.audio.rawValue
+        state.isFoldedLayout && state.detailView == nil && model.numberOfPages > 1 && model.selectedMetadata?.classFile != NKTypeClassFile.audio.rawValue && model.selectedMetadata?.classFile != NKTypeClassFile.image.rawValue
     }
 
     private var pageSwipe: some Gesture {
@@ -105,7 +105,7 @@ struct NCMediaAdaptiveControlsView: View {
             )
         } else if let metadata = model.selectedMetadata, metadata.classFile == NKTypeClassFile.audio.rawValue {
             NCAudioAdaptiveControlsView(
-                account: metadata.account,
+                playbackProgressTint: model.playbackProgressTint(metadata.account),
                 playbackModel: NCAudioViewerPlaybackRegistry.shared.model(for: metadata.ocId),
                 isSelected: isSelectedAudioReady,
                 canGoPrevious: model.selectedIndex > 0,
@@ -169,8 +169,8 @@ struct NCMediaAdaptiveControlsView: View {
 final class NCMediaAdaptiveControlsState: ObservableObject {
     @Published var detailView: NCMediaViewerDetailView?
     @Published var isFoldedLayout = false
-    /// Retain only the last inspected image's EXIF for its compact summary; no automatic original download.
-    @Published var imageInformation: (ocId: String, exif: ExifData)?
+    /// Retain only the visible image's EXIF; the model owns original downloads in the buffer.
+    @Published var imageInformation: (ocId: String, exif: NCExifData)?
     private struct VideoCoverRegistration {
         let owner: UUID
         let controls: NCVideoPlaybackCoverPresentation
@@ -565,7 +565,7 @@ private extension NCMediaAdaptiveControlsView {
         state.isFoldedLayout = true
         if let metadata = model.selectedMetadata {
             if classFile == NKTypeClassFile.image.rawValue {
-                var exif = ExifData()
+                var exif = NCExifData()
                 exif.make = "Nikon"
                 exif.model = "D800E"
                 exif.iso = 200

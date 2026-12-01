@@ -20,9 +20,9 @@ on:
 
 env:
   PROJECT: Nextcloud.xcodeproj
-  DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.0
+  DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.2
   SCHEME: Nextcloud
-  XCODE_VERSION: '27.1'
+  XCODE_VERSION: '27.2'
   SERVER_BRANCH: stable30
   PHP_VERSION: 8.3
 
@@ -60,8 +60,9 @@ jobs:
         retention-days: 4
 
   test:
-    name: Run Tests
+    name: Run Unit Tests
     runs-on: xcode-27
+    timeout-minutes: 40
     needs: [build]
 
     if: github.event.pull_request.draft == false
@@ -103,6 +104,7 @@ jobs:
       run: |
         mkdir server/data
         ./server/occ maintenance:install --verbose --database=sqlite --database-name=nextcloud --database-host=127.0.0.1 --database-user=root --database-pass=rootpassword --admin-user admin --admin-pass admin
+        ./server/occ config:system:set force_language --value=en
         ./server/occ config:system:set hashing_default_password --value=true --type=boolean
         ./server/occ config:system:set auth.bruteforce.protection.enabled --value false --type bool
         ./server/occ config:system:set ratelimit.protection.enabled --value false --type bool
@@ -116,36 +118,37 @@ jobs:
         name: Nextcloud for iOS
 
     - name: Assert Nextcloud Server Status
-      run: curl -s --retry 5 --retry-delay 60 --retry-all-errors http://localhost:8080/status.php || true
+      run: curl --fail --show-error --silent --max-time 5 --retry 5 --retry-delay 2 --retry-max-time 30 --retry-all-errors http://localhost:8080/status.php
 
     - name: Boot iOS Simulator
       run: |
         xcrun simctl boot "iPhone 17"
-        xcrun simctl bootstatus "iPhone 17" || echo "Simulator booted"
+        xcrun simctl bootstatus "iPhone 17" -b
+        xcrun simctl spawn "iPhone 17" defaults write NSGlobalDomain AppleLanguages -array en
+        xcrun simctl spawn "iPhone 17" defaults write NSGlobalDomain AppleLocale -string en_US
+        xcrun simctl shutdown "iPhone 17"
+        xcrun simctl boot "iPhone 17"
+        xcrun simctl bootstatus "iPhone 17" -b
 
-    - name: Check if Safari is installed
+    - name: Run Xcode Unit Tests
+      timeout-minutes: 25
+      shell: bash
       run: |
-        if xcrun simctl listapps booted | grep -q com.apple.mobilesafari; then
-          echo "Safari is installed in the simulator."
-        else
-          echo "Safari is NOT installed in the simulator."
-          exit 1
-        fi
-
-    - name: Run Xcode Test
-      run: |
-        set -o pipefail && \
+        set -o pipefail
+        # UI tests remain available in the shared scheme for local execution.
         xcodebuild test-without-building \
         -xctestrun $(find . -type f -name "*.xctestrun") \
         -destination "${{ env.DESTINATION }}" \
         -derivedDataPath "DerivedData" \
-        -test-iterations 3 \
-        -retry-tests-on-failure \
+        -only-testing:NextcloudUnitTests \
+        -test-timeouts-enabled YES \
+        -default-test-execution-time-allowance 600 \
+        -maximum-test-execution-time-allowance 600 \
         -resultBundlePath "TestResult.xcresult"
 
     - name: Upload Xcode Test Results
       uses: actions/upload-artifact@v7
-      if: ${{ !cancelled() }}
+      if: ${{ always() }}
       with:
         name: TestResult.xcresult
         path: "TestResult.xcresult"

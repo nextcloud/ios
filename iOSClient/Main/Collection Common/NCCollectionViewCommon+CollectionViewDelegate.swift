@@ -23,17 +23,10 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
                         if error.errorCode == NSUserCancelledError {
                             return
                         }
-                        await showErrorBanner(
-                            windowScene: windowScene,
-                            text: error.errorDescription
-                        )
+                        await showErrorBanner(windowScene: windowScene, error: error)
                         return
                     } catch {
-                        // fallback (non NKError)
-                        await showErrorBanner(
-                            windowScene: windowScene,
-                            text: error.localizedDescription
-                        )
+                        await showErrorBanner(windowScene: windowScene, error: NKError(error: error))
                         return
                     }
                 }
@@ -81,7 +74,7 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
             if results.nkError == .success || results.nkError == .cancelled {
                 print("ok")
             } else {
-                await showErrorBanner(windowScene: windowScene, text: results.nkError.errorDescription, errorCode: results.nkError.errorCode)
+                await showErrorBanner(windowScene: windowScene, error: results.nkError, context: .download(fileName: metadata.fileNameView))
             }
         }
 
@@ -132,7 +125,10 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
                     self.navigationController?.pushViewController(vc, animated: true)
                 }
             } else {
-                await showErrorBanner(windowScene: windowScene, text: "_go_online_", errorCode: NCGlobal.shared.errorOfflineNotAllowed)
+                await showErrorBanner(windowScene: windowScene,
+                                      title: NCErrorContext.openDocument(fileName: metadata.fileNameView).failureTitle ?? "_error_",
+                                      text: "_go_online_",
+                                      errorCode: NCGlobal.shared.errorOfflineNotAllowed)
             }
         }
     }
@@ -191,6 +187,21 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
             let contextMenu = NCContextMenuMain(metadata: metadata.detachedCopy(), viewController: self, controller: self.controller, sender: cell)
             return contextMenu.viewMenu()
         })
+    }
+
+    // Report long-press menus to the monitor, so reloads wait until the menu is closed.
+    func collectionView(_ collectionView: UICollectionView, willDisplayContextMenu configuration: UIContextMenuConfiguration, animator: UIContextMenuInteractionAnimating?) {
+        NCMenuPresentationMonitor.shared.menuWillShow(collectionView)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, willEndContextMenuInteraction configuration: UIContextMenuConfiguration, animator: UIContextMenuInteractionAnimating?) {
+        if let animator {
+            animator.addCompletion {
+                NCMenuPresentationMonitor.shared.menuDidHide(collectionView)
+            }
+        } else {
+            NCMenuPresentationMonitor.shared.menuDidHide(collectionView)
+        }
     }
 
     func collectionView(_ collectionView: UICollectionView, willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration, animator: UIContextMenuInteractionCommitAnimating) {

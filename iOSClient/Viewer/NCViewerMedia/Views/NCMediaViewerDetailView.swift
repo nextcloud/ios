@@ -8,8 +8,8 @@ import NextcloudKit
 
 // MARK: - Media Viewer Detail View
 struct NCMediaViewerDetailView: View {
-    let metadata: tableMetadata
-    let exif: ExifData
+    let metadata: NCMediaViewerItem
+    let exif: NCExifData
     /// Adaptive inline use omits missing fields; normal sheets retain their existing presentation.
     var showsOnlyAvailableData = false
     /// Inline panels pass clear so their containing island owns the background.
@@ -428,16 +428,16 @@ private struct FlowingDetailValues: View {
 // MARK: - Previews
 
 #Preview("Full EXIF") {
-    let metadata: tableMetadata = {
-        let metadata = tableMetadata()
+    let metadata: NCMediaViewerItem = {
+        var metadata = NCMediaViewerItem()
         metadata.fileNameView = "IMG_0042.HEIC"
         metadata.size = 3_145_728
         metadata.livePhotoFile = "IMG_0042.MOV"
         return metadata
     }()
 
-    let exif: ExifData = {
-        var exif = ExifData()
+    let exif: NCExifData = {
+        var exif = NCExifData()
         exif.make = "Apple"
         exif.model = "iPhone 17 Pro"
         exif.lensModel = "iPhone 17 Pro back triple camera 6.765mm f/1.78"
@@ -459,12 +459,12 @@ private struct FlowingDetailValues: View {
 }
 
 #Preview("No EXIF") {
-    let metadata: tableMetadata = {
-        let metadata = tableMetadata()
+    let metadata: NCMediaViewerItem = {
+        var metadata = NCMediaViewerItem()
         metadata.fileNameView = "Document scan.png"
         metadata.size = 482_133
         return metadata
     }()
 
-    NCMediaViewerDetailView(metadata: metadata, exif: ExifData())
+    NCMediaViewerDetailView(metadata: metadata, exif: NCExifData())
 }

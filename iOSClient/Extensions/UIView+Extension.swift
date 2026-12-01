@@ -43,13 +43,3 @@ extension UIView {
         }
     }
 }
-
-extension UIScrollView {
-    func hideTopScrollEdgeEffect() {
-        #if compiler(>=6.3)
-        if #available(iOS 27.0, *) {
-            topEdgeEffect.isHidden = true
-        }
-        #endif
-    }
-}

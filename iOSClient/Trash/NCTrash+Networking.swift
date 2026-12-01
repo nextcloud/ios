@@ -22,7 +22,11 @@ extension NCTrash {
         let resultsListingTrash = await NextcloudKit.shared.listingTrashAsync(filename: filename, showHiddenFiles: false, account: session.account) { task in
             Task { @MainActor in
                 self.dataSourceTask = task
-                self.collectionView.reloadData()
+                // While a menu is open, skip this reload: it would close the menu, and the
+                // listing ends with `reloadDataSource()`, which reloads once the menu is closed.
+                if !NCMenuPresentationMonitor.shared.isMenuVisible {
+                    self.collectionView.reloadData()
+                }
             }
         }
 
@@ -55,7 +59,7 @@ extension NCTrash {
         let results = await NextcloudKit.shared.deleteFileOrFolderAsync(serverUrlFileName: serverUrlFileName, account: session.account)
 
         if results.error != .success {
-            await showErrorBanner(windowScene: self.windowScene, text: results.error.errorDescription, errorCode: results.error.errorCode)
+            await showErrorBanner(windowScene: self.windowScene, error: results.error)
         }
         await self.database.deleteTrashAsync(fileId: nil, account: session.account)
         await self.reloadDataSource()
@@ -70,7 +74,7 @@ extension NCTrash {
             let results = await NextcloudKit.shared.deleteFileOrFolderAsync(serverUrlFileName: serverUrlFileName, account: session.account)
 
             if results.error != .success {
-                await showErrorBanner(windowScene: self.windowScene, text: results.error.errorDescription, errorCode: results.error.errorCode)
+                await showErrorBanner(windowScene: self.windowScene, error: results.error, context: .delete(fileName: result.trashbinFileName))
             }
             await self.database.deleteTrashAsync(fileId: fileId, account: session.account)
             await self.reloadDataSource()

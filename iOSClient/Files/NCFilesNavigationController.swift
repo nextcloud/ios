@@ -70,15 +70,6 @@ class NCFilesNavigationController: NCMainNavigationController {
         }
         let image = utility.loadUserImage(for: tableAccount.user, displayName: tableAccount.displayName, urlBase: tableAccount.urlBase)
 
-        class AccountSwitcherButton: UIButton {
-            var onMenuOpened: (() -> Void)?
-
-            override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: UIContextMenuInteractionAnimating?) {
-                super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
-                onMenuOpened?()
-            }
-        }
-
         @MainActor
         func createLeftMenu() async -> UIMenu? {
             var childrenAccountSubmenu: [UIMenuElement] = []
@@ -114,22 +105,7 @@ class NCFilesNavigationController: NCMainNavigationController {
             }
 
             let addAccountAction = UIAction(title: NSLocalizedString("_add_account_", comment: ""), image: utility.loadImage(named: "person.crop.circle.badge.plus", colors: NCBrandColor.shared.iconImageMultiColors)) { _ in
-                if NCBrandOptions.shared.disable_intro {
-                    if let viewController = UIStoryboard(name: "NCLogin", bundle: nil).instantiateViewController(withIdentifier: "NCLogin") as? NCLogin {
-                        viewController.controller = self.controller
-                        let navigationController = UINavigationController(rootViewController: viewController)
-                        navigationController.modalPresentationStyle = .fullScreen
-                        self.present(navigationController, animated: true)
-                    }
-                } else {
-                    if let navigationController = UIStoryboard(name: "NCIntro", bundle: nil).instantiateInitialViewController() as? UINavigationController {
-                        if let viewController = navigationController.topViewController as? NCIntroViewController {
-                            viewController.controller = nil
-                        }
-                        navigationController.modalPresentationStyle = .fullScreen
-                        self.present(navigationController, animated: true)
-                    }
-                }
+                self.present(NCAccountSetupView.viewController(controller: self.controller), animated: true)
             }
 
             let settingsAccountAction = UIAction(title: NSLocalizedString("_account_settings_", comment: ""), image: utility.loadImage(named: "gear", colors: [NCBrandColor.shared.iconImageColor])) { _ in
@@ -160,7 +136,7 @@ class NCFilesNavigationController: NCMainNavigationController {
         let leftItems = groupedItems.isEmpty ? navigationItem?.leftBarButtonItems ?? [] : groupedItems
         let accountItem = leftItems.first { $0.customView?.accessibilityIdentifier == "accountSwitcher" }
         if accountItem == nil {
-            let accountButton = AccountSwitcherButton(type: .custom)
+            let accountButton = NCMenuButton(type: .custom)
 
             accountButton.accessibilityIdentifier = "accountSwitcher"
             accountButton.setImage(image, for: .normal)
@@ -170,7 +146,7 @@ class NCFilesNavigationController: NCMainNavigationController {
             accountButton.menu = await createLeftMenu()
             accountButton.showsMenuAsPrimaryAction = true
 
-            accountButton.onMenuOpened = {
+            accountButton.onMenuWillShow = {
                 self.collectionViewCommon?.dismissTip()
             }
 

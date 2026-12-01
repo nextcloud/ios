@@ -7,6 +7,34 @@ import NextcloudKit
 
 /// A collection of default UI actions used throughout the app.
 enum NCContextMenuActions {
+    @MainActor
+    static func viewInFolder(metadata: tableMetadata, controller: NCMainTabBarController, viewController: UIViewController?) -> UIAction {
+        UIAction(
+            title: NSLocalizedString("_view_in_folder_", comment: ""),
+            image: UIImage(systemName: "questionmark.folder")
+        ) { _ in
+            Task {
+                if let files = await NCNetworking.shared.moveInFolder(serverUrl: metadata.serverUrl, sceneIdentifier: controller.sceneIdentifier) {
+
+                    files.loadViewIfNeeded()
+                    files.view.layoutIfNeeded()
+                    files.collectionView.layoutIfNeeded()
+
+                    if let mediaViewer = viewController as? NCMediaViewerHostingController {
+                        mediaViewer.close()
+                    } else if let mediaViewer = viewController as? NCVideoVLCViewController {
+                        mediaViewer.closeImmediately()
+                    } else if let mediaViewer = viewController as? NCVideoAVPlayerViewController {
+                        mediaViewer.closeImmediately()
+                    }
+
+                    try? await Task.sleep(for: .seconds(0.6))
+                    files.blinkItem(ocId: metadata.ocId)
+                }
+            }
+        }
+    }
+
     static func inlineMenu(
         children: [UIMenuElement],
         preferredElementSize: UIMenu.ElementSize? = nil
@@ -40,6 +68,7 @@ enum NCContextMenuActions {
 
     static func favorite(
         metadata: tableMetadata,
+        onToggle: (() -> Void)? = nil,
         completion: (() -> Void)? = nil
     ) -> UIAction {
         UIAction(
@@ -51,6 +80,10 @@ enum NCContextMenuActions {
                 colors: [NCBrandColor.shared.yellowFavorite]
             )
         ) { _ in
+            if let onToggle {
+                onToggle()
+                return
+            }
             Task {
                 await NCNetworking.shared.setStatusWaitFavorite(metadata)
                 completion?()
@@ -94,8 +127,9 @@ enum NCContextMenuActions {
         }
     }
 
+    @MainActor
     static func delete(
-        metadatas: [tableMetadata],
+        metadata: tableMetadata,
         controller: NCMainTabBarController?,
         presentViewController: UIViewController? = nil,
         completion: (() -> Void)? = nil
@@ -105,15 +139,73 @@ enum NCContextMenuActions {
             image: NCUtility().loadImage(named: "trash"),
             attributes: [.destructive]
         ) { _ in
+            let presenter = presentViewController ?? controller
+            let windowScene = presenter?.viewIfLoaded?.window?.windowScene ?? SceneManager.shared.getWindowScene(controller: controller)
             let alert = UIAlertController.alertDeleteFileOrFolder(
                 titleString: NSLocalizedString("_delete_", comment: "") + "?",
                 message: NSLocalizedString("_want_delete_", comment: ""),
-                canDeleteServer: true,
-                metadatas: metadatas
+                metadata: metadata,
+                deleteFromServer: {
+                    Task {
+                        await deleteFromServer(ocId: metadata.ocId, windowScene: windowScene)
+                    }
+                }
             ) { _ in
                 completion?()
             }
-            (presentViewController ?? controller)?.present(alert, animated: true)
+            presenter?.present(alert, animated: true)
+        }
+    }
+
+    @MainActor
+    static func deleteFromServer(ocId: String, windowScene: UIWindowScene?) async {
+        guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(ocId) else { return }
+
+        let networking = NCNetworking.shared
+        let context = NCErrorContext.delete(fileName: metadata.fileNameView)
+        guard metadata.isDeletable else {
+            let error = NKError(errorCode: NCGlobal.shared.errorNotPermission, errorDescription: "_no_permission_delete_file_")
+            await showErrorBanner(windowScene: windowScene, error: error, context: context)
+            return
+        }
+
+        guard metadata.isEndToEndEncrypted else {
+            let error = await networking.setStatusWaitDelete(metadatas: [metadata])
+            if error != .success {
+                await showErrorBanner(windowScene: windowScene, error: error, context: context)
+            }
+            return
+        }
+
+        guard networking.isOnline else {
+            await showErrorBanner(windowScene: windowScene,
+                                  title: context.failureTitle ?? "_error_",
+                                  text: "_offline_not_allowed_",
+                                  errorCode: NCGlobal.shared.errorOfflineNotAllowed)
+            return
+        }
+
+        let results = showHudBanner(windowScene: windowScene, title: "_delete_in_progress_")
+        let error = await NCNetworkingE2EEDelete().delete(metadata: metadata)
+        if error == .success {
+            completeHudBannerSuccess(token: results.token, banner: results.banner)
+        } else {
+            let message = error.userFriendlyMessage(for: context) ?? error.localizedGenericMessage
+            completeHudBannerError(title: context.failureTitle, description: message, token: results.token, banner: results.banner)
+        }
+
+        await networking.transferDispatcher.notifyAllDelegates { delegate in
+            if error == .success {
+                delegate.transferChange(networkingStatus: NCGlobal.shared.networkingStatusDelete,
+                                        account: metadata.account,
+                                        fileName: metadata.fileName,
+                                        serverUrl: metadata.serverUrl,
+                                        selector: metadata.sessionSelector,
+                                        ocId: metadata.ocId,
+                                        destination: nil,
+                                        error: error)
+            }
+            delegate.transferReloadDataSource(serverUrl: metadata.serverUrl, requestData: false, status: nil)
         }
     }
 
@@ -220,6 +312,7 @@ enum NCContextMenuActions {
                 ) != nil {
                     await showErrorBanner(
                         windowScene: windowScene,
+                        title: NCErrorContext.rename.failureTitle ?? "_error_",
                         text: "_rename_already_exists_",
                         errorCode: 0
                     )
@@ -232,7 +325,7 @@ enum NCContextMenuActions {
                     windowScene: windowScene
                 )
                 if error != .success {
-                    await showErrorBanner(windowScene: windowScene, error: error)
+                    await showErrorBanner(windowScene: windowScene, error: error, context: .rename)
                 } else if let renamedMetadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(metadata.ocId) {
                     completion?(renamedMetadata)
                 }
@@ -289,11 +382,15 @@ enum NCContextMenuActions {
         controller: NCMainTabBarController?,
         completion: (() -> Void)? = nil
     ) -> UIAction {
+        let canUnlockAppLock = !metadata.userId.isEmpty &&
+            metadata.ownerId == metadata.userId &&
+            metadata.lockOwnerType == NKLockType.app.rawValue
+        let canUnlock = metadata.canUnlock(as: metadata.userId) || canUnlockAppLock
         let titleKey: String
         var subtitleKey = ""
         let image: UIImage?
 
-        if !metadata.canUnlock(as: metadata.userId), isLocked {
+        if !canUnlock, isLocked {
             titleKey = String(format: NSLocalizedString("_locked_by_", comment: ""), metadata.lockOwnerDisplayName)
             image = UIImage(systemName: "lock")
         } else {
@@ -308,7 +405,7 @@ enum NCContextMenuActions {
             title: NSLocalizedString(titleKey, comment: ""),
             subtitle: subtitleKey,
             image: image,
-            attributes: metadata.canUnlock(as: metadata.userId) ? [] : [.disabled]
+            attributes: canUnlock ? [] : [.disabled]
         ) { _ in
             Task {
                 let error = await NCNetworking.shared.lockUnlockFile(metadata, shouldLock: !isLocked)

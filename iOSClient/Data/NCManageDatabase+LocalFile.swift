@@ -108,6 +108,59 @@ extension NCManageDatabase {
         }
     }
 
+    /// Evicts a viewer original without removing its previews or changing offline availability.
+    /// Protection is checked and the local record removed in one short Realm write; the file system
+    /// is touched only afterwards, so the shared Realm queue is never blocked by file I/O.
+    func removeViewerOriginalIfNotOfflineAsync(ocId: String, account: String) async {
+        let released: (userId: String, urlBase: String, fileNames: [String])?? = await core.performRealmWriteWithResultAsync { realm in
+            guard let metadata = realm.objects(tableMetadata.self)
+                .filter("ocId == %@ AND account == %@", ocId, account).first,
+                  metadata.session.isEmpty,
+                  metadata.status == NCGlobal.shared.metadataStatusNormal,
+                  let local = realm.objects(tableLocalFile.self)
+                .filter("ocId == %@ AND account == %@", ocId, account).first,
+                  !local.offline else { return nil }
+
+            let offlineDirectories = realm.objects(tableDirectory.self)
+                .filter("account == %@ AND offline == true", account)
+            for directory in offlineDirectories {
+                let folder = directory.serverUrl.hasSuffix("/") ? String(directory.serverUrl.dropLast()) : directory.serverUrl
+                if metadata.serverUrl == folder || metadata.serverUrl.hasPrefix(folder + "/") {
+                    return nil
+                }
+            }
+
+            let fileNames = Set([metadata.fileName, metadata.fileNameView]).filter { !$0.isEmpty }
+            let result = (userId: metadata.userId, urlBase: metadata.urlBase, fileNames: Array(fileNames))
+            realm.delete(local)
+            return result
+        }
+
+        guard let released = released ?? nil else { return }
+
+        // Preserve the empty storage placeholder required by the File Provider extension,
+        // as the existing cache removal does.
+        let fileSystem = NCUtilityFileSystem()
+        for name in released.fileNames {
+            let path = fileSystem.getDirectoryProviderStorageOcId(ocId, fileName: name, userId: released.userId, urlBase: released.urlBase)
+            do {
+                try Data().write(to: URL(fileURLWithPath: path), options: .atomic)
+            } catch {
+                nkLog(error: "Unable to release viewer original: \(error)")
+            }
+        }
+    }
+
+    func deleteCacheRecordsAsync(localFileOcIds: Set<String>, videoOcIds: Set<String>) async -> Bool {
+        await core.performRealmWriteWithResultAsync { realm in
+            realm.delete(realm.objects(tableLocalFile.self).filter("ocId IN %@", Array(localFileOcIds)))
+#if !EXTENSION
+            realm.delete(realm.objects(tableVideo.self).filter("ocId IN %@", Array(videoOcIds)))
+#endif
+            return true
+        } == true
+    }
+
     func setLocalFile(ocId: String, exifDate: NSDate?, exifLatitude: String, exifLongitude: String, exifLensModel: String?) {
         core.performRealmWrite { realm in
             if let result = realm.objects(tableLocalFile.self)

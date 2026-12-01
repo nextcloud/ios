@@ -28,7 +28,7 @@ import UIKit
 ///    page states, metadata cache, prefetching, autoplay requests, and routes
 ///    media into image, audio, video, or generic states.
 ///
-/// 5. `NCNextcloudMediaViewerLoader`
+/// 5. `NCMediaViewerLoader` and its app services
 ///    Loader layer. Resolves metadata, preview URLs, local media URLs, full media
 ///    downloads, and Live Photo companion media.
 ///
@@ -460,9 +460,7 @@ final class NCMediaViewerPresenter: NSObject {
 
         case .deleted,
              .idle,
-             .loadingMetadata,
-             .metadataMissing,
-             .checkingLocalFile:
+             .metadataMissing:
             return nil
         }
     }
@@ -524,6 +522,21 @@ final class NCMediaViewerPresenter: NSObject {
 // MARK: - UIGestureRecognizerDelegate
 
 extension NCMediaViewerPresenter: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === dismissPanGesture else { return true }
+
+        // Check the touch origin before the pan can compete with EXIF scrolling or map gestures.
+        var touchedView = touch.view
+        while let view = touchedView {
+            if let layoutView = view as? NCMediaAdaptiveLayoutView,
+               !layoutView.allowsDismissGesture(at: touch.location(in: layoutView)) {
+                return false
+            }
+            touchedView = view.superview
+        }
+        return true
+    }
+
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === dismissPanGesture,
               let panGesture = gestureRecognizer as? UIPanGestureRecognizer,

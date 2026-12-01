@@ -39,7 +39,7 @@ class NCFiles: NCCollectionViewCommon {
                    let account = userInfo["account"] as? String,
                    self.controller?.account == account {
                     // re-tint the + button
-                    self.mainNavigationController?.menuPlus?.updatePlusButtonEnabled(session: NCSession.shared.getSession(account: account))
+                    self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility(animation: false)
                 }
             }
         }
@@ -73,6 +73,7 @@ class NCFiles: NCCollectionViewCommon {
                     let session = NCSession.shared.getSession(account: account)
                     self.mainNavigationController?.menuPlusButton.menu = nil
                     self.mainNavigationController?.menuPlusButton.isEnabled = false
+                    self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility(animation: false)
 
                     self.serverUrl = self.utilityFileSystem.getHomeServer(session: session)
                     self.navigationController?.popToRootViewController(animated: false)
@@ -161,10 +162,8 @@ class NCFiles: NCCollectionViewCommon {
         }
         if let metadataFolder {
             nkLog(info: "Inside metadata folder with permissions: \(metadataFolder.permissions)")
-
-            // disable + button if no create permission or E2EE offline
-            self.mainNavigationController?.menuPlus?.updatePlusButtonEnabled(session: self.session)
         }
+        self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility(animation: false)
 
         let metadatas = await self.database.getMetadatasAsyncDataSource(withServerUrl: self.serverUrl,
                                                                         withUserId: self.session.userId,
@@ -266,6 +265,7 @@ class NCFiles: NCCollectionViewCommon {
         let shouldSkipUpdate: Bool = (
             !forced &&
             tableDirectory?.etag == metadata.etag &&
+            self.metadataFolder?.permissions == metadata.permissions &&
             !metadata.e2eEncrypted &&
             !self.dataSource.isEmpty()
         )
@@ -317,7 +317,7 @@ class NCFiles: NCCollectionViewCommon {
 
             // Client Diagnostic
             await self.database.addDiagnosticAsync(account: account, issue: NCGlobal.shared.diagnosticIssueE2eeErrors)
-            await showErrorBanner(windowScene: windowScene, text: error.errorDescription, errorCode: error.errorCode)
+            await showErrorBanner(windowScene: windowScene, error: error)
         }
 
         return (metadatas, error, reloadRequired)
@@ -339,9 +339,9 @@ class NCFiles: NCCollectionViewCommon {
                 // Continue: the previous key was archived and can still offer
                 // read-only access to storage spaces encrypted with it.
             } catch let error as NKError {
-                await showErrorBanner(windowScene: windowScene, text: error.errorDescription)
+                await showErrorBanner(windowScene: windowScene, error: error)
             } catch {
-                await showErrorBanner(windowScene: windowScene, text: error.localizedDescription)
+                await showErrorBanner(windowScene: windowScene, error: NKError(error: error))
             }
         }
 
@@ -363,9 +363,11 @@ class NCFiles: NCCollectionViewCommon {
                         return storedAccess.writeAccessError
                     }
                 } catch {
+                    nkLog(tag: global.logTagE2EE, emoji: .error, message: "Unable to read the stored encryption keys: \(error)")
+
                     return NKError(
                         errorCode: global.errorInternalError,
-                        errorDescription: error.localizedDescription
+                        errorDescription: NSLocalizedString("_e2ee_no_metadata_key_found_", comment: "")
                     )
                 }
 
@@ -380,7 +382,7 @@ class NCFiles: NCCollectionViewCommon {
         guard result.error == .success,
               let e2eMetadata = result.e2eMetadata,
               let version = result.version else {
-            nkLog(tag: self.global.logTagE2EE, message: returnError.errorDescription)
+            nkLog(tag: self.global.logTagE2EE, message: result.error.logDescription)
             return result.error
         }
 
@@ -435,15 +437,7 @@ class NCFiles: NCCollectionViewCommon {
         let currentAccount = session.account
 
         if database.getAllTableAccount().isEmpty {
-            let navigationController: UINavigationController?
-
-            if NCBrandOptions.shared.disable_intro, let viewController = UIStoryboard(name: "NCLogin", bundle: nil).instantiateViewController(withIdentifier: "NCLogin") as? NCLogin {
-                navigationController = UINavigationController(rootViewController: viewController)
-            } else {
-                navigationController = UIStoryboard(name: "NCIntro", bundle: nil).instantiateInitialViewController() as? UINavigationController
-            }
-
-            UIApplication.shared.mainAppWindow?.rootViewController = navigationController
+            UIApplication.shared.mainAppWindow?.rootViewController = NCAccountSetupView.viewController()
         } else if let account = tblAccount?.account, account != currentAccount {
             Task {
                 await NCAccount().changeAccount(account, userProfile: nil, controller: controller)
