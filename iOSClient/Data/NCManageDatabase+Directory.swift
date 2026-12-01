@@ -206,6 +206,22 @@ extension NCManageDatabase {
         }
     }
 
+    func hasActiveTransfers(in directory: tableMetadata) async -> Bool? {
+        let source = directory.detachedCopy()
+        return await core.performRealmReadAsync { realm in
+            Self.hasActiveTransfers(in: realm, directory: source)
+        }
+    }
+
+    static func hasActiveTransfers(in realm: Realm, directory: tableMetadata) -> Bool {
+        let url = NCUtilityFileSystem().createServerUrl(serverUrl: directory.serverUrl, fileName: directory.fileName)
+        return realm.objects(tableMetadata.self)
+            .filter("account == %@ AND (ocId == %@ OR serverUrl == %@ OR serverUrl BEGINSWITH %@)",
+                    directory.account, directory.ocId, url, url + "/")
+            .filter("session != %@ OR status != %d", "", NCGlobal.shared.metadataStatusNormal)
+            .first != nil
+    }
+
     func moveDirectoryAsync(metadata: tableMetadata, toParentURL: String, newName: String) async {
         let source = metadata.detachedCopy()
         await core.performRealmWriteAsync { realm in

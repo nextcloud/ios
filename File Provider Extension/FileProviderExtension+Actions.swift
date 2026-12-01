@@ -100,7 +100,7 @@ extension FileProviderExtension {
             guard let source = await utility.getTableMetadataFromItemIdentifierAsync(itemIdentifier) else {
                 return completionHandler(nil, NSFileProviderError(.noSuchItem))
             }
-            if source.directory && !NCMetadataPermissions.canReparentDirectory(source, isRoot: itemIdentifier == .rootContainer) {
+            guard NCMetadataPermissions.canReparentItem(source, isRoot: itemIdentifier == .rootContainer) else {
                 return completionHandler(nil, CocoaError(.fileWriteNoPermission))
             }
 
@@ -109,6 +109,15 @@ extension FileProviderExtension {
             guard let parent = await utility.getTableDirectoryFromParentItemIdentifierAsync(parentItemIdentifier, account: source.account, homeServerUrl: homeURL),
                   parent.account == source.account else {
                 return completionHandler(nil, NSFileProviderError(.noSuchItem))
+            }
+            if parentItemIdentifier != .rootContainer {
+                guard let destination = await utility.getTableMetadataFromItemIdentifierAsync(parentItemIdentifier),
+                      destination.account == source.account else {
+                    return completionHandler(nil, NSFileProviderError(.noSuchItem))
+                }
+                guard NCMetadataPermissions.canMoveIntoDirectory(destination) else {
+                    return completionHandler(nil, CocoaError(.fileWriteNoPermission))
+                }
             }
 
             let name = newName ?? source.fileName
@@ -125,8 +134,16 @@ extension FileProviderExtension {
             }
 
             let database = NCManageDatabase.shared
+            if source.directory, await database.hasActiveTransfers(in: source) != false {
+                return completionHandler(nil, NSFileProviderError(.cannotSynchronize))
+            }
+            do {
+                _ = try NCManageDatabase.fileMoveCacheURLs(for: source, newName: name)
+            } catch {
+                return completionHandler(nil, error)
+            }
             let move = await NextcloudKit.shared.moveFileOrFolderAsync(serverUrlFileNameSource: sourceURL, serverUrlFileNameDestination: destinationURL, overwrite: false, account: source.account)
-            guard move.error == .success else {
+            guard await didCompleteMove(of: source, from: sourceURL, to: destinationURL, error: move.error) else {
                 switch move.error.errorCode {
                 case NCGlobal.shared.errorPreconditionFailed:
                     let predicate = NSPredicate(format: "account == %@ AND serverUrl == %@ AND fileName == %@ AND ocId != %@", source.account, parent.serverUrl, name, source.ocId)
@@ -147,10 +164,17 @@ extension FileProviderExtension {
             if source.directory {
                 await database.moveDirectoryAsync(metadata: source, toParentURL: parent.serverUrl, newName: name)
             } else {
-                if name != source.fileName {
-                    await database.renameMetadata(fileNameNew: name, ocId: source.ocId, status: source.status)
+                do {
+                    try await database.moveFileAsync(metadata: source, toParentURL: parent.serverUrl, newName: name)
+                } catch {
+                    // The server has moved the file. Notify both open containers when the local update fails.
+                    let manager = domain.flatMap { NSFileProviderManager(for: $0) } ?? .default
+                    if let oldParent = await utility.getParentItemIdentifierAsync(metadata: source), oldParent != parentItemIdentifier {
+                        try? await manager.signalEnumerator(for: oldParent)
+                    }
+                    try? await manager.signalEnumerator(for: parentItemIdentifier)
+                    return completionHandler(nil, error)
                 }
-                await database.moveMetadataAsync(ocId: source.ocId, serverUrlTo: parent.serverUrl)
             }
             guard let moved = await database.getMetadataFromOcIdAsync(source.ocId),
                   moved.serverUrlFileName == destinationURL else {
@@ -158,6 +182,23 @@ extension FileProviderExtension {
             }
             completionHandler(FileProviderItem(metadata: moved, parentItemIdentifier: parentItemIdentifier), nil)
         }
+    }
+
+    private func didCompleteMove(of source: tableMetadata, from sourceURL: String, to destinationURL: String, error: NKError) async -> Bool {
+        if error == .success { return true }
+
+        // A retry can report a missing source or an occupied destination after the first MOVE succeeded.
+        let missing = NCGlobal.shared.errorResourceNotFound
+        guard !source.directory, !source.ocId.isEmpty,
+              error.errorCode == missing || error.errorCode == NCGlobal.shared.errorPreconditionFailed else { return false }
+        let destination = await NextcloudKit.shared.readFileOrFolderAsync(serverUrlFileName: destinationURL, depth: "0", account: source.account)
+        guard destination.error == .success, let file = destination.files?.first,
+              file.account == source.account, file.ocId == source.ocId, !file.directory,
+              NCUtilityFileSystem().createServerUrl(serverUrl: file.serverUrl, fileName: file.fileName) == destinationURL else { return false }
+
+        if error.errorCode == missing { return true }
+        let original = await NextcloudKit.shared.readFileOrFolderAsync(serverUrlFileName: sourceURL, depth: "0", account: source.account)
+        return original.account == source.account && original.error.errorCode == missing
     }
 
     override func renameItem(withIdentifier itemIdentifier: NSFileProviderItemIdentifier, toName itemName: String, completionHandler: @escaping (NSFileProviderItem?, Error?) -> Void) {
