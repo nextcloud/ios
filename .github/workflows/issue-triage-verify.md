@@ -338,7 +338,7 @@ safe-outputs:
 
                 try {
                   await github.rest.issues.addLabels({ owner, repo, issue_number: number, labels: ['closed by agent'] });
-                  await github.rest.issues.createComment({ owner, repo, issue_number: number, body: body + '\n' + footer({ runUrl, models: [process.env.AGENT_MODEL, process.env.VERIFY_MODEL] }) });
+                  await github.rest.issues.createComment({ owner, repo, issue_number: number, body: body + '\n' + footer({ action: 'close', runUrl, models: [process.env.AGENT_MODEL, process.env.VERIFY_MODEL] }) });
                   commented = true;
                   await github.rest.issues.update({ owner, repo, issue_number: number, state: 'closed', state_reason: 'completed' });
 
@@ -376,11 +376,14 @@ safe-outputs:
 
               for (const [number, { verdict, reason, comment }] of verdicts) {
                 const entry = state[number];
+
+                // Kept so a later "likely fixed" finding does not ask the reporter again.
+                const asked = entry.asked_at ? { asked_at: entry.asked_at } : {};
                 let outcome;
 
                 if (verdict === 'rejected') {
                   outcome = 'Rejected; stays open';
-                  state[number] = { checked_at: entry.checked_at, verdict: 'rejected', handled: true, reason };
+                  state[number] = { checked_at: entry.checked_at, verdict: 'rejected', handled: true, reason, ...asked };
                 } else {
                   const body = comment || entry.comment;
                   const result = await close(number, body);
@@ -390,7 +393,7 @@ safe-outputs:
 
                   state[number] = result.pending
                     ? entry
-                    : { checked_at: entry.checked_at, verdict: 'fixed', handled: result.handled, ...(result.handled ? { verified: 'confirmed' } : {}) };
+                    : { checked_at: entry.checked_at, verdict: 'fixed', handled: result.handled, ...(result.handled ? { verified: 'confirmed' } : {}), ...asked };
                 }
 
                 const posted = verdict === 'confirmed' ? `\n\n${(comment || entry.comment).split('\n').map(line => `> ${line}`).join('\n')}` : '';

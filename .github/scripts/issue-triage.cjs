@@ -116,15 +116,18 @@ const issueQuery = `query($owner: String!, $repo: String!, $number: Int!) {
         state
         labels(first: 30) { nodes { name } }
         reopenedEvents: timelineItems(itemTypes: [REOPENED_EVENT]) { totalCount }
-        comments(last: 20) { nodes { createdAt author { __typename } } }
+        comments(last: 20) { nodes { createdAt body author { login __typename } } }
       }
     }
   }
 }`;
 
+const askMarker = 'Posted by the [issue triage agent]';
+
 // Checks right before posting `body` on an issue. Returns null when it may be posted, otherwise why not:
-// `lookup` (try again later), `blocked` (never post), `commented` (a person replied after `since`) or `link`.
-const checkIssue = async ({ github, core, owner, repo, number, body, since }) => {
+// `lookup` (try again later), `blocked` (never post), `asked` (an ask was posted before), `commented` (a person
+// replied after `since`) or `link`.
+const checkIssue = async ({ github, core, owner, repo, number, body, since, action }) => {
   let issue;
 
   try {
@@ -146,6 +149,11 @@ const checkIssue = async ({ github, core, owner, repo, number, body, since }) =>
 
   if (blocked) return { kind: 'blocked', reason: 'escalated, reopened before, or no longer open' };
 
+  // Also catches asks whose record was lost with an expired findings artifact.
+  if (action === 'ask' && issue.comments.nodes.some(comment => comment.author?.login === 'github-actions' && comment.body.includes(askMarker))) {
+    return { kind: 'asked', reason: 'the reporter was asked before' };
+  }
+
   const commentedSince = issue.comments.nodes.some(comment =>
     comment.author?.__typename !== 'Bot' && Date.parse(comment.createdAt) > Date.parse(since));
 
@@ -163,12 +171,19 @@ const checkIssue = async ({ github, core, owner, repo, number, body, since }) =>
   return null;
 };
 
-// Appended to the comment the agent posts when it closes an issue.
-const footer = ({ runUrl, models }) => [
+// Appended to every comment the agents post.
+const footer = ({ action, runUrl, models }) => [
   '',
   '---',
-  `🤖 Closed by the [issue triage agent](${runUrl}) on behalf of the Nextcloud iOS maintainers.`,
-  'If you think this issue or feature request is not completed, reply here and a human maintainer will look at it again. If it is fixed for you, no reply is needed.',
+  ...(action === 'close'
+    ? [
+      `🤖 Closed by the [issue triage agent](${runUrl}) on behalf of the Nextcloud iOS maintainers.`,
+      'If you think this issue or feature request is not completed, reply here and a human maintainer will look at it again. If it is fixed for you, no reply is needed.',
+    ]
+    : [
+      `🤖 ${askMarker}(${runUrl}) on behalf of the Nextcloud iOS maintainers.`,
+      'If it works for you now, you can close this issue. If it still happens, reply here with what you see in the latest version.',
+    ]),
   '',
   `Assisted-by: GitHub Copilot:${models.join(', ')}`,
   '<!-- gh-aw-workflow-id: issue-triage -->',
