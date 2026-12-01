@@ -111,7 +111,9 @@ final class NCPasscodeModel: ObservableObject {
     func refreshProtection() {
         guard !isPreview else { return }
         guard result == nil else { return }
-        if let deadline = preferences.passcodeLockoutEnd, deadline <= Date() {
+        // Compare time intervals: `Date <=` crashes on early iOS 27.2 betas (weak back-deployed symbol).
+        if let deadline = preferences.passcodeLockoutEnd,
+           deadline.timeIntervalSinceReferenceDate <= Date().timeIntervalSinceReferenceDate {
             // Expiring the retry delay must preserve the total used for the app-reset threshold.
             preferences.passcodeCounterFail = 0
             preferences.passcodeLockoutEnd = nil
