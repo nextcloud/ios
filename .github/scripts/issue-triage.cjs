@@ -31,9 +31,13 @@ const retrying = async (core, request) => {
 };
 
 // Findings of earlier runs, kept in the newest "issue-triage-state" artifact.
+// Only runs on this repository's master count: other branches and forks could upload an artifact of that name.
 const loadState = async ({ github, core, owner, repo, dir }) => {
-  const { data: { artifacts } } = await retrying(core, () => github.rest.actions.listArtifactsForRepo({ owner, repo, name: 'issue-triage-state', per_page: 20 }));
-  const latest = artifacts.filter(artifact => !artifact.expired).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+  const { data: { artifacts } } = await retrying(core, () => github.rest.actions.listArtifactsForRepo({ owner, repo, name: 'issue-triage-state', per_page: 100 }));
+
+  const latest = artifacts
+    .filter(artifact => !artifact.expired && artifact.workflow_run?.head_branch === 'master' && artifact.workflow_run.head_repository_id === artifact.workflow_run.repository_id)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
 
   if (!latest) {
     if (artifacts.length) core.warning('Earlier findings have expired; every issue is checked again.');
@@ -66,15 +70,24 @@ const clean = text => (text ?? '')
 // Never splits an emoji: jq rejects the whole file on a lone surrogate.
 const cut = (text, length) => text.length > length ? `${text.slice(0, length).toWellFormed()}…` : text;
 
-// Comments derive from untrusted issue content: keep only links into the nextcloud org, drop images and hidden markup.
+const trusted = url => /^https:\/\/github\.com\/nextcloud\//.test(url);
+
+// Comments derive from untrusted issue content: keep only links into the nextcloud org, drop images and all HTML.
 const sanitize = text => String(text ?? '')
-  .replace(/<!--[\s\S]*?-->/g, '')
-  .replace(/<\/?(details|summary|img)\b[^>]*>/gi, '')
+  // An unclosed comment would hide everything after it, the footer included.
+  .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+  .replace(/<\/?[A-Za-z][^>]*>/g, '')
   .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-  .replace(/(?:https?:\/\/|www\.)[^\s)\]>]+/gi, url => (/^https:\/\/github\.com\/nextcloud\//.test(url) ? url : '(link removed)'))
+  // Link targets such as `//host` or entity-encoded URLs are not caught by the plain URL rule below.
+  .replace(/\]\(\s*<?([^)\s>]*)[^)]*\)/g, (link, target) => (trusted(target) ? link : '] (link removed)'))
+  .replace(/^[ \t]*\[[^\]]+\]:[ \t]*<?(\S*?)>?(?:[ \t].*)?$/gm, (definition, target) => (trusted(target) ? definition : ''))
+  .replace(/(?:https?:\/\/|www\.)[^\s)\]>]+/gi, url => (trusted(url) ? url : '(link removed)'))
   .replace(/@(?=[A-Za-z0-9])/g, '@​')
   .trim()
   .slice(0, 4000);
+
+// GitHub answers a deleted, transferred or converted issue with a NOT_FOUND error.
+const notFound = error => (error?.errors ?? []).some(item => item.type === 'NOT_FOUND');
 
 // Logins with triage access or more; a failed lookup counts as no access.
 const maintainers = async ({ github, core, owner, repo, logins }) => {
@@ -119,6 +132,8 @@ const checkIssue = async ({ github, core, owner, repo, number, body, since }) =>
 
     issue = result.repository.issueOrPullRequest;
   } catch (error) {
+    if (notFound(error)) return { kind: 'blocked', reason: 'the issue no longer exists here' };
+
     core.warning(`Looking up #${number} failed: ${error.message}`);
 
     return { kind: 'lookup', reason: 'lookup failed' };
@@ -159,4 +174,4 @@ const footer = ({ runUrl, models }) => [
   '<!-- gh-aw-workflow-id: issue-triage -->',
 ].join('\n');
 
-module.exports = { blockingLabels, retrying, loadState, clean, cut, sanitize, maintainers, checkIssue, footer };
+module.exports = { blockingLabels, retrying, loadState, clean, cut, sanitize, notFound, maintainers, checkIssue, footer };
