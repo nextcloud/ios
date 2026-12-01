@@ -30,7 +30,7 @@ const retrying = async (core, request) => {
   }
 };
 
-// Findings of earlier runs, kept in the newest "issue-triage-state" artifact.
+// Findings of earlier runs, kept in the newest "issue-triage-state" artifact; both workflows read and write it.
 // Only runs on this repository's master count: other branches and forks could upload an artifact of that name.
 const loadState = async ({ github, core, owner, repo, dir }) => {
   const { data: { artifacts } } = await retrying(core, () => github.rest.actions.listArtifactsForRepo({ owner, repo, name: 'issue-triage-state', per_page: 100 }));
