@@ -22,33 +22,76 @@ final class NCAudioNowPlayingController {
     static let shared = NCAudioNowPlayingController()
 
     /// Matches the −10/+10 buttons of the in-app audio controls.
-    static let skipInterval: Double = 10
+    nonisolated static let skipInterval: Double = 10
+
+    /// Longest artwork side, in pixels. The Lock Screen never shows it larger.
+    nonisolated private static let artworkMaxPixelSize: CGFloat = 1024
 
     private weak var owner: NCAudioViewerModel?
     private var commandTargets: [(command: MPRemoteCommand, target: Any)] = []
+
+    // The published dictionary is split so that frequent playback updates
+    // (seek, play, pause) never rebuild the title or the artwork.
+    private var metadataInfo: [String: Any] = [:]
+    private var playbackInfo: [String: Any] = [:]
+    private var artwork: MPMediaItemArtwork?
+    private var artworkData: Data?
+    private var artworkTask: Task<Void, Never>?
 
     private init() { }
 
     // MARK: - Session ownership
 
     /// Makes `model` the owner of the Now Playing session and enables the remote commands.
-    func activate(_ model: NCAudioViewerModel) {
-        owner = model
+    func activate(_ model: NCAudioViewerModel, metadata: NCAudioNowPlayingMetadata) {
+        if owner !== model {
+            owner = model
+            clearPublishedState()
+        }
+
         registerRemoteCommandsIfNeeded()
+        updateMetadata(model, metadata: metadata)
     }
 
-    /// Publishes the current playback state. Ignored unless `model` owns the session.
-    func update(_ model: NCAudioViewerModel, metadata: NCAudioNowPlayingMetadata, duration: Double, elapsedTime: Double, isPlaying: Bool) {
+    /// Publishes the title, artist, album and artwork. Ignored unless `model` owns the session.
+    /// The artwork is decoded off the main thread, once per image.
+    func updateMetadata(_ model: NCAudioViewerModel, metadata: NCAudioNowPlayingMetadata) {
         guard owner === model else {
             return
         }
 
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = Self.nowPlayingInfo(
-            metadata: metadata,
-            duration: duration,
-            elapsedTime: elapsedTime,
-            isPlaying: isPlaying
-        )
+        metadataInfo = Self.metadataInfo(for: metadata)
+
+        if metadata.artworkData != artworkData {
+            artworkData = metadata.artworkData
+            artwork = nil
+            artworkTask?.cancel()
+            artworkTask = nil
+
+            if let data = metadata.artworkData {
+                artworkTask = Task { [weak self] in
+                    let image = await Self.decodeArtwork(data)
+                    guard !Task.isCancelled, let self, self.artworkData == data else {
+                        return
+                    }
+
+                    self.artwork = image.map(Self.artwork(from:))
+                    self.publish()
+                }
+            }
+        }
+
+        publish()
+    }
+
+    /// Publishes the position, duration and play/pause state. Ignored unless `model` owns the session.
+    func updatePlayback(_ model: NCAudioViewerModel, duration: Double, elapsedTime: Double, isPlaying: Bool) {
+        guard owner === model else {
+            return
+        }
+
+        playbackInfo = Self.playbackInfo(duration: duration, elapsedTime: elapsedTime, isPlaying: isPlaying)
+        publish()
     }
 
     /// Removes the Lock Screen and Control Center controls. Ignored unless `model` owns the session.
@@ -59,28 +102,18 @@ final class NCAudioNowPlayingController {
 
         owner = nil
         unregisterRemoteCommands()
+        clearPublishedState()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
     }
 
     // MARK: - Now Playing info
 
-    /// Builds the dictionary expected by `MPNowPlayingInfoCenter`.
-    ///
-    /// The system advances the displayed position on its own from the elapsed time
-    /// and the playback rate, so this only needs to be published when the state
-    /// changes (play, pause, seek, new duration or metadata), not on every tick.
-    nonisolated static func nowPlayingInfo(metadata: NCAudioNowPlayingMetadata, duration: Double, elapsedTime: Double, isPlaying: Bool) -> [String: Any] {
+    /// The part of the Now Playing dictionary that describes the item (artwork excluded).
+    nonisolated static func metadataInfo(for metadata: NCAudioNowPlayingMetadata) -> [String: Any] {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: metadata.title,
-            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsedTime.isFinite ? max(0, elapsedTime) : 0,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue
         ]
-
-        if duration.isFinite, duration > 0 {
-            info[MPMediaItemPropertyPlaybackDuration] = duration
-        }
 
         if let artist = metadata.artist {
             info[MPMediaItemPropertyArtist] = artist
@@ -90,23 +123,70 @@ final class NCAudioNowPlayingController {
             info[MPMediaItemPropertyAlbumTitle] = albumTitle
         }
 
-        if let artworkData = metadata.artworkData,
-           let artwork = artwork(from: artworkData) {
-            info[MPMediaItemPropertyArtwork] = artwork
+        return info
+    }
+
+    /// The part of the Now Playing dictionary that describes playback.
+    ///
+    /// The system advances the displayed position on its own from the elapsed time
+    /// and the playback rate, so this only needs to be published when the state
+    /// changes (play, pause, seek, new duration), not on every tick.
+    nonisolated static func playbackInfo(duration: Double, elapsedTime: Double, isPlaying: Bool) -> [String: Any] {
+        var info: [String: Any] = [
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsedTime.isFinite ? max(0, elapsedTime) : 0,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0
+        ]
+
+        if duration.isFinite, duration > 0 {
+            info[MPMediaItemPropertyPlaybackDuration] = duration
         }
 
         return info
     }
 
-    /// `nonisolated` on purpose: the system calls the artwork request handler on a
-    /// background queue. A closure created inside a `@MainActor` method would be
-    /// main-actor isolated and trap under Swift 6 when called from that queue.
-    nonisolated private static func artwork(from data: Data) -> MPMediaItemArtwork? {
+    private func publish() {
+        var info = metadataInfo.merging(playbackInfo) { _, playback in playback }
+
+        if let artwork {
+            info[MPMediaItemPropertyArtwork] = artwork
+        }
+
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private func clearPublishedState() {
+        artworkTask?.cancel()
+        artworkTask = nil
+        artwork = nil
+        artworkData = nil
+        metadataInfo = [:]
+        playbackInfo = [:]
+    }
+
+    /// Decodes and downsizes embedded cover art, which can be several megabytes.
+    /// `@concurrent` runs it off the main thread.
+    @concurrent
+    nonisolated private static func decodeArtwork(_ data: Data) async -> UIImage? {
         guard let image = UIImage(data: data) else {
             return nil
         }
 
-        return MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        let longestSide = max(image.size.width, image.size.height)
+        guard longestSide > artworkMaxPixelSize else {
+            return image.preparingForDisplay() ?? image
+        }
+
+        let scale = artworkMaxPixelSize / longestSide
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        return image.preparingThumbnail(of: size) ?? image
+    }
+
+    /// `nonisolated` on purpose: the system calls the artwork request handler on a
+    /// background queue. A closure created inside a `@MainActor` method would be
+    /// main-actor isolated and trap under Swift 6 when called from that queue.
+    nonisolated private static func artwork(from image: UIImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 
     // MARK: - Remote commands
@@ -118,65 +198,64 @@ final class NCAudioNowPlayingController {
 
         let center = MPRemoteCommandCenter.shared()
 
-        addTarget(center.playCommand) { model, _ in
-            model.play()
-            return .success
-        }
-
-        addTarget(center.pauseCommand) { model, _ in
-            model.pause()
-            return .success
-        }
-
+        addTarget(center.playCommand) { $0.play() }
+        addTarget(center.pauseCommand) { $0.pause() }
         // Sent by wired/Bluetooth headphones and some car systems.
-        addTarget(center.togglePlayPauseCommand) { model, _ in
-            model.togglePlayback()
-            return .success
-        }
+        addTarget(center.togglePlayPauseCommand) { $0.togglePlayback() }
 
         center.skipBackwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
-        addTarget(center.skipBackwardCommand) { model, event in
-            let interval = (event as? MPSkipIntervalCommandEvent)?.interval ?? Self.skipInterval
+        addTarget(center.skipBackwardCommand, reading: { ($0 as? MPSkipIntervalCommandEvent)?.interval ?? Self.skipInterval }) { model, interval in
             model.seek(to: model.currentTime - interval)
-            return .success
         }
 
         center.skipForwardCommand.preferredIntervals = [NSNumber(value: Self.skipInterval)]
-        addTarget(center.skipForwardCommand) { model, event in
-            let interval = (event as? MPSkipIntervalCommandEvent)?.interval ?? Self.skipInterval
+        addTarget(center.skipForwardCommand, reading: { ($0 as? MPSkipIntervalCommandEvent)?.interval ?? Self.skipInterval }) { model, interval in
             model.seek(to: model.currentTime + interval)
-            return .success
         }
 
         // Dragging the progress bar on the Lock Screen or in Control Center.
-        addTarget(center.changePlaybackPositionCommand) { model, event in
-            guard let event = event as? MPChangePlaybackPositionCommandEvent else {
-                return .commandFailed
-            }
-
-            model.seek(to: event.positionTime)
-            return .success
+        addTarget(center.changePlaybackPositionCommand, reading: { ($0 as? MPChangePlaybackPositionCommandEvent)?.positionTime }) { model, position in
+            model.seek(to: position)
         }
     }
 
-    private func addTarget(
+    private func addTarget(_ command: MPRemoteCommand, action: @escaping @MainActor (NCAudioViewerModel) -> Void) {
+        addTarget(command, reading: { _ in () }, action: { model, _ in action(model) })
+    }
+
+    /// `reading` extracts the event's value on the calling thread; `action` then runs on the main actor.
+    private func addTarget<Value: Sendable>(
         _ command: MPRemoteCommand,
-        handler: @escaping @MainActor (NCAudioViewerModel, MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus
+        reading value: @escaping @Sendable (MPRemoteCommandEvent) -> Value?,
+        action: @escaping @MainActor (NCAudioViewerModel, Value) -> Void
     ) {
         command.isEnabled = true
+        let target = command.addTarget(handler: Self.makeHandler(for: self, reading: value, action: action))
+        commandTargets.append((command, target))
+    }
 
-        // MediaPlayer calls remote command handlers on the main thread.
-        let target = command.addTarget { [weak self] event in
-            MainActor.assumeIsolated {
-                guard let model = self?.owner else {
-                    return .noActionableNowPlayingItem
+    /// `nonisolated` for the same reason as `artwork(from:)`: MediaPlayer does not
+    /// guarantee which thread calls the handler, so it must not be main-actor isolated.
+    nonisolated private static func makeHandler<Value: Sendable>(
+        for controller: NCAudioNowPlayingController,
+        reading value: @escaping @Sendable (MPRemoteCommandEvent) -> Value?,
+        action: @escaping @MainActor (NCAudioViewerModel, Value) -> Void
+    ) -> @Sendable (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus {
+        { [weak controller] event in
+            guard let value = value(event) else {
+                return .commandFailed
+            }
+
+            Task { @MainActor in
+                guard let model = controller?.owner else {
+                    return
                 }
 
-                return handler(model, event)
+                action(model, value)
             }
-        }
 
-        commandTargets.append((command, target))
+            return .success
+        }
     }
 
     /// Removing the handlers is enough: a command without handlers is hidden by the system.

@@ -169,7 +169,7 @@ struct NCAudioViewerContentView: View {
 
                         Spacer()
 
-                        NCVideoAirPlayRoutePickerView(prioritizesVideoDevices: false)
+                        NCAirPlayRoutePickerView(prioritizesVideoDevices: false)
                             .frame(width: 38, height: 38)
                             .audioControlGlassBackground(shape: Circle())
                     }
@@ -448,6 +448,13 @@ final class NCAudioViewerModel: ObservableObject {
     // Lock Screen / Control Center description: file-based fallback, overridden by embedded tags.
     private var fileNowPlayingMetadata = NCAudioNowPlayingMetadata()
     private var embeddedNowPlayingMetadata: NCAudioNowPlayingMetadata?
+    private var nowPlayingFileName: String?
+    private var nowPlayingPreviewURL: URL?
+    private var previewLoadTask: Task<Void, Never>?
+
+    private var nowPlayingMetadata: NCAudioNowPlayingMetadata {
+        fileNowPlayingMetadata.overridden(by: embeddedNowPlayingMetadata)
+    }
 
     // MARK: - Public API
 
@@ -464,10 +471,27 @@ final class NCAudioViewerModel: ObservableObject {
     }
 
     /// Sets the fallback title and artwork shown on the Lock Screen when the file has no embedded tags.
+    /// The preview is read off the main thread; the previous artwork stays until it is loaded.
     func configureNowPlaying(fileName: String, previewURL: URL?) {
-        let previewData = previewURL.flatMap { $0.isFileURL ? try? Data(contentsOf: $0) : nil }
-        fileNowPlayingMetadata = .fallback(fileName: fileName, previewData: previewData)
-        updateNowPlaying()
+        guard fileName != nowPlayingFileName || previewURL != nowPlayingPreviewURL else {
+            return
+        }
+
+        nowPlayingFileName = fileName
+        nowPlayingPreviewURL = previewURL
+        fileNowPlayingMetadata = .fallback(fileName: fileName, previewData: fileNowPlayingMetadata.artworkData)
+        publishNowPlayingMetadata()
+
+        previewLoadTask?.cancel()
+        previewLoadTask = Task { [weak self] in
+            let previewData = await Self.readPreview(at: previewURL)
+            guard !Task.isCancelled, let self, self.nowPlayingPreviewURL == previewURL else {
+                return
+            }
+
+            self.fileNowPlayingMetadata = .fallback(fileName: fileName, previewData: previewData)
+            self.publishNowPlayingMetadata()
+        }
     }
 
     func load(url: URL) async {
@@ -475,7 +499,10 @@ final class NCAudioViewerModel: ObservableObject {
             return
         }
 
-        stop()
+        // Not `stop()`: if this page owns the Lock Screen controls, they stay
+        // (paused) while a new version of the file replaces the current one.
+        releasePlayer()
+        publishNowPlayingPlayback()
 
         currentURL = url
         loadedURL = url
@@ -517,7 +544,8 @@ final class NCAudioViewerModel: ObservableObject {
 
                 self.duration = loadedDuration
                 self.embeddedNowPlayingMetadata = embeddedMetadata
-                self.updateNowPlaying()
+                self.publishNowPlayingMetadata()
+                self.publishNowPlayingPlayback()
             }
         }
     }
@@ -560,8 +588,8 @@ final class NCAudioViewerModel: ObservableObject {
             player.play()
 
             // Show this file on the Lock Screen and in Control Center.
-            NCAudioNowPlayingController.shared.activate(self)
-            updateNowPlaying()
+            NCAudioNowPlayingController.shared.activate(self, metadata: nowPlayingMetadata)
+            publishNowPlayingPlayback()
         }
     }
 
@@ -592,8 +620,20 @@ final class NCAudioViewerModel: ObservableObject {
 
         let time = CMTime(seconds: clampedSeconds, preferredTimescale: 600)
 
-        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
-        updateNowPlaying()
+        // Superseded seeks (while dragging the slider) finish with `false` and are not published.
+        player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            guard finished else {
+                return
+            }
+
+            Task { @MainActor in
+                guard let self, self.player === player else {
+                    return
+                }
+
+                self.publishNowPlayingPlayback()
+            }
+        }
     }
 
     func pause() {
@@ -602,15 +642,20 @@ final class NCAudioViewerModel: ObservableObject {
         player?.pause()
         isPlaying = false
         // Keep the Now Playing session so the Lock Screen can resume playback.
-        updateNowPlaying()
+        publishNowPlayingPlayback()
     }
 
     func stop() {
-        playbackTask?.cancel()
-        playbackTask = nil
-
         // Removes the Lock Screen controls, but only if this model owns them.
         NCAudioNowPlayingController.shared.deactivate(self)
+        releasePlayer()
+    }
+
+    // MARK: - Private
+
+    private func releasePlayer() {
+        playbackTask?.cancel()
+        playbackTask = nil
         embeddedNowPlayingMetadata = nil
 
         if let player {
@@ -636,16 +681,22 @@ final class NCAudioViewerModel: ObservableObject {
         duration = 0
     }
 
-    // MARK: - Private
+    private func publishNowPlayingMetadata() {
+        NCAudioNowPlayingController.shared.updateMetadata(self, metadata: nowPlayingMetadata)
+    }
 
-    private func updateNowPlaying() {
-        NCAudioNowPlayingController.shared.update(
-            self,
-            metadata: fileNowPlayingMetadata.overridden(by: embeddedNowPlayingMetadata),
-            duration: duration,
-            elapsedTime: currentTime,
-            isPlaying: isPlaying
-        )
+    private func publishNowPlayingPlayback() {
+        NCAudioNowPlayingController.shared.updatePlayback(self, duration: duration, elapsedTime: currentTime, isPlaying: isPlaying)
+    }
+
+    /// `@concurrent` runs the file read off the main thread.
+    @concurrent
+    nonisolated private static func readPreview(at url: URL?) async -> Data? {
+        guard let url, url.isFileURL else {
+            return nil
+        }
+
+        return try? Data(contentsOf: url)
     }
 
     /// Reads the title, artist, album and cover art tagged inside the audio file, if any.
@@ -672,9 +723,7 @@ final class NCAudioViewerModel: ObservableObject {
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         let session = AVAudioSession.sharedInstance()
-                        // `.longFormAudio` marks this as music/podcast-style playback: iOS routes it
-                        // like the Music app and enables AirPlay 2 buffered streaming (e.g. Sonos).
-                        try session.setCategory(.playback, mode: .default, policy: .longFormAudio, options: [])
+                        try session.setCategory(.playback, mode: .default, options: [])
                         if #unavailable(iOS 27.0) {
                             try session.setActive(true)
                         }
@@ -738,20 +787,20 @@ final class NCAudioViewerModel: ObservableObject {
 
                             player.play()
                             self.isPlaying = true
-                            self.updateNowPlaying()
+                            self.publishNowPlayingPlayback()
                         }
                     }
 
                 case .playNextItem:
                     self.currentTime = self.duration
                     self.isPlaying = false
-                    self.updateNowPlaying()
+                    self.publishNowPlayingPlayback()
                     self.onPlayNextMedia? { _ in }
 
                 case .stop:
                     self.currentTime = self.duration
                     self.isPlaying = false
-                    self.updateNowPlaying()
+                    self.publishNowPlayingPlayback()
                 }
             }
         }

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C0FF9F79EA026EEA9FE457AA /* NCAirPlayRoutePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A7E003F034DBAF9E3F8388 /* NCAirPlayRoutePickerView.swift */; };
 		1FBDC9311538242613612B94 /* NCAccountSetupModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5E8728DE9ABBD5BDD3B447 /* NCAccountSetupModel.swift */; };
 		22BA14432CF44BDBA2E6C291 /* NCDocumentEditorSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B74B947E07444CC9CFE0A6C /* NCDocumentEditorSupportTests.swift */; };
 		2C1D5D7623E2DE3300334ABB /* NCManageDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7BAADB51ED5A87C00B7EAD4 /* NCManageDatabase.swift */; };
@@ -1298,6 +1299,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B8A7E003F034DBAF9E3F8388 /* NCAirPlayRoutePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAirPlayRoutePickerView.swift; sourceTree = "<group>"; };
 		131F8E2F43AD414E9DB53019 /* NCPasscodeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCPasscodeModel.swift; sourceTree = "<group>"; };
 		2C33C47F23E2C475005F963B /* Notification Service Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Notification Service Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2C33C48123E2C475005F963B /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
@@ -2962,6 +2964,7 @@
 			isa = PBXGroup;
 			children = (
 				F75175D1307F52E60057C9B0 /* NCMediaAdaptiveControlsView.swift */,
+				B8A7E003F034DBAF9E3F8388 /* NCAirPlayRoutePickerView.swift */,
 				F75175D2307F52E60057C9B0 /* NCMediaAdaptivePagingFooterView.swift */,
 			);
 			path = Controls;
@@ -5249,6 +5252,7 @@
 				F75175EC307F52E60057C9B0 /* NCMediaViewerTransitionSource.swift in Sources */,
 				F75175ED307F52E60057C9B0 /* NCVideoAdaptivePlaybackCoverControlsView.swift in Sources */,
 				F75175EE307F52E60057C9B0 /* NCMediaAdaptiveControlsView.swift in Sources */,
+				C0FF9F79EA026EEA9FE457AA /* NCAirPlayRoutePickerView.swift in Sources */,
 				F75175EF307F52E60057C9B0 /* NCMediaViewerPresenter.swift in Sources */,
 				F75175F0307F52E60057C9B0 /* NCMediaViewerFloatingTitleView.swift in Sources */,
 				F75175F1307F52E60057C9B0 /* NCVideoVLCViewControls.swift in Sources */,
