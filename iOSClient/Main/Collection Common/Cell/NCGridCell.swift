@@ -21,6 +21,8 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     @IBOutlet weak var labelTitle: NCFilenameLabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var labelSubinfo: UILabel!
+    @IBOutlet private weak var titleHeightConstraint: NSLayoutConstraint!
+    @IBOutlet private weak var textAreaHeightConstraint: NSLayoutConstraint!
 
     @IBOutlet weak var buttonMore: NCMenuButton!
 
@@ -55,7 +57,29 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     override func awakeFromNib() {
         super.awakeFromNib()
 
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: NCGridCell, _: UITraitCollection) in
+            cell.setNeedsUpdateConstraints()
+        }
+
         initCell()
+    }
+
+    override func updateConstraints() {
+        updateTextAreaHeight()
+        super.updateConstraints()
+    }
+
+    /// Two title lines must fit at every text size, so folder names can wrap; the area below the preview grows to match.
+    private func updateTextAreaHeight() {
+        guard let titleFont = labelTitle.font, let infoFont = labelInfo.font, let subinfoFont = labelSubinfo.font else { return }
+
+        let titleHeight = ceil(titleFont.lineHeight * 2 + titleFont.leading)
+        let infoHeight = ceil(infoFont.lineHeight) + ceil(subinfoFont.lineHeight)
+
+        titleHeightConstraint.constant = titleHeight
+
+        // 8, 7 and 3 are the xib's spacings above the title and between the labels.
+        textAreaHeightConstraint.constant = max(90, 8 + titleHeight + 7 + infoHeight + 3)
     }
 
     override func prepareForReuse() {
@@ -120,6 +144,7 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         labelTitle.text = ""
         labelTitle.font = .callout()
         labelTitle.adjustsFontForContentSizeCategory = true
+        setNeedsUpdateConstraints()
 
         labelInfo.text = ""
         labelInfo.font = .footnote()

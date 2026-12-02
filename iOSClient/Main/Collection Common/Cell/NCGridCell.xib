@@ -138,6 +138,8 @@
                 <outlet property="labelInfo" destination="2po-8g-XeS" id="FJ4-wI-9cW"/>
                 <outlet property="labelSubinfo" destination="12P-pO-DHO" id="K6d-7r-FGh"/>
                 <outlet property="labelTitle" destination="eU3-lY-fKr" id="0P7-yM-Asb"/>
+                <outlet property="titleHeightConstraint" destination="Soj-7j-hoM" id="tHc-Gr-c01"/>
+                <outlet property="textAreaHeightConstraint" destination="eEC-eB-alE" id="tAh-Gr-c02"/>
             </connections>
             <point key="canvasLocation" x="65.599999999999994" y="479.46026986506752"/>
         </collectionViewCell>
