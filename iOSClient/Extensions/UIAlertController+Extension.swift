@@ -47,13 +47,13 @@ extension UIAlertController {
                             if error == .success {
                                 completeHudIndeterminateBannerSuccess(token: token, banner: banner)
                             } else {
-                                banner.dismiss()
+                                banner.dismiss(for: token)
                             }
                         }
                         completion?(error, fileNameFolder)
                     } else {
                         if let banner {
-                            banner.dismiss()
+                            banner.dismiss(for: token)
                         }
                         completion?(createFolderResults.error, fileNameFolder)
                     }

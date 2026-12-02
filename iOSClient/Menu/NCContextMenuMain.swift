@@ -404,9 +404,8 @@ class NCContextMenuMain: NSObject {
                     await NCNetworking.shared.deleteCache([metadata]) { progress in
                         banner?.update(payload: LucidBannerPayload.Update(progress: progress), for: token)
                     }
-                    if let banner, banner.isAlive(token) {
-                        banner.dismiss()
-                    }
+                    // Also removes the HUD if it is still queued.
+                    banner?.dismiss(for: token)
                 } else {
                     await NCNetworking.shared.deleteCache([metadata])
                 }

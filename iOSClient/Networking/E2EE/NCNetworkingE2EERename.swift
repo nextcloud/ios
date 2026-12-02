@@ -24,7 +24,7 @@ class NCNetworkingE2EERename: NSObject {
                 if error == .success {
                     completeHudIndeterminateBannerSuccess(token: token, banner: banner)
                 } else {
-                    banner.dismiss()
+                    banner.dismiss(for: token)
                 }
             }
         }
