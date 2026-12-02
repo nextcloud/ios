@@ -258,7 +258,7 @@ struct NCUploadAssetsView: View {
                     if let image = item.image {
                         Image(uiImage: image)
                             .resizable()
-                            .aspectRatio(contentMode: .fill)
+                            .scaledToFill()
                             .frame(width: 80, height: 80, alignment: .center)
                             .cornerRadius(10)
                     } else {
