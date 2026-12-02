@@ -113,9 +113,12 @@
 		AB1028260000000000090121 /* NCShareRecentFoldersStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1028260000000000090001 /* NCShareRecentFoldersStoreTests.swift */; };
 		AB1109260000000000010101 /* NCShareUploadButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1109260000000000010001 /* NCShareUploadButton.swift */; };
 		AB1109260000000000010102 /* NCShareUploadButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1109260000000000010001 /* NCShareUploadButton.swift */; };
-		AB17A0012F90000100FE2801 /* NCFilenameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17A0022F90000100FE2802 /* NCFilenameView.swift */; };
-		AB17A0312F90000100FE2803 /* NCFilenameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17A0022F90000100FE2802 /* NCFilenameView.swift */; };
-		AB17A0112F90000100FE2801 /* NCFilenameViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17A0122F90000100FE2802 /* NCFilenameViewTests.swift */; };
+		AB17A0012F90000100FE2801 /* NCFilenameLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17A0022F90000100FE2802 /* NCFilenameLabel.swift */; };
+		AB17B0012F90000100FE2801 /* NCFilenameParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17B0022F90000100FE2802 /* NCFilenameParts.swift */; };
+		AB17A0112F90000100FE2801 /* NCFilenameLabelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17A0122F90000100FE2802 /* NCFilenameLabelTests.swift */; };
+		AB17B0112F90000100FE2801 /* NCFilenamePartsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17B0122F90000100FE2802 /* NCFilenamePartsTests.swift */; };
+		AB17A0312F90000100FE2803 /* NCFilenameLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17A0022F90000100FE2802 /* NCFilenameLabel.swift */; };
+		AB17B0312F90000100FE2803 /* NCFilenameParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB17B0022F90000100FE2802 /* NCFilenameParts.swift */; };
 		AB6000012F60000100FE2775 /* NCTagEditorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6000002F60000100FE2775 /* NCTagEditorModel.swift */; };
 		AB6000032F60000200FE2775 /* NCTagEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6000022F60000200FE2775 /* NCTagEditorView.swift */; };
 		AB7000022F70000100FE2776 /* NCShareDetailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7000012F70000100FE2776 /* NCShareDetailsView.swift */; };
@@ -1427,8 +1430,10 @@
 		AB1028260000000000090000 /* NCShareRecentFoldersStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCShareRecentFoldersStore.swift; sourceTree = "<group>"; };
 		AB1028260000000000090001 /* NCShareRecentFoldersStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCShareRecentFoldersStoreTests.swift; sourceTree = "<group>"; };
 		AB1109260000000000010001 /* NCShareUploadButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCShareUploadButton.swift; sourceTree = "<group>"; };
-		AB17A0022F90000100FE2802 /* NCFilenameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCFilenameView.swift; sourceTree = "<group>"; };
-		AB17A0122F90000100FE2802 /* NCFilenameViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCFilenameViewTests.swift; sourceTree = "<group>"; };
+		AB17A0022F90000100FE2802 /* NCFilenameLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCFilenameLabel.swift; sourceTree = "<group>"; };
+		AB17B0022F90000100FE2802 /* NCFilenameParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCFilenameParts.swift; sourceTree = "<group>"; };
+		AB17A0122F90000100FE2802 /* NCFilenameLabelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCFilenameLabelTests.swift; sourceTree = "<group>"; };
+		AB17B0122F90000100FE2802 /* NCFilenamePartsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCFilenamePartsTests.swift; sourceTree = "<group>"; };
 		AB6000002F60000100FE2775 /* NCTagEditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTagEditorModel.swift; sourceTree = "<group>"; };
 		AB6000022F60000200FE2775 /* NCTagEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTagEditorView.swift; sourceTree = "<group>"; };
 		AB7000012F70000100FE2776 /* NCShareDetailsView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NCShareDetailsView.swift; sourceTree = "<group>"; };
@@ -2349,7 +2354,8 @@
 				F0A1B2C330B5000100D4E5F6 /* NCMediaViewerFloatingTitleViewTests.swift */,
 				F0A1B2C530B6000100D4E5F6 /* NCImageZoomViewTests.swift */,
 				F34BDB3B2F574A58007A222C /* BidiSafeFilenameTests.swift */,
-				AB17A0122F90000100FE2802 /* NCFilenameViewTests.swift */,
+				AB17A0122F90000100FE2802 /* NCFilenameLabelTests.swift */,
+				AB17B0122F90000100FE2802 /* NCFilenamePartsTests.swift */,
 				439616AAA50F4360A761E5EF /* NCAlbumsPersistenceTests.swift */,
 				C0DECA012F65000100C0D001 /* NCCameraRollTests.swift */,
 				AB1028260000000000090001 /* NCShareRecentFoldersStoreTests.swift */,
@@ -3464,7 +3470,8 @@
 				F713FEFF2472764100214AF6 /* UIImage+animatedGIF.m */,
 				F7B7504A2397D38E004E13EC /* UIImage+Extension.swift */,
 				F7EE66AC2A20B226009AE765 /* UILabel+Extension.swift */,
-				AB17A0022F90000100FE2802 /* NCFilenameView.swift */,
+				AB17A0022F90000100FE2802 /* NCFilenameLabel.swift */,
+				AB17B0022F90000100FE2802 /* NCFilenameParts.swift */,
 				F77BB7492899857B0090FC19 /* UINavigationController+Extension.swift */,
 				F34BDB392F5744E5007A222C /* UINavigationItem+Extension.swift */,
 				F743C89D2E5B2595000173A9 /* UIScene+Extension.swift */,
@@ -4734,7 +4741,8 @@
 				F0A1B2C430B5000100D4E5F6 /* NCMediaViewerFloatingTitleViewTests.swift in Sources */,
 				F0A1B2C630B6000100D4E5F6 /* NCImageZoomViewTests.swift in Sources */,
 				F34BDB3C2F574A58007A222C /* BidiSafeFilenameTests.swift in Sources */,
-				AB17A0112F90000100FE2801 /* NCFilenameViewTests.swift in Sources */,
+				AB17A0112F90000100FE2801 /* NCFilenameLabelTests.swift in Sources */,
+				AB17B0112F90000100FE2801 /* NCFilenamePartsTests.swift in Sources */,
 				63563FE53573412998852DD3 /* NCAlbumsPersistenceTests.swift in Sources */,
 				C0DECA022F65000100C0D001 /* NCCameraRollTests.swift in Sources */,
 				AB1028260000000000050200 /* NCShareUploadNamePlannerTests.swift in Sources */,
@@ -4848,7 +4856,8 @@
 				F7E98C1727E0D0FC001F9F19 /* NCManageDatabase+Video.swift in Sources */,
 				F76D84B63063C2170081F798 /* NCManageDatabase+Albums.swift in Sources */,
 				F76340F82EBDE9760056F538 /* NCManageDatabaseCore.swift in Sources */,
-				AB17A0312F90000100FE2803 /* NCFilenameView.swift in Sources */,
+				AB17A0312F90000100FE2803 /* NCFilenameLabel.swift in Sources */,
+				AB17B0312F90000100FE2803 /* NCFilenameParts.swift in Sources */,
 				F7C30E01291BD2610017149B /* NCNetworkingE2EERename.swift in Sources */,
 				F75F4BC22FD008D7009E55ED /* Optional+Extension.swift in Sources */,
 				AF4BF61A27562A4B0081CEEF /* NCManageDatabase+Metadata.swift in Sources */,
@@ -5110,7 +5119,8 @@
 				F7C687E92D22BD46004757BC /* NCManageDatabase+RecommendedFiles.swift in Sources */,
 				F7802B322BD5584F00D74270 /* NCMedia+DragDrop.swift in Sources */,
 				F7EE66AD2A20B226009AE765 /* UILabel+Extension.swift in Sources */,
-				AB17A0012F90000100FE2801 /* NCFilenameView.swift in Sources */,
+				AB17A0012F90000100FE2801 /* NCFilenameLabel.swift in Sources */,
+				AB17B0012F90000100FE2801 /* NCFilenameParts.swift in Sources */,
 				F78ACD4221903CE00088454D /* NCListCell.swift in Sources */,
 				F7BD0A002C468925003A4A6D /* NCMedia+CollectionViewDataSource.swift in Sources */,
 				F76D3CF12428B40E005DFA87 /* NCViewerPDFSearch.swift in Sources */,

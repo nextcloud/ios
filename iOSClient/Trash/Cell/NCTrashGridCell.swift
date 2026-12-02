@@ -11,8 +11,7 @@ protocol NCTrashGridCellDelegate: AnyObject {
 class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
     @IBOutlet weak var image: UIImageView!
     @IBOutlet weak var imageSelect: UIImageView!
-    @IBOutlet weak var labelTitle: UILabel!
-    @IBOutlet weak var labelExtension: UILabel!
+    @IBOutlet weak var labelTitle: NCFilenameLabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var labelSubinfo: UILabel!
     @IBOutlet weak var buttonMore: NCMenuButton!
@@ -81,11 +80,6 @@ class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
         labelTitle.font = .callout()
         labelTitle.adjustsFontForContentSizeCategory = true
 
-        labelExtension.text = ""
-        labelExtension.isHidden = true
-        labelExtension.font = .callout()
-        labelExtension.adjustsFontForContentSizeCategory = true
-
         labelInfo.text = ""
         labelInfo.font = .footnote()
         labelInfo.adjustsFontForContentSizeCategory = true
@@ -94,7 +88,7 @@ class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
         labelSubinfo.font = .footnote()
         labelSubinfo.adjustsFontForContentSizeCategory = true
 
-        if labelExtension.isHidden {
+        if !labelTitle.hasExtension {
             labelTitle.numberOfLines = 2
             labelTitle.lineBreakMode = .byWordWrapping
         } else {

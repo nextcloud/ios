@@ -4,7 +4,7 @@
 
 import SwiftUI
 
-/// Keep the actual extension in its own text run, as in UIKit's setBidiSafeFilename.
+/// Keep the actual extension in its own text run, as in UIKit's NCFilenameLabel.
 /// Only presentation changes; file operations always use the original name.
 struct NCShareFilenameView: View {
     let name: String

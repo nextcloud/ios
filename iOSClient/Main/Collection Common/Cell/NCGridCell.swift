@@ -18,10 +18,9 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     @IBOutlet weak var imageFavorite: UIImageView!
     @IBOutlet weak var imageLocal: UIImageView!
 
-    @IBOutlet weak var labelTitle: UILabel!
+    @IBOutlet weak var labelTitle: NCFilenameLabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var labelSubinfo: UILabel!
-    @IBOutlet weak var labelExtension: UILabel!
 
     @IBOutlet weak var buttonMore: NCMenuButton!
 
@@ -121,11 +120,6 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         labelTitle.text = ""
         labelTitle.font = .callout()
         labelTitle.adjustsFontForContentSizeCategory = true
-
-        labelExtension.text = ""
-        labelExtension.isHidden = true
-        labelExtension.font = .callout()
-        labelExtension.adjustsFontForContentSizeCategory = true
 
         labelInfo.text = ""
         labelInfo.font = .footnote()
@@ -257,9 +251,9 @@ extension NCCollectionViewCommon {
             cell.writeInfoDateSize(date: metadata.date, size: metadata.size)
         }
 
-        cell.setBidiSafeFilename(metadata.fileNameView, isDirectory: metadata.directory, titleLabel: cell.labelTitle, extensionLabel: cell.labelExtension)
+        cell.labelTitle.setFilename(metadata.fileNameView, isDirectory: metadata.directory)
 
-        if cell.labelExtension?.isHidden ?? true {
+        if !cell.labelTitle.hasExtension {
             cell.labelTitle.numberOfLines = 2
             cell.labelTitle.lineBreakMode = .byWordWrapping
         } else {
@@ -313,7 +307,6 @@ extension NCCollectionViewCommon {
 
         // Color string find in search
         cell.labelTitle.textColor = NCBrandColor.shared.textColor
-        cell.labelExtension?.textColor = NCBrandColor.shared.textColor
 
         // Obligatory here, at the end !!
         cell.metadata = metadata

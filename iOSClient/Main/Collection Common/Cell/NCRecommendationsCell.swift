@@ -10,8 +10,7 @@ protocol NCRecommendationsCellDelegate: AnyObject {
 
 class NCRecommendationsCell: UICollectionViewCell {
     @IBOutlet weak var image: UIImageView!
-    @IBOutlet weak var labelFilename: UILabel!
-    @IBOutlet weak var labelExtensionFilename: UILabel!
+    @IBOutlet weak var labelFilename: NCFilenameLabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var buttonMore: NCMenuButton!
 
@@ -63,8 +62,6 @@ class NCRecommendationsCell: UICollectionViewCell {
         metadata = nil
         image.image = nil
         labelFilename.text = ""
-        labelExtensionFilename.text = ""
-        labelExtensionFilename.isHidden = true
         labelInfo.text = ""
 
         //
@@ -94,9 +91,6 @@ class NCRecommendationsCell: UICollectionViewCell {
         //
         labelFilename.font = .callout()
         labelFilename.adjustsFontForContentSizeCategory = true
-
-        labelExtensionFilename.font = .callout()
-        labelExtensionFilename.adjustsFontForContentSizeCategory = true
 
         labelInfo.font = .footnote()
         labelInfo.adjustsFontForContentSizeCategory = true

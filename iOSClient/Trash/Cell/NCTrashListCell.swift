@@ -14,8 +14,7 @@ class NCTrashListCell: UICollectionViewCell, NCTrashCellProtocol {
     @IBOutlet weak var imageStatus: UIImageView!
     @IBOutlet weak var imageItemLeftConstraint: NSLayoutConstraint!
     @IBOutlet weak var imageSelect: UIImageView!
-    @IBOutlet weak var labelTitle: UILabel!
-    @IBOutlet weak var labelExtension: UILabel!
+    @IBOutlet weak var labelTitle: NCFilenameLabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var imageRestore: UIImageView!
     @IBOutlet weak var imageMore: UIImageView!
@@ -91,11 +90,6 @@ class NCTrashListCell: UICollectionViewCell, NCTrashCellProtocol {
         labelTitle.text = ""
         labelTitle.font = .callout()
         labelTitle.adjustsFontForContentSizeCategory = true
-
-        labelExtension.text = ""
-        labelExtension.isHidden = true
-        labelExtension.font = .callout()
-        labelExtension.adjustsFontForContentSizeCategory = true
 
         labelInfo.text = ""
         labelInfo.font = .footnote()
