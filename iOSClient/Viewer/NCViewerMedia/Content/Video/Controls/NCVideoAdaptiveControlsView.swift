@@ -488,7 +488,7 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
                     }
                     .buttonStyle(.plain)
 
-                    NCVideoAirPlayRoutePickerView()
+                    NCAirPlayRoutePickerView()
                         .frame(width: NCMediaAdaptiveControlsLayout.actionsHeight, height: NCMediaAdaptiveControlsLayout.actionsHeight)
                         .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 12))
 

@@ -58,34 +58,49 @@ struct NCAudioNowPlayingTests {
 
     // MARK: - Now Playing dictionary
 
-    @Test("Playing state publishes title, position, duration and rate")
-    func playingInfo() {
+    @Test("Metadata info publishes title, artist and album")
+    func metadataInfo() {
         let metadata = NCAudioNowPlayingMetadata(title: "Song", artist: "Artist", albumTitle: "Album")
 
-        let info = NCAudioNowPlayingController.nowPlayingInfo(metadata: metadata, duration: 180, elapsedTime: 42, isPlaying: true)
+        let info = NCAudioNowPlayingController.metadataInfo(for: metadata)
 
         #expect(info[MPMediaItemPropertyTitle] as? String == "Song")
         #expect(info[MPMediaItemPropertyArtist] as? String == "Artist")
         #expect(info[MPMediaItemPropertyAlbumTitle] as? String == "Album")
+    }
+
+    @Test("Metadata info omits missing values and never contains playback state")
+    func metadataInfoWithoutTags() {
+        let info = NCAudioNowPlayingController.metadataInfo(for: NCAudioNowPlayingMetadata(title: "Song"))
+
+        #expect(info[MPMediaItemPropertyArtist] == nil)
+        #expect(info[MPMediaItemPropertyAlbumTitle] == nil)
+        #expect(info[MPMediaItemPropertyArtwork] == nil)
+        #expect(info[MPNowPlayingInfoPropertyPlaybackRate] == nil)
+    }
+
+    @Test("Playing state publishes position, duration and rate")
+    func playingInfo() {
+        let info = NCAudioNowPlayingController.playbackInfo(duration: 180, elapsedTime: 42, isPlaying: true)
+
         #expect(info[MPMediaItemPropertyPlaybackDuration] as? Double == 180)
         #expect(info[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double == 42)
         #expect(info[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 1)
+        #expect(info[MPMediaItemPropertyTitle] == nil)
     }
 
     @Test("Paused state publishes a zero playback rate")
     func pausedInfo() {
-        let info = NCAudioNowPlayingController.nowPlayingInfo(metadata: NCAudioNowPlayingMetadata(title: "Song"), duration: 180, elapsedTime: 42, isPlaying: false)
+        let info = NCAudioNowPlayingController.playbackInfo(duration: 180, elapsedTime: 42, isPlaying: false)
 
         #expect(info[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 0)
     }
 
     @Test("Unknown duration and invalid position are not published as-is")
     func unknownDuration() {
-        let info = NCAudioNowPlayingController.nowPlayingInfo(metadata: NCAudioNowPlayingMetadata(title: "Song"), duration: 0, elapsedTime: .nan, isPlaying: true)
+        let info = NCAudioNowPlayingController.playbackInfo(duration: 0, elapsedTime: .nan, isPlaying: true)
 
         #expect(info[MPMediaItemPropertyPlaybackDuration] == nil)
         #expect(info[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double == 0)
-        #expect(info[MPMediaItemPropertyArtist] == nil)
-        #expect(info[MPMediaItemPropertyArtwork] == nil)
     }
 }
