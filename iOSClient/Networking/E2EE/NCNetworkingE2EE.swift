@@ -46,8 +46,9 @@ class NCNetworkingE2EE: NSObject {
         let notAfter: Date
 
         var isValid: Bool {
-            let now = Date()
-            return now >= notBefore && now <= notAfter
+            // Compare time intervals: `Date >=`/`<=` crash on early iOS 27.2 betas (weak back-deployed symbol).
+            let now = Date().timeIntervalSinceReferenceDate
+            return now >= notBefore.timeIntervalSinceReferenceDate && now <= notAfter.timeIntervalSinceReferenceDate
         }
 
         var isExpired: Bool {

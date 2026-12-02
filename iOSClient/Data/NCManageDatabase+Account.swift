@@ -398,7 +398,9 @@ extension NCManageDatabase {
             guard let current = realm.objects(tableAccount.self).filter("account == %@", account).first,
                   current.autoUploadStart,
                   current.autoUploadSessionIdentifier == sessionIdentifier else { return }
-            if let sinceDate = current.autoUploadSinceDate, date <= sinceDate { return }
+            // Compare time intervals: `Date <=` crashes on early iOS 27.2 betas (weak back-deployed symbol).
+            if let sinceDate = current.autoUploadSinceDate,
+               date.timeIntervalSinceReferenceDate <= sinceDate.timeIntervalSinceReferenceDate { return }
             current.autoUploadSinceDate = date
         }
     }
