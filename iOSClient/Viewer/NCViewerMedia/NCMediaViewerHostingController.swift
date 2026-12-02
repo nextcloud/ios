@@ -533,7 +533,14 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         var isStillViewingPhoto: Bool {
             !model.isClosed && viewIfLoaded?.window != nil && model.selectedMetadata?.ocId == ocId
         }
-        guard isStillViewingPhoto else { return false }
+        // A second tap while the original is still downloading must not open a second editor.
+        guard isStillViewingPhoto,
+              let page = model.selectedPageModel(),
+              page.ocId == ocId,
+              !page.isPreparingEdit else { return false }
+
+        page.isPreparingEdit = true
+        defer { page.isPreparingEdit = false }
 
         do {
             // This delegates to loadPageIfNeeded instead of downloading directly.

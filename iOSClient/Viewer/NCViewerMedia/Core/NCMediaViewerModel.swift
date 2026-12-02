@@ -30,6 +30,8 @@ final class NCMediaViewerPageModel: ObservableObject, Identifiable {
 
     @Published var metadata: NCMediaViewerItem?
     @Published var state: NCMediaViewerPageState
+    /// UI-only: Edit is waiting for the original to download. Not part of `state`.
+    @Published var isPreparingEdit = false
     var imageZoomState: NCImageZoomView.ZoomState?
 
     init(index: Int, ocId: String, metadata: NCMediaViewerItem? = nil, state: NCMediaViewerPageState = .idle) {
@@ -740,16 +742,6 @@ final class NCMediaViewerModel: ObservableObject {
         }
 
         guard thumbnailScrubID == nil else { return }
-        let isImage = metadata.classFile == NKTypeClassFile.image.rawValue
-        if isImage {
-            setState(.downloading(previewURL: previewURL, progress: nil), for: ocId)
-        }
-        defer {
-            if isImage, case .downloading = pageState(for: ocId) {
-                setState(.image(previewURL: previewURL, localURL: nil, livePhotoURL: nil, progress: nil), for: ocId)
-            }
-        }
-
         do {
             let downloadedURL = try await loader.downloadMedia(for: metadata, onDownloadStarted: nil)
             viewerDownloadedOcIds.insert(ocId)
