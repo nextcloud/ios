@@ -30,6 +30,8 @@ final class NCMediaViewerPageModel: ObservableObject, Identifiable {
 
     @Published var metadata: NCMediaViewerItem?
     @Published var state: NCMediaViewerPageState
+    /// UI-only: Edit is waiting for the original to download. Not part of `state`.
+    @Published var isPreparingEdit = false
     var imageZoomState: NCImageZoomView.ZoomState?
 
     init(index: Int, ocId: String, metadata: NCMediaViewerItem? = nil, state: NCMediaViewerPageState = .idle) {
@@ -149,7 +151,7 @@ final class NCMediaViewerModel: ObservableObject {
     private var viewerDownloadedLivePhotoOcIds = Set<String>()
     // Also serialize a quick close/reopen against the previous viewer's pending removals.
     private static var releasingImagesByAccount: [String: [String: Task<Void, Never>]] = [:]
-    private var isClosed = false
+    private(set) var isClosed = false
     private var previewSelectionID: UUID?
     private var thumbnailScrubID: UUID?
 
