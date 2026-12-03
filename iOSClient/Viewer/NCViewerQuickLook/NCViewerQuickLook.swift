@@ -279,7 +279,7 @@ extension NCViewerQuickLook: QLPreviewControllerDataSource, QLPreviewControllerD
             }
 
             if let banner {
-                await banner.dismissAsync()
+                await banner.dismissAsync(for: token)
             }
 
             if error != .success {

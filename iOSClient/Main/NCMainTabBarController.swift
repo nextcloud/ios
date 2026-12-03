@@ -245,6 +245,7 @@ class NCMainTabBarController: UITabBarController {
         } else {
             tabBar.isHidden = true
         }
+        UploadBannerLayout.notifyLayoutChanged()
     }
 
     func show() {
@@ -253,6 +254,7 @@ class NCMainTabBarController: UITabBarController {
         } else {
             tabBar.isHidden = false
         }
+        UploadBannerLayout.notifyLayoutChanged()
     }
 }
 
@@ -276,6 +278,7 @@ extension NCMainTabBarController: UITabBarControllerDelegate {
         }
         previousIndex = tabBarController.selectedIndex
         NotificationCenter.default.post(name: NCSidebarView.selectionChanged, object: self)
+        UploadBannerLayout.notifyLayoutChanged()
     }
 
     private func scrollToTop(viewController: UIViewController) {

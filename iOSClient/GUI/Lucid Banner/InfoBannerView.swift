@@ -50,8 +50,8 @@ func showInfoBanner(windowScene: UIWindowScene?,
     banner.show(
         payload: payload,
         policy: .replace,
-        onTap: { _, _ in
-            banner.dismiss()
+        onTap: { token, _ in
+            banner.dismiss(for: token)
         }
     ) { state in
         InfoBannerView(state: state)

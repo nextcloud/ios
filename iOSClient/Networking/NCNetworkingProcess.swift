@@ -441,8 +441,8 @@ actor NCNetworkingProcess {
         var token: Int?
         defer {
             if let banner {
-                Task { @MainActor in
-                    banner.dismiss()
+                Task { @MainActor [token] in
+                    banner.dismiss(for: token)
                 }
             }
         }
@@ -686,7 +686,7 @@ actor NCNetworkingProcess {
             Task {
                 await self.cancelCurrentUpload()
                 if let banner {
-                    banner.dismiss()
+                    banner.dismiss(for: token)
                 }
             }
         })
@@ -751,7 +751,7 @@ actor NCNetworkingProcess {
         _ = await task.value
 
         if let banner {
-            banner.dismiss()
+            banner.dismiss(for: token)
         }
     }
 

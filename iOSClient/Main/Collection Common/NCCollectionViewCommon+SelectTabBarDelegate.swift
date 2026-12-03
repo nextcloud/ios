@@ -107,7 +107,7 @@ extension NCCollectionViewCommon: NCCollectionViewCommonSelectTabBarDelegate {
                             }
 
                             if let banner = bannerResults.banner {
-                                banner.dismiss()
+                                banner.dismiss(for: bannerResults.token)
                             }
                         }
                     }
@@ -127,9 +127,8 @@ extension NCCollectionViewCommon: NCCollectionViewCommonSelectTabBarDelegate {
                     await self.networking.deleteCache(metadatas) { progress in
                         banner?.update(payload: LucidBannerPayload.Update(progress: progress), for: token)
                     }
-                    if let banner, banner.isAlive(token) {
-                        banner.dismiss()
-                    }
+                    // Also removes the HUD if it is still queued.
+                    banner?.dismiss(for: token)
                 } else {
                     await self.networking.deleteCache(metadatas)
                 }

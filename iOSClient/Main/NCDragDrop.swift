@@ -199,7 +199,7 @@ class NCDragDrop: NSObject {
         var token: Int?
         var banner: LucidBanner?
         defer {
-            banner?.dismiss()
+            banner?.dismiss(for: token)
         }
         guard let metadatas = DragDropHover.shared.sourceMetadatas,
               let windowScene else {

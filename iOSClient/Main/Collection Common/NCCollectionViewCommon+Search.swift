@@ -253,8 +253,8 @@ extension NCCollectionViewCommon {
     // MARK: - Helper
 
     func getSearchResultMetadatas(session: NCSession.Session,
-                                 provider: NKSearchProvider,
-                                 searchResult: NKSearchResult) async -> [tableMetadata]? {
+                                  provider: NKSearchProvider,
+                                  searchResult: NKSearchResult) async -> [tableMetadata]? {
         var metadatas: [tableMetadata] = []
 
         switch provider.id {

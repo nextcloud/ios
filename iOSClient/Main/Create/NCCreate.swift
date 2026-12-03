@@ -322,7 +322,7 @@ class NCCreate: NSObject {
                     sceneIdentifier: controller.sceneIdentifier
                 ) else {
                     if let banner = bannerResults.banner {
-                        banner.dismiss()
+                        banner.dismiss(for: bannerResults.token)
                     }
                     return
                 }
@@ -347,7 +347,7 @@ class NCCreate: NSObject {
             }
 
             if let banner = bannerResults.banner {
-                banner.dismiss()
+                banner.dismiss(for: bannerResults.token)
             }
         }
 

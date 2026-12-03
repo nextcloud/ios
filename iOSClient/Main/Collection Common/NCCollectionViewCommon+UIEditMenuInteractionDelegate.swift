@@ -141,7 +141,7 @@ extension NCCollectionViewCommon: UIEditMenuInteractionDelegate {
             }
 
             if let banner = bannerResults.banner {
-                banner.dismiss()
+                banner.dismiss(for: bannerResults.token)
             }
         }
     }
