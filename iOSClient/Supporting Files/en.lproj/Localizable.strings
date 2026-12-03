@@ -215,7 +215,7 @@
 "_notifications_"               = "Notifications";
 "_quota_space_unlimited_"       = "Unlimited";
 "_quota_space_unknown_"         = "Unknown";
-"_quota_using_"                 = "You are using %@ of %@";
+"_quota_using_"                 = "You are using %1$@ of %2$@";
 "_acknowledgements_"            = "Acknowledgements";
 "_settings_"                    = "Settings";
 "_enter_password_"              = "Enter password …";
@@ -782,7 +782,7 @@
 "_albums_list_empty_subheading_"                    = "You can organize all your photos in as many albums as you like. You haven't created an album yet.";
 "_albums_list_empty_new_album_btn_"                 = "Create album";
 "_albums_list_own_albums_heading_"                  = "My albums";
-"_albums_list_date_range_"                          = "%@ to %@";
+"_albums_list_date_range_"                          = "%1$@ to %2$@";
 "_albums_list_new_album_popup_title_"               = "Create new Album";
 "_albums_list_new_album_popup_desc_"                = "Please enter an album name between 3 and 30 characters.";
 "_albums_list_new_album_popup_hint_"                = "Album's name";
@@ -827,7 +827,7 @@
 "_share_import_preparing_" = "Preparing shared files…";
 "_share_import_failed_" = "Some shared files could not be prepared. Review the files before uploading.";
 "_share_import_no_files_" = "The shared files could not be prepared.";
-"_share_import_item_error_" = "File %d: %@";
+"_share_import_item_error_" = "File %1$d: %2$@";
 
 /* Share extension upload conflicts */
 "_share_conflict_title_" = "Files already exist";
