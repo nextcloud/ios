@@ -17,28 +17,18 @@ struct NCFilenameParts: Equatable, Sendable {
     }
 
     /// Splits on the real extension (`NSString.pathExtension`); directories, dotfiles and names without one stay whole.
+    /// The text is kept as stored, bidi controls included, like the web interface shows it.
     init(_ filename: String, isDirectory: Bool) {
         let name = filename as NSString
         let ext = name.pathExtension
         let base = name.deletingPathExtension
 
         if isDirectory || ext.isEmpty || base.isEmpty {
-            title = Self.removingBidiControls(filename)
+            title = filename
             fileExtension = nil
         } else {
-            title = Self.removingBidiControls(base)
-            fileExtension = "." + Self.removingBidiControls(ext)
+            title = base
+            fileExtension = "." + ext
         }
-    }
-
-    /// Drops ALM, LRM, RLM and every embedding, override and isolate control.
-    static func removingBidiControls(_ text: String) -> String {
-        guard text.unicodeScalars.contains(where: \.properties.isBidiControl) else { return text }
-
-        var scalars = String.UnicodeScalarView()
-
-        scalars.append(contentsOf: text.unicodeScalars.filter { !$0.properties.isBidiControl })
-
-        return String(scalars)
     }
 }

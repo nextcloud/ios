@@ -89,7 +89,7 @@ struct NCFilenameLabelTests {
         label.text = "invoice\u{202E}fdp.exe"
 
         #expect(label.hasExtension)
-        #expect(label.text == "invoicefdp.exe")
+        #expect(label.text == "invoice\u{202E}fdp.exe")
 
         label.attributedText = NSAttributedString(string: "Combo.avi", attributes: [.foregroundColor: UIColor.blue])
 
