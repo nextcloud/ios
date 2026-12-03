@@ -168,8 +168,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/marinofaggiana/LucidBanner",
       "state" : {
-        "revision" : "0c33a45f36bd61b6d9c3bdced62b0a0148ac8e58",
-        "version" : "0.9.0"
+        "revision" : "c5ec181792adc01e189ce7eac2b3bcb1526ba88d",
+        "version" : "0.9.1"
       }
     },
     {

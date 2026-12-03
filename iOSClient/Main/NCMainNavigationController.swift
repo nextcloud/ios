@@ -5,6 +5,7 @@
 import UIKit
 import SwiftUI
 import NextcloudKit
+import LucidBanner
 
 class NCMainNavigationController: UINavigationController, UINavigationControllerDelegate {
     let database = NCManageDatabase.shared
@@ -110,6 +111,8 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         menuPlusButton.isEnabled = false
         menuPlusButton.translatesAutoresizingMaskIntoConstraints = false
         menuPlusButton.accessibilityLabel = NSLocalizedString("_add_", comment: "")
+        // The minimized upload banner keeps away from the + button.
+        menuPlusButton.lucidBannerAvoids = true
 
         view.addSubview(menuPlusButton)
 
