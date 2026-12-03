@@ -190,56 +190,45 @@ extension FileProviderExtension {
 
     override func setFavoriteRank(_ favoriteRank: NSNumber?, forItemIdentifier itemIdentifier: NSFileProviderItemIdentifier, completionHandler: @escaping (NSFileProviderItem?, Error?) -> Void) {
         Task {
-            guard let metadata = await fileProviderUtility().getTableMetadataFromItemIdentifierAsync(itemIdentifier) else {
+            let utility = fileProviderUtility()
+            guard let metadata = await utility.getTableMetadataFromItemIdentifierAsync(itemIdentifier), metadata.directory else {
                 completionHandler(nil, NSFileProviderError(.noSuchItem))
                 return
             }
-            var favorite = false
-            let ocId = metadata.ocId
-
-            if favoriteRank == nil {
-                FileProviderData.shared.listFavoriteIdentifierRank.removeValue(forKey: itemIdentifier.rawValue)
-            } else {
-                if FileProviderData.shared.listFavoriteIdentifierRank[itemIdentifier.rawValue] == nil {
-                    FileProviderData.shared.listFavoriteIdentifierRank[itemIdentifier.rawValue] = favoriteRank
+            let ranks = FileProviderFavoriteRanks.shared
+            let favorite = favoriteRank != nil
+            if metadata.favorite == favorite, ranks.rank(for: metadata) == favoriteRank {
+                if !favorite { ranks.set(nil, for: metadata) }
+                guard let parent = await utility.getParentItemIdentifierAsync(metadata: metadata) else {
+                    completionHandler(nil, NSFileProviderError(.noSuchItem))
+                    return
                 }
-                favorite = true
+                completionHandler(FileProviderItem(metadata: metadata, parentItemIdentifier: parent), nil)
+                return
             }
 
-            if (favorite == true && !metadata.favorite) || (!favorite && metadata.favorite) {
+            if metadata.favorite != favorite {
                 let fileNamePath = NCUtilityFileSystem().getRelativeFilePath(metadata.fileName, serverUrl: metadata.serverUrl, urlBase: metadata.urlBase, userId: metadata.userId)
-                let resultsFavorite = await  NextcloudKit.shared.setFavoriteAsync(fileName: fileNamePath, favorite: favorite, account: metadata.account)
-
-                if resultsFavorite.error == .success {
-                    guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(ocId) else {
-                        completionHandler(nil, NSFileProviderError(.noSuchItem))
-                        return
-                    }
-
-                    // Change DB
-                    metadata.favorite = favorite
-                    await NCManageDatabase.shared.addMetadataAsync(metadata)
-
-                    let item = await FileProviderData.shared.signalEnumerator(ocId: metadata.ocId, type: .workingSet)
-
-                    completionHandler(item, nil)
-                    return
-
-                } else {
-                    guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(ocId) else {
-                        completionHandler(nil, NSFileProviderError(.noSuchItem))
-                        return
-                    }
-
-                    // Errore, remove from listFavoriteIdentifierRank
-                    FileProviderData.shared.listFavoriteIdentifierRank.removeValue(forKey: itemIdentifier.rawValue)
-
-                    let item = await FileProviderData.shared.signalEnumerator(ocId: metadata.ocId, type: .workingSet)
-
-                    completionHandler(item, NSFileProviderError(.serverUnreachable))
+                let resultsFavorite = await NextcloudKit.shared.setFavoriteAsync(fileName: fileNamePath, favorite: favorite, account: metadata.account)
+                guard resultsFavorite.error == .success else {
+                    completionHandler(nil, NSFileProviderError(.serverUnreachable))
                     return
                 }
+                guard let current = await NCManageDatabase.shared.getMetadataFromOcIdAsync(metadata.ocId),
+                      current.account == metadata.account else {
+                    completionHandler(nil, NSFileProviderError(.noSuchItem))
+                    return
+                }
+                current.favorite = favorite
+                await NCManageDatabase.shared.addMetadataAsync(current)
             }
+
+            ranks.set(favoriteRank, for: metadata)
+            guard let item = await FileProviderData.shared.signalEnumerator(ocId: metadata.ocId, type: .workingSet) else {
+                completionHandler(nil, NSFileProviderError(.noSuchItem))
+                return
+            }
+            completionHandler(item, nil)
         }
     }
 

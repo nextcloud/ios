@@ -133,6 +133,7 @@ class NCAccount: NSObject {
             await NCPushNotification.shared.unsubscribingNextcloudServerPushNotification(account: tblAccount.account, urlBase: tblAccount.urlBase)
             try? await FileProviderDomain().ensureDomainRemoved(userId: tblAccount.userId, urlBase: tblAccount.urlBase)
         }
+        FileProviderFavoriteRanks.shared.removeAll(for: account)
 
         // Remove al local files
         if wipe {

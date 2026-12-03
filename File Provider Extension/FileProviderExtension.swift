@@ -45,6 +45,10 @@ final class FileProviderExtension: NSFileProviderExtension {
             if NCPreferences().disableFilesApp || NCBrandOptions.shared.disable_openin_file {
                 throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: ["code": NSNumber(value: NCGlobal.shared.errorDisableFilesApp)])
             }
+        } else {
+            guard FileProviderData.shared.setupAccount(domain: domain, providerExtension: self) != nil else {
+                throw NSFileProviderError(.notAuthenticated)
+            }
         }
 
         // Return the enumerator for the requested container
