@@ -4,7 +4,7 @@
 
 import Foundation
 
-/// A file name split into the basename and extension that `NCFilenameLabel` displays.
+/// A file name split into the basename and extension that `NCFilenameUILabel` displays.
 struct NCFilenameParts: Equatable, Sendable {
     /// The basename, or the whole name when it is not split.
     let title: String

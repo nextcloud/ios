@@ -11,7 +11,7 @@ protocol NCTrashGridCellDelegate: AnyObject {
 class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
     @IBOutlet weak var image: UIImageView!
     @IBOutlet weak var imageSelect: UIImageView!
-    @IBOutlet weak var labelTitle: NCFilenameLabel!
+    @IBOutlet weak var labelTitle: NCFilenameUILabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var labelSubinfo: UILabel!
     @IBOutlet private weak var titleHeightConstraint: NSLayoutConstraint!

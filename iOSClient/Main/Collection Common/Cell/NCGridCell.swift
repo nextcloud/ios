@@ -18,7 +18,7 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     @IBOutlet weak var imageFavorite: UIImageView!
     @IBOutlet weak var imageLocal: UIImageView!
 
-    @IBOutlet weak var labelTitle: NCFilenameLabel!
+    @IBOutlet weak var labelTitle: NCFilenameUILabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var labelSubinfo: UILabel!
     @IBOutlet private weak var titleHeightConstraint: NSLayoutConstraint!

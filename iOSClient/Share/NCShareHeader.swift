@@ -9,7 +9,7 @@ import NextcloudKit
 
 class NCShareHeader: UIView {
     @IBOutlet weak var imageView: UIImageView!
-    @IBOutlet weak var fileName: NCFilenameLabel!
+    @IBOutlet weak var fileName: NCFilenameUILabel!
     @IBOutlet weak var info: UILabel!
     @IBOutlet weak var fullWidthImageView: UIImageView!
     @IBOutlet weak var fileNameTopConstraint: NSLayoutConstraint!

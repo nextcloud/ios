@@ -14,7 +14,7 @@ class NCTrashListCell: UICollectionViewCell, NCTrashCellProtocol {
     @IBOutlet weak var imageStatus: UIImageView!
     @IBOutlet weak var imageItemLeftConstraint: NSLayoutConstraint!
     @IBOutlet weak var imageSelect: UIImageView!
-    @IBOutlet weak var labelTitle: NCFilenameLabel!
+    @IBOutlet weak var labelTitle: NCFilenameUILabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var imageRestore: UIImageView!
     @IBOutlet weak var imageMore: UIImageView!

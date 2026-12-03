@@ -6,7 +6,7 @@ import UIKit
 
 protocol NCTrashCellProtocol {
     var identifier: String { get set }
-    var labelTitle: NCFilenameLabel! { get set }
+    var labelTitle: NCFilenameUILabel! { get set }
     var labelInfo: UILabel! { get set }
     var image: UIImageView! { get set }
     var statusImg: UIImageView? { get set }

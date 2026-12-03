@@ -6,9 +6,9 @@ import Testing
 import UIKit
 @testable import Nextcloud
 
-@Suite("NCFilenameLabel")
+@Suite("NCFilenameUILabel")
 @MainActor
-struct NCFilenameLabelTests {
+struct NCFilenameUILabelTests {
 
     private static let combo = "Combo 01x01 Il segreto della montagna incantata manuale.avi"
 
@@ -109,7 +109,7 @@ struct NCFilenameLabelTests {
     @Test("Multi-line names without an extension size like a UILabel")
     func multiLineFolder() {
         let name = "Holiday photos from the summer 2026 trip"
-        let label = NCFilenameLabel()
+        let label = NCFilenameUILabel()
         let plain = UILabel()
 
         for view in [label, plain] {
@@ -130,8 +130,8 @@ struct NCFilenameLabelTests {
 
     // MARK: - Helpers
 
-    private static func label(_ name: String, width: Double, rtl: Bool = false, mode: NSLineBreakMode = .byTruncatingMiddle) -> NCFilenameLabel {
-        let label = NCFilenameLabel()
+    private static func label(_ name: String, width: Double, rtl: Bool = false, mode: NSLineBreakMode = .byTruncatingMiddle) -> NCFilenameUILabel {
+        let label = NCFilenameUILabel()
 
         if rtl {
             label.semanticContentAttribute = .forceRightToLeft

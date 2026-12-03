@@ -10,7 +10,7 @@ protocol NCRecommendationsCellDelegate: AnyObject {
 
 class NCRecommendationsCell: UICollectionViewCell {
     @IBOutlet weak var image: UIImageView!
-    @IBOutlet weak var labelFilename: NCFilenameLabel!
+    @IBOutlet weak var labelFilename: NCFilenameUILabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var buttonMore: NCMenuButton!
 

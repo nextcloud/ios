@@ -6,9 +6,9 @@ import UIKit
 
 /// Label for file names that keeps the real extension visible right after the truncated basename.
 ///
-/// Basename and extension are separate CoreText lines, so bidi tricks in the name cannot move or hide the extension.
+/// Basename and extension are separate CoreText lines, so Bidirectional tricks in the name cannot move or hide the extension.
 /// Only the basename is truncated, at the end that `lineBreakMode` names. Unsplit names with `numberOfLines != 1` render as a plain UILabel.
-final class NCFilenameLabel: UILabel {
+final class NCFilenameUILabel: UILabel {
     /// Extension color; `nil` uses `textColor`.
     var extensionColor: UIColor? {
         didSet {
@@ -27,8 +27,8 @@ final class NCFilenameLabel: UILabel {
     private var naturalLayout: (leftToRight: Bool, layout: Layout)?
     private var fittedLayout: (maxWidth: CGFloat, leftToRight: Bool, layout: Layout)?
 
-    private nonisolated static let truncationTokenKey = NSAttributedString.Key("NCFilenameLabelTruncationToken")
-    private nonisolated static let highlightKey = NSAttributedString.Key("NCFilenameLabelHighlight")
+    private nonisolated static let truncationTokenKey = NSAttributedString.Key("NCFilenameUILabelTruncationToken")
+    private nonisolated static let highlightKey = NSAttributedString.Key("NCFilenameUILabelHighlight")
     private nonisolated static let colorFromContextKey = NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String)
 
     private struct KerningPair: Hashable {
@@ -51,29 +51,29 @@ final class NCFilenameLabel: UILabel {
         let token: NSAttributedString
         let tokenWidth: CGFloat
 
-        private(set) lazy var graphemeAdvances: [CGFloat] = NCFilenameLabel.graphemeAdvances(of: titleLine, offsets: graphemeOffsets)
+        private(set) lazy var graphemeAdvances: [CGFloat] = NCFilenameUILabel.graphemeAdvances(of: titleLine, offsets: graphemeOffsets)
 
         init(parts: NCFilenameParts, highlight: NSRange?, font: UIFont) {
-            let attributes: [NSAttributedString.Key: Any] = [.font: font, NCFilenameLabel.colorFromContextKey: true]
+            let attributes: [NSAttributedString.Key: Any] = [.font: font, NCFilenameUILabel.colorFromContextKey: true]
             let titleText = NSMutableAttributedString(string: parts.title, attributes: attributes)
 
             if let highlight {
-                titleText.addAttribute(NCFilenameLabel.highlightKey, value: true, range: highlight)
+                titleText.addAttribute(NCFilenameUILabel.highlightKey, value: true, range: highlight)
             }
 
             var tokenAttributes = attributes
-            tokenAttributes[NCFilenameLabel.truncationTokenKey] = true
+            tokenAttributes[NCFilenameUILabel.truncationTokenKey] = true
 
             self.font = font
             self.titleText = titleText
             self.titleLine = CTLineCreateWithAttributedString(titleText)
-            self.graphemeOffsets = NCFilenameLabel.graphemeOffsets(of: parts.title as NSString)
+            self.graphemeOffsets = NCFilenameUILabel.graphemeOffsets(of: parts.title as NSString)
             self.extensionText = parts.fileExtension as NSString?
             self.extensionLine = parts.fileExtension.map { CTLineCreateWithAttributedString(NSAttributedString(string: $0, attributes: attributes)) }
-            self.extensionWidth = extensionLine.map(NCFilenameLabel.width(of:)) ?? 0
-            self.extensionInk = extensionLine.map(NCFilenameLabel.inkBounds(of:)) ?? .null
+            self.extensionWidth = extensionLine.map(NCFilenameUILabel.width(of:)) ?? 0
+            self.extensionInk = extensionLine.map(NCFilenameUILabel.inkBounds(of:)) ?? .null
             self.token = NSAttributedString(string: "\u{2026}", attributes: tokenAttributes)
-            self.tokenWidth = NCFilenameLabel.width(of: CTLineCreateWithAttributedString(token))
+            self.tokenWidth = NCFilenameUILabel.width(of: CTLineCreateWithAttributedString(token))
         }
     }
 
@@ -102,7 +102,7 @@ final class NCFilenameLabel: UILabel {
     }
 
     private func commonInit() {
-        registerForTraitChanges([UITraitLayoutDirection.self, UITraitDisplayScale.self, UITraitLegibilityWeight.self, UITraitPreferredContentSizeCategory.self]) { (label: NCFilenameLabel, _) in
+        registerForTraitChanges([UITraitLayoutDirection.self, UITraitDisplayScale.self, UITraitLegibilityWeight.self, UITraitPreferredContentSizeCategory.self]) { (label: NCFilenameUILabel, _) in
             label.layoutDidChange()
         }
     }

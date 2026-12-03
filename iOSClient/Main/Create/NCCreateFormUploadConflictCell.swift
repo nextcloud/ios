@@ -6,7 +6,7 @@ import UIKit
 
 class NCCreateFormUploadConflictCell: UITableViewCell {
 
-    @IBOutlet weak var labelFileName: NCFilenameLabel!
+    @IBOutlet weak var labelFileName: NCFilenameUILabel!
 
     @IBOutlet weak var imageAlreadyExistingFile: UIImageView!
     @IBOutlet weak var imageNewFile: UIImageView!
