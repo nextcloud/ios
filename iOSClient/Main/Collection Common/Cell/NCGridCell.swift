@@ -65,21 +65,20 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     }
 
     override func updateConstraints() {
-        updateTextAreaHeight()
+        Self.updateTextArea(title: labelTitle, info: labelInfo, subinfo: labelSubinfo, titleHeight: titleHeightConstraint, textAreaHeight: textAreaHeightConstraint)
         super.updateConstraints()
     }
 
     /// Two title lines must fit at every text size, so folder names can wrap; the area below the preview grows to match.
-    private func updateTextAreaHeight() {
-        guard let titleFont = labelTitle.font, let infoFont = labelInfo.font, let subinfoFont = labelSubinfo.font else { return }
+    /// Shared with `NCTrashGridCell`, whose xib has the same spacings: 8 above the title, then 7 and 3 between the labels.
+    static func updateTextArea(title: UILabel, info: UILabel, subinfo: UILabel, titleHeight: NSLayoutConstraint, textAreaHeight: NSLayoutConstraint) {
+        guard let titleFont = title.font, let infoFont = info.font, let subinfoFont = subinfo.font else { return }
 
-        let titleHeight = ceil(titleFont.lineHeight * 2 + titleFont.leading)
-        let infoHeight = ceil(infoFont.lineHeight) + ceil(subinfoFont.lineHeight)
+        let titleLines = ceil(titleFont.lineHeight * 2 + titleFont.leading)
+        let infoLines = ceil(infoFont.lineHeight) + ceil(subinfoFont.lineHeight)
 
-        titleHeightConstraint.constant = titleHeight
-
-        // 8, 7 and 3 are the xib's spacings above the title and between the labels.
-        textAreaHeightConstraint.constant = max(90, 8 + titleHeight + 7 + infoHeight + 3)
+        titleHeight.constant = titleLines
+        textAreaHeight.constant = max(90, 8 + titleLines + 7 + infoLines + 3)
     }
 
     override func prepareForReuse() {

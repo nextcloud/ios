@@ -20,8 +20,6 @@ final class NCFilenameLabel: UILabel {
         parts.fileExtension != nil
     }
 
-    private var filename = ""
-    private var isDirectory = false
     private var parts = NCFilenameParts("", isDirectory: false)
     private var highlightTerm: String?
     private var highlightColor: UIColor?
@@ -114,10 +112,8 @@ final class NCFilenameLabel: UILabel {
     func setFilename(_ filename: String, isDirectory: Bool) {
         let parts = NCFilenameParts(filename, isDirectory: isDirectory)
 
-        guard filename != self.filename || isDirectory != self.isDirectory || super.text != parts.displayName else { return }
+        guard parts != self.parts || super.text != parts.displayName else { return }
 
-        self.filename = filename
-        self.isDirectory = isDirectory
         self.parts = parts
 
         super.text = parts.displayName
@@ -149,7 +145,7 @@ final class NCFilenameLabel: UILabel {
             guard name != (super.text ?? "") else { return }
 
             highlightTerm = nil
-            setFilename(name, isDirectory: name == filename && isDirectory)
+            setFilename(name, isDirectory: false)
         }
     }
 

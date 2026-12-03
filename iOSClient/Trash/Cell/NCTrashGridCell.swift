@@ -38,21 +38,8 @@ class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
     }
 
     override func updateConstraints() {
-        updateTextAreaHeight()
+        NCGridCell.updateTextArea(title: labelTitle, info: labelInfo, subinfo: labelSubinfo, titleHeight: titleHeightConstraint, textAreaHeight: textAreaHeightConstraint)
         super.updateConstraints()
-    }
-
-    /// Two title lines must fit at every text size, so folder names can wrap; the area below the preview grows to match.
-    private func updateTextAreaHeight() {
-        guard let titleFont = labelTitle.font, let infoFont = labelInfo.font, let subinfoFont = labelSubinfo.font else { return }
-
-        let titleHeight = ceil(titleFont.lineHeight * 2 + titleFont.leading)
-        let infoHeight = ceil(infoFont.lineHeight) + ceil(subinfoFont.lineHeight)
-
-        titleHeightConstraint.constant = titleHeight
-
-        // 8, 7 and 3 are the xib's spacings above the title and between the labels.
-        textAreaHeightConstraint.constant = max(90, 8 + titleHeight + 7 + infoHeight + 3)
     }
 
     override func prepareForReuse() {
@@ -113,14 +100,6 @@ class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
         labelSubinfo.text = ""
         labelSubinfo.font = .footnote()
         labelSubinfo.adjustsFontForContentSizeCategory = true
-
-        if !labelTitle.hasExtension {
-            labelTitle.numberOfLines = 2
-            labelTitle.lineBreakMode = .byWordWrapping
-        } else {
-            labelTitle.numberOfLines = 1
-            labelTitle.lineBreakMode = .byTruncatingTail
-        }
     }
 
     override func snapshotView(afterScreenUpdates afterUpdates: Bool) -> UIView? {
