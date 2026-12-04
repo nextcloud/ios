@@ -11,17 +11,17 @@ import RealmSwift
 
 final class FileProviderExtension: NSFileProviderExtension {
     override func enumerator(for containerItemIdentifier: NSFileProviderItemIdentifier) throws -> NSFileProviderEnumerator {
+        // Verify / Open REALM
+        guard let url = NCManageDatabase.shared.databaseURL,
+              let version = try? schemaVersionAtURL(url),
+              version == databaseSchemaVersion else {
+            throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: ["code": NSNumber(value: NCGlobal.shared.errorVersionMismatch)])
+        }
+        NCManageDatabase.shared.openRealm()
+
         // Skip authentication checks for the working set container
         if containerItemIdentifier != .workingSet {
             let versionApp = fileProviderUtility().getVersionMaintenance()
-
-            // Verify / Open REALM
-            guard let url = NCManageDatabase.shared.databaseURL,
-                  let version = try? schemaVersionAtURL(url),
-                  version == databaseSchemaVersion else {
-                throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: ["code": NSNumber(value: NCGlobal.shared.errorVersionMismatch)])
-            }
-            NCManageDatabase.shared.openRealm()
 
             // Verify version
             if let groupDefaults = UserDefaults(suiteName: NCBrandOptions.shared.capabilitiesGroup) {
