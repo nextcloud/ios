@@ -29,6 +29,7 @@ class FileProviderData: NSObject {
     /// "is an upload already running?" check and the switch to `uploading` happen as one step.
     private var changedItemsStarting: Set<String> = []
     private let changedItemsLock = NSLock()
+    private var lastPendingUploadsRetry: Date?
 
     enum FileProviderError: Error {
         case downloadError
@@ -260,12 +261,12 @@ class FileProviderData: NSObject {
 
     // MARK: - UPLOAD
 
-    /// Uploads the new content of a file that already exists on the server, after an app saved it.
+    /// Uploads the latest queued save of a file that already exists on the server (see the upload queue in
+    /// `fileProviderUtility`).
     ///
-    /// Only one upload per file runs at a time. A save that arrives while an upload is running is
-    /// not dropped: when that upload finishes, `uploadComplete` sees that the local file changed
-    /// and calls this method again.
-    func uploadChangedItem(ocId: String, localPath: String) async {
+    /// Only one upload per file runs at a time. A save that arrives while an upload is running stays queued
+    /// as `pending`: when that upload finishes, `uploadComplete` calls this method again.
+    func uploadChangedItem(ocId: String) async {
         let canStart = changedItemsLock.withLock {
             changedItemsStarting.insert(ocId).inserted
         }
@@ -305,8 +306,26 @@ class FileProviderData: NSObject {
             return
         }
 
-        let fileName = metadata.fileName
-        let serverUrlFileName = NCUtilityFileSystem().createServerUrl(serverUrl: metadata.serverUrl, fileName: fileName)
+        let utility = fileProviderUtility()
+
+        // A copy left in `uploading` belongs to an upload that is over (failed or lost): queue it again,
+        // unless a newer save is already pending.
+        utility.requeueUpload(ocId: ocId)
+
+        guard let uploadPath = utility.startPendingUpload(ocId: ocId) else {
+            // Nothing to send. Clear a stale "uploading" state so the file does not look busy forever.
+            if metadata.status != NCGlobal.shared.metadataStatusNormal {
+                await NCManageDatabase.shared.setMetadataSessionAsync(
+                    ocId: ocId,
+                    session: "",
+                    sessionTaskIdentifier: 0,
+                    status: NCGlobal.shared.metadataStatusNormal)
+                await signalEnumerator(ocId: ocId, type: .update)
+            }
+            return
+        }
+
+        let serverUrlFileName = NCUtilityFileSystem().createServerUrl(serverUrl: metadata.serverUrl, fileName: metadata.fileName)
 
         await NCManageDatabase.shared.setMetadataSessionAsync(
             ocId: ocId,
@@ -316,14 +335,9 @@ class FileProviderData: NSObject {
             selector: "",
             status: NCGlobal.shared.metadataStatusUploading)
 
-        guard let snapshotPath = fileProviderUtility().createUploadSnapshot(ocId: ocId, fileName: fileName, localPath: localPath) else {
-            await changedItemUploadFailed(ocId: ocId, error: NKError(errorCode: NSFileReadUnknownError, errorDescription: "Cannot copy the edited file for upload"))
-            return
-        }
-
         let backgroundSession = NKBackground(nkCommonInstance: NextcloudKit.shared.nkCommonInstance)
         let (task, error) = await backgroundSession.uploadAsync(serverUrlFileName: serverUrlFileName,
-                                                                fileNameLocalPath: snapshotPath,
+                                                                fileNameLocalPath: uploadPath,
                                                                 dateCreationFile: nil,
                                                                 dateModificationFile: nil,
                                                                 overwrite: true,
@@ -352,11 +366,12 @@ class FileProviderData: NSObject {
     /// The metadata and the local file are kept: deleting them would make the document disappear
     /// from the Files app and lose the user's edit. The status goes back to `normal` (not
     /// `uploadError`) because the main app hides and cleans up `uploadError` items as transfers.
-    /// The error stays in `sessionError` for diagnosis, and the next save uploads again.
+    /// The error stays in `sessionError` for diagnosis. The content stays in the upload queue, so the
+    /// next save or `retryPendingUploads` sends it.
     private func changedItemUploadFailed(ocId: String, error: NKError) async {
         nkLog(error: "File Provider: upload of \(ocId) failed: \(error.errorDescription)")
 
-        fileProviderUtility().removeUploadSnapshot(ocId: ocId)
+        fileProviderUtility().requeueUpload(ocId: ocId)
 
         await NCManageDatabase.shared.setMetadataSessionAsync(
             ocId: ocId,
@@ -442,6 +457,8 @@ class FileProviderData: NSObject {
                 await NCManageDatabase.shared.deleteMetadataAsync(id: metadata.ocIdTransfer)
             }
 
+            let ocIdTransfer = metadata.ocIdTransfer
+
             await saveUploadedMetadata(metadata,
                                        fileName: fileName,
                                        serverUrl: serverUrl,
@@ -453,8 +470,16 @@ class FileProviderData: NSObject {
 
             await signalEnumerator(ocId: ocId, type: .update)
 
+            // The file was edited while its first upload was running: send that edit now that it has an ocId.
+            let utility = fileProviderUtility()
+            utility.moveUploadQueue(from: ocIdTransfer, to: ocId)
+            if utility.hasPendingUpload(ocId: ocId) {
+                await uploadChangedItem(ocId: ocId)
+            }
+
         } else {
 
+            fileProviderUtility().removeUploadQueue(ocId: metadata.ocIdTransfer)
             await NCManageDatabase.shared.deleteMetadataAsync(id: metadata.ocIdTransfer)
 
             await signalEnumerator(ocId: metadata.ocIdTransfer, type: .delete)
@@ -473,28 +498,60 @@ class FileProviderData: NSObject {
                                            permissions: String?,
                                            error: NKError) async {
         let utility = fileProviderUtility()
-        let localPath = NCUtilityFileSystem().getDirectoryProviderStorageOcId(metadata.ocId, userId: metadata.userId, urlBase: metadata.urlBase) + "/" + metadata.fileNameView
-        // Check before the snapshot is removed: did the user save again during the upload?
-        let changedDuringUpload = utility.hasChangedSinceSnapshot(ocId: metadata.ocId, fileName: metadata.fileName, localPath: localPath)
+        let itemOcId = metadata.ocId
 
-        if error == .success {
-            utility.removeUploadSnapshot(ocId: metadata.ocId)
-            await saveUploadedMetadata(metadata,
-                                       fileName: fileName,
-                                       serverUrl: serverUrl,
-                                       ocId: ocId ?? metadata.ocId,
-                                       etag: etag,
-                                       date: date,
-                                       ownerId: ownerId,
-                                       permissions: permissions)
-            await signalEnumerator(ocId: metadata.ocId, type: .update)
-        } else {
-            await changedItemUploadFailed(ocId: metadata.ocId, error: error)
+        guard error == .success else {
+            // No immediate new attempt, even if a newer save is pending: the same error (a lock, a full quota)
+            // would likely repeat. The next save or `retryPendingUploads` sends it.
+            await changedItemUploadFailed(ocId: itemOcId, error: error)
+            return
         }
 
-        if changedDuringUpload {
-            nkLog(debug: "File Provider: \(metadata.fileName) changed during upload, uploading the newer version")
-            await uploadChangedItem(ocId: metadata.ocId, localPath: localPath)
+        utility.finishUpload(ocId: itemOcId)
+        await saveUploadedMetadata(metadata,
+                                   fileName: fileName,
+                                   serverUrl: serverUrl,
+                                   ocId: ocId ?? itemOcId,
+                                   etag: etag,
+                                   date: date,
+                                   ownerId: ownerId,
+                                   permissions: permissions)
+        await signalEnumerator(ocId: itemOcId, type: .update)
+
+        if utility.hasPendingUpload(ocId: itemOcId) {
+            nkLog(debug: "File Provider: \(fileName) was saved again during the upload, uploading the newer version")
+            await uploadChangedItem(ocId: itemOcId)
+        }
+    }
+
+    // MARK: - Retry
+
+    /// Sends the saves still waiting in the upload queue, for example after an upload failed while the user
+    /// had already left the editing app. Runs at most every 5 minutes, so a file that keeps failing (a lock,
+    /// a full quota) is not retried in a loop.
+    func retryPendingUploads() async {
+        let now = Date()
+        let shouldRun = changedItemsLock.withLock {
+            if let lastPendingUploadsRetry, now.timeIntervalSince(lastPendingUploadsRetry) < 5 * 60 {
+                return false
+            }
+            lastPendingUploadsRetry = now
+            return true
+        }
+        guard shouldRun, let account = session?.account else {
+            return
+        }
+
+        for ocId in fileProviderUtility().pendingUploadOcIds() {
+            // Files of another account, or new files whose first upload is still running, are left for later.
+            // A save whose file is unknown here is kept too: deleting it could lose the user's edit.
+            guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(ocId),
+                  metadata.account == account,
+                  !metadata.fileId.isEmpty else {
+                continue
+            }
+            nkLog(debug: "File Provider: retrying the pending upload of \(metadata.fileName)")
+            await uploadChangedItem(ocId: ocId)
         }
     }
 

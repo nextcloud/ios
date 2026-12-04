@@ -45,6 +45,11 @@ final class FileProviderExtension: NSFileProviderExtension {
             if NCPreferences().disableFilesApp || NCBrandOptions.shared.disable_openin_file {
                 throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: ["code": NSNumber(value: NCGlobal.shared.errorDisableFilesApp)])
             }
+
+            // The extension runs only while an app uses it: take the chance to send saves that are still waiting.
+            Task {
+                await FileProviderData.shared.retryPendingUploads()
+            }
         }
 
         // Return the enumerator for the requested container
@@ -210,11 +215,18 @@ final class FileProviderExtension: NSFileProviderExtension {
         assert(pathComponents.count > 2)
         let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
 
+        // Keep a copy of this save before returning. The system does not wait for the Task below, and may
+        // suspend the extension as soon as this method returns (for example when the user leaves Word).
+        // The copy stays queued until it reaches the server.
+        fileProviderUtility().savePendingUpload(ocId: itemIdentifier.rawValue, localPath: url.path)
+
         Task {
             guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue) else {
                 return
             }
-            await FileProviderData.shared.uploadChangedItem(ocId: metadata.ocId, localPath: url.path)
+            // The file got its server ocId after this URL was handed out.
+            fileProviderUtility().moveUploadQueue(from: itemIdentifier.rawValue, to: metadata.ocId)
+            await FileProviderData.shared.uploadChangedItem(ocId: metadata.ocId)
         }
     }
 

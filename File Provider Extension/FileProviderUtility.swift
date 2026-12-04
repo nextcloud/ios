@@ -192,69 +192,137 @@ class fileProviderUtility: NSObject {
         return ""
     }
 
-    // MARK: - Upload snapshot
+    // MARK: - Upload queue
 
-    /// Folder in the shared App Group that holds the copy of an edited file while it uploads.
+    /// Folder in the shared App Group with the edited files that still have to reach the server.
     ///
-    /// The background upload reads its file long after `itemChanged(at:)` returns. Office and other
-    /// editors keep writing to the original file in that time, so the upload works on a private
-    /// copy instead. The folder is outside the document storage, so the Files app never sees it.
-    private func uploadSnapshotDirectory(ocId: String) -> URL? {
+    /// Each file has a folder named after its ocId with up to two copies:
+    /// - `pending`: the latest save that was not sent yet. It is written in `itemChanged(at:)` before that
+    ///   method returns, so the edit survives even if the system suspends the extension right after.
+    /// - `uploading`: the copy the background upload is sending. The system reads it long after the upload
+    ///   starts, so it must not change; new saves go to `pending` instead.
+    ///
+    /// A folder that still exists means the file has changes the server does not have. The folder is
+    /// outside the document storage, so the Files app never sees it, and syncing never touches it.
+    private func uploadQueueDirectory() -> URL? {
         guard let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup) else {
             return nil
         }
-        return groupURL
-            .appendingPathComponent("File Provider Uploads", isDirectory: true)
-            .appendingPathComponent(ocId, isDirectory: true)
+        return groupURL.appendingPathComponent("File Provider Uploads", isDirectory: true)
     }
 
-    /// Copies the file at `localPath` into the upload snapshot folder of `ocId` and returns the copy's path.
-    /// The copy keeps the original's modification date, which `hasChangedSinceSnapshot` relies on.
-    func createUploadSnapshot(ocId: String, fileName: String, localPath: String) -> String? {
-        guard let directory = uploadSnapshotDirectory(ocId: ocId) else {
-            return nil
+    private func uploadDirectory(ocId: String) -> URL? {
+        uploadQueueDirectory()?.appendingPathComponent(ocId, isDirectory: true)
+    }
+
+    private func pendingUploadURL(ocId: String) -> URL? {
+        uploadDirectory(ocId: ocId)?.appendingPathComponent("pending", isDirectory: false)
+    }
+
+    private func uploadingURL(ocId: String) -> URL? {
+        uploadDirectory(ocId: ocId)?.appendingPathComponent("uploading", isDirectory: false)
+    }
+
+    /// Copies the file at `localPath` to the `pending` copy of `ocId`, replacing an older one.
+    /// On APFS the copy is a clone, so it is fast enough to run before `itemChanged(at:)` returns.
+    @discardableResult
+    func savePendingUpload(ocId: String, localPath: String) -> Bool {
+        guard let directory = uploadDirectory(ocId: ocId),
+              let pendingURL = pendingUploadURL(ocId: ocId) else {
+            return false
         }
-        let snapshotURL = directory.appendingPathComponent(fileName, isDirectory: false)
+        let temporaryURL = directory.appendingPathComponent("pending.tmp", isDirectory: false)
 
         do {
-            try? fileManager.removeItem(at: directory)
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            try fileManager.copyItem(atPath: localPath, toPath: snapshotURL.path)
-            if let modificationDate = try fileManager.attributesOfItem(atPath: localPath)[.modificationDate] {
-                try fileManager.setAttributes([.modificationDate: modificationDate], ofItemAtPath: snapshotURL.path)
-            }
-            return snapshotURL.path
+            try? fileManager.removeItem(at: temporaryURL)
+            try fileManager.copyItem(at: URL(fileURLWithPath: localPath), to: temporaryURL)
+            try? fileManager.removeItem(at: pendingURL)
+            try fileManager.moveItem(at: temporaryURL, to: pendingURL)
+            return true
         } catch {
-            nkLog(error: "File Provider: cannot create upload snapshot for \(ocId): \(error)")
-            try? fileManager.removeItem(at: directory)
+            nkLog(error: "File Provider: cannot save the pending upload of \(ocId): \(error)")
+            try? fileManager.removeItem(at: temporaryURL)
+            return false
+        }
+    }
+
+    func hasPendingUpload(ocId: String) -> Bool {
+        guard let pendingURL = pendingUploadURL(ocId: ocId) else {
+            return false
+        }
+        return fileManager.fileExists(atPath: pendingURL.path)
+    }
+
+    /// Turns the `pending` copy into the `uploading` copy and returns its path, or nil if nothing is pending.
+    func startPendingUpload(ocId: String) -> String? {
+        guard let pendingURL = pendingUploadURL(ocId: ocId),
+              let uploadingURL = uploadingURL(ocId: ocId),
+              fileManager.fileExists(atPath: pendingURL.path) else {
+            return nil
+        }
+        do {
+            try? fileManager.removeItem(at: uploadingURL)
+            try fileManager.moveItem(at: pendingURL, to: uploadingURL)
+            return uploadingURL.path
+        } catch {
+            nkLog(error: "File Provider: cannot start the pending upload of \(ocId): \(error)")
             return nil
         }
     }
 
-    /// Returns true when the file at `localPath` differs (size or modification date) from the
-    /// snapshot that was uploaded, meaning the user saved again while the upload was running.
-    func hasChangedSinceSnapshot(ocId: String, fileName: String, localPath: String) -> Bool {
-        guard let directory = uploadSnapshotDirectory(ocId: ocId),
-              let localAttributes = try? fileManager.attributesOfItem(atPath: localPath) else {
-            return false
+    /// The upload reached the server: drops the `uploading` copy, and the folder when nothing is pending.
+    func finishUpload(ocId: String) {
+        guard let directory = uploadDirectory(ocId: ocId),
+              let uploadingURL = uploadingURL(ocId: ocId) else {
+            return
         }
-        let snapshotPath = directory.appendingPathComponent(fileName, isDirectory: false).path
-        guard let snapshotAttributes = try? fileManager.attributesOfItem(atPath: snapshotPath) else {
-            return false
+        try? fileManager.removeItem(at: uploadingURL)
+        if !hasPendingUpload(ocId: ocId) {
+            try? fileManager.removeItem(at: directory)
         }
-        let localDate = localAttributes[.modificationDate] as? Date
-        let snapshotDate = snapshotAttributes[.modificationDate] as? Date
-        let localSize = localAttributes[.size] as? Int64
-        let snapshotSize = snapshotAttributes[.size] as? Int64
-
-        return localDate != snapshotDate || localSize != snapshotSize
     }
 
-    func removeUploadSnapshot(ocId: String) {
-        guard let directory = uploadSnapshotDirectory(ocId: ocId) else {
+    /// The upload failed: keeps its content as `pending` for a later attempt, unless a newer save is already pending.
+    func requeueUpload(ocId: String) {
+        guard let pendingURL = pendingUploadURL(ocId: ocId),
+              let uploadingURL = uploadingURL(ocId: ocId),
+              fileManager.fileExists(atPath: uploadingURL.path) else {
+            return
+        }
+        if fileManager.fileExists(atPath: pendingURL.path) {
+            try? fileManager.removeItem(at: uploadingURL)
+        } else {
+            try? fileManager.moveItem(at: uploadingURL, to: pendingURL)
+        }
+    }
+
+    /// Moves the queue of a new file to its server ocId, once its first upload gave it one.
+    func moveUploadQueue(from oldOcId: String, to newOcId: String) {
+        guard oldOcId != newOcId,
+              let oldDirectory = uploadDirectory(ocId: oldOcId),
+              let newDirectory = uploadDirectory(ocId: newOcId),
+              fileManager.fileExists(atPath: oldDirectory.path) else {
+            return
+        }
+        try? fileManager.removeItem(at: newDirectory)
+        try? fileManager.moveItem(at: oldDirectory, to: newDirectory)
+    }
+
+    func removeUploadQueue(ocId: String) {
+        guard let directory = uploadDirectory(ocId: ocId) else {
             return
         }
         try? fileManager.removeItem(at: directory)
+    }
+
+    /// The ocIds of the files that have a save waiting to be uploaded.
+    func pendingUploadOcIds() -> [String] {
+        guard let queueDirectory = uploadQueueDirectory(),
+              let ocIds = try? fileManager.contentsOfDirectory(atPath: queueDirectory.path) else {
+            return []
+        }
+        return ocIds.filter { hasPendingUpload(ocId: $0) }
     }
 
     func ocIdToFileId(ocId: String?) -> String? {
