@@ -6,8 +6,7 @@ import UIKit
 
 protocol NCTrashCellProtocol {
     var identifier: String { get set }
-    var labelTitle: UILabel! { get set }
-    var labelExtension: UILabel! { get set }
+    var labelTitle: NCFilenameUILabel! { get set }
     var labelInfo: UILabel! { get set }
     var image: UIImageView! { get set }
     var statusImg: UIImageView? { get set }
@@ -19,10 +18,9 @@ extension NCTrashCellProtocol where Self: UICollectionViewCell {
     mutating func setupCellUI(tableTrash: tableTrash, image: UIImage?) {
         self.identifier = tableTrash.fileId
 
-        setBidiSafeFilename(tableTrash.trashbinFileName, isDirectory: tableTrash.directory, titleLabel: labelTitle, extensionLabel: labelExtension)
+        labelTitle.setFilename(tableTrash.trashbinFileName, isDirectory: tableTrash.directory)
 
         self.labelTitle.textColor = NCBrandColor.shared.textColor
-        self.labelExtension?.textColor = NCBrandColor.shared.textColor
         if self is NCTrashListCell {
             self.labelInfo?.text = NCUtility().getRelativeDateTitle(tableTrash.trashbinDeletionTime as Date)
             if tableTrash.livePhoto {
@@ -45,7 +43,7 @@ extension NCTrashCellProtocol where Self: UICollectionViewCell {
         self.accessibilityLabel = tableTrash.trashbinFileName + ", " + (self.labelInfo?.text ?? "")
 
         if self is NCTrashGridCell {
-            if labelExtension?.isHidden ?? true {
+            if !labelTitle.hasExtension {
                 labelTitle.numberOfLines = 2
                 labelTitle.lineBreakMode = .byWordWrapping
             } else {

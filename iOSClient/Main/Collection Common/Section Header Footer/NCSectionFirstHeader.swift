@@ -214,7 +214,6 @@ extension NCSectionFirstHeader: UICollectionViewDataSource {
             cell.image.image = nil
             cell.labelInfo.text = nil
             cell.labelFilename.text = nil
-            cell.labelExtensionFilename.text = nil
             return cell
         }
 
@@ -250,12 +249,7 @@ extension NCSectionFirstHeader: UICollectionViewDataSource {
                 }
 
                 cell.metadata = metadata
-                cell.setBidiSafeFilename(
-                    metadata.fileNameView,
-                    isDirectory: metadata.directory,
-                    titleLabel: cell.labelFilename,
-                    extensionLabel: cell.labelExtensionFilename
-                )
+                cell.labelFilename.setFilename(metadata.fileNameView, isDirectory: metadata.directory)
 
                 let hasDocumentPreview = metadata.hasPreview &&
                 metadata.classFile == NKTypeClassFile.document.rawValue
