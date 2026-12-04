@@ -54,6 +54,10 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
                                                                                        session: self.networking.sessionDownload,
                                                                                        selector: global.selectorLoadFileView,
                                                                                        sceneIdentifier: self.controller?.sceneIdentifier) else {
+                // The HUD has no auto-dismiss: close it, or it stays on screen.
+                if let banner {
+                    await banner.dismissAsync(for: token)
+                }
                 return
             }
 
@@ -68,7 +72,7 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
             }
 
             if let banner {
-                await banner.dismissAsync()
+                await banner.dismissAsync(for: token)
             }
 
             if results.nkError == .success || results.nkError == .cancelled {

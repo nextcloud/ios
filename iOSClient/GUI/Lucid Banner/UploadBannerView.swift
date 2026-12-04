@@ -35,18 +35,43 @@ func showUploadBanner(windowScene: UIWindowScene?,
 
 #if !EXTENSION
     if allowMinimizeOnTap {
+        // Minimized pill: placed automatically away from the tab bar, the
+        // navigation bar and the + button. When no spot is free, it shrinks
+        // to the icon only (state.isCompact).
         bannerCoordinator.register(token: token) { _ in
             return .init(
+                placement: .automatic,
                 payloadUpdate: .init(
                     horizontalLayout: .centered(width: 100),
                     swipeToDismiss: false,
                     draggable: false
+                ),
+                compactPayloadUpdate: .init(
+                    horizontalLayout: .centered(width: 56)
                 )
             )
         }
+        UploadBannerLayout.coordinator = bannerCoordinator
     }
 #endif
     return (banner, token)
+}
+
+/// Keeps the coordinator of the last upload banner, so layout changes the
+/// banner cannot observe (tab bar hidden or shown, tab switch) can re-place
+/// the minimized pill.
+@MainActor
+enum UploadBannerLayout {
+    static weak var coordinator: LucidBannerVariantCoordinator?
+
+    /// Re-places the minimized pill once the current layout animation ends.
+    static func notifyLayoutChanged() {
+        guard coordinator != nil else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            coordinator?.notifyLayoutChanged(animated: true)
+        }
+    }
 }
 
 // MARK: - SwiftUI
@@ -83,7 +108,7 @@ struct UploadBannerView: View {
                         .font(.icon(26))
                         .foregroundStyle(state.payload.imageColor)
 
-                    if let p = state.payload.progress {
+                    if let p = state.payload.progress, !state.isCompact {
                         Text("\(Int(p * 100))%")
                             .cappedFont(.body, maxDynamicType: .accessibility2)
                             .monospacedDigit()

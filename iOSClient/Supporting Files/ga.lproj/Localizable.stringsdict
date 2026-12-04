@@ -167,9 +167,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld folder</string>
+			<string>%ld fillteán</string>
+			<key>two</key>
+			<string>%ld fillteán</string>
+			<key>few</key>
+			<string>%ld fillteán</string>
+			<key>many</key>
+			<string>%ld fillteán</string>
 			<key>other</key>
-			<string>%ld folders</string>
+			<string>%ld fillteán</string>
 		</dict>
 	</dict>
 	<key>_files_count_</key>
@@ -183,9 +189,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld file</string>
+			<string>%ld comhad</string>
+			<key>two</key>
+			<string>%ld comhad</string>
+			<key>few</key>
+			<string>%ld comhad</string>
+			<key>many</key>
+			<string>%ld comhad</string>
 			<key>other</key>
-			<string>%ld files</string>
+			<string>%ld comhad</string>
 		</dict>
 	</dict>
 </dict>

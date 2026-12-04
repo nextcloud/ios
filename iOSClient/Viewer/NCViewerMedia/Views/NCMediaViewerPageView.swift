@@ -69,6 +69,16 @@ struct NCMediaViewerPageView: View {
                 failedStateView(previewURL: previewURL, message)
             }
         }
+        .overlay {
+            if page.isPreparingEdit, isSelected {
+                ProgressView()
+                    .tint(.white)
+                    .padding(12)
+                    .background(.black.opacity(0.65), in: Circle())
+                    .accessibilityLabel(Text(NSLocalizedString("_download_in_progress_", comment: "")))
+                    .allowsHitTesting(false)
+            }
+        }
         .background(Color.ncViewerBackground(backgroundStyle))
         .ignoresSafeArea()
     }

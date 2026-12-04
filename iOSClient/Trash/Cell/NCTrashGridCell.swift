@@ -11,10 +11,11 @@ protocol NCTrashGridCellDelegate: AnyObject {
 class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
     @IBOutlet weak var image: UIImageView!
     @IBOutlet weak var imageSelect: UIImageView!
-    @IBOutlet weak var labelTitle: UILabel!
-    @IBOutlet weak var labelExtension: UILabel!
+    @IBOutlet weak var labelTitle: NCFilenameUILabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var labelSubinfo: UILabel!
+    @IBOutlet private weak var titleHeightConstraint: NSLayoutConstraint!
+    @IBOutlet private weak var textAreaHeightConstraint: NSLayoutConstraint!
     @IBOutlet weak var buttonMore: NCMenuButton!
     @IBOutlet weak var imageVisualEffect: UIVisualEffectView!
 
@@ -28,7 +29,17 @@ class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
 
     override func awakeFromNib() {
         super.awakeFromNib()
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: NCTrashGridCell, _: UITraitCollection) in
+            cell.setNeedsUpdateConstraints()
+        }
+
         initCell()
+    }
+
+    override func updateConstraints() {
+        NCGridCell.updateTextArea(title: labelTitle, info: labelInfo, subinfo: labelSubinfo, titleHeight: titleHeightConstraint, textAreaHeight: textAreaHeightConstraint)
+        super.updateConstraints()
     }
 
     override func prepareForReuse() {
@@ -80,11 +91,7 @@ class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
         labelTitle.text = ""
         labelTitle.font = .callout()
         labelTitle.adjustsFontForContentSizeCategory = true
-
-        labelExtension.text = ""
-        labelExtension.isHidden = true
-        labelExtension.font = .callout()
-        labelExtension.adjustsFontForContentSizeCategory = true
+        setNeedsUpdateConstraints()
 
         labelInfo.text = ""
         labelInfo.font = .footnote()
@@ -93,14 +100,6 @@ class NCTrashGridCell: UICollectionViewCell, NCTrashCellProtocol {
         labelSubinfo.text = ""
         labelSubinfo.font = .footnote()
         labelSubinfo.adjustsFontForContentSizeCategory = true
-
-        if labelExtension.isHidden {
-            labelTitle.numberOfLines = 2
-            labelTitle.lineBreakMode = .byWordWrapping
-        } else {
-            labelTitle.numberOfLines = 1
-            labelTitle.lineBreakMode = .byTruncatingTail
-        }
     }
 
     override func snapshotView(afterScreenUpdates afterUpdates: Bool) -> UIView? {

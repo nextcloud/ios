@@ -243,7 +243,7 @@ extension NCShareViewModel {
             return
         }
         guard !isClosing else { return }
-        banner?.dismiss()
+        banner?.dismiss(for: token)
         cancel()
     }
 

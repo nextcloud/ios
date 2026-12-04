@@ -58,9 +58,10 @@ class NCAutoUpload: NSObject {
                                         account: String) async {
         let windowScene = SceneManager.shared.getWindowScene(controller: controller)
         var banner: LucidBanner?
+        var token: Int?
         defer {
             if let banner {
-                banner.dismiss()
+                banner.dismiss(for: token)
             }
         }
 
@@ -74,7 +75,7 @@ class NCAutoUpload: NSObject {
             return
         }
 
-        (banner, _) = await showBanner(windowScene: windowScene,
+        (banner, token) = await showBanner(windowScene: windowScene,
                                        title: "_info_",
                                        subtitle: "_creating_db_photo_progress_",
                                        systemImage: "photo.on.rectangle.angled",

@@ -65,8 +65,8 @@ func showErrorBanner(windowScene: UIWindowScene?,
     banner.show(
         payload: payload,
         policy: .replace,
-        onTap: { _, _ in
-            banner.dismiss()
+        onTap: { token, _ in
+            banner.dismiss(for: token)
         }
     ) { state in
         ErrorBannerView(state: state)

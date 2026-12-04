@@ -18,10 +18,11 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     @IBOutlet weak var imageFavorite: UIImageView!
     @IBOutlet weak var imageLocal: UIImageView!
 
-    @IBOutlet weak var labelTitle: UILabel!
+    @IBOutlet weak var labelTitle: NCFilenameUILabel!
     @IBOutlet weak var labelInfo: UILabel!
     @IBOutlet weak var labelSubinfo: UILabel!
-    @IBOutlet weak var labelExtension: UILabel!
+    @IBOutlet private weak var titleHeightConstraint: NSLayoutConstraint!
+    @IBOutlet private weak var textAreaHeightConstraint: NSLayoutConstraint!
 
     @IBOutlet weak var buttonMore: NCMenuButton!
 
@@ -56,7 +57,28 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
     override func awakeFromNib() {
         super.awakeFromNib()
 
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (cell: NCGridCell, _: UITraitCollection) in
+            cell.setNeedsUpdateConstraints()
+        }
+
         initCell()
+    }
+
+    override func updateConstraints() {
+        Self.updateTextArea(title: labelTitle, info: labelInfo, subinfo: labelSubinfo, titleHeight: titleHeightConstraint, textAreaHeight: textAreaHeightConstraint)
+        super.updateConstraints()
+    }
+
+    /// Two title lines must fit at every text size, so folder names can wrap; the area below the preview grows to match.
+    /// Shared with `NCTrashGridCell`, whose xib has the same spacings: 8 above the title, then 7 and 3 between the labels.
+    static func updateTextArea(title: UILabel, info: UILabel, subinfo: UILabel, titleHeight: NSLayoutConstraint, textAreaHeight: NSLayoutConstraint) {
+        guard let titleFont = title.font, let infoFont = info.font, let subinfoFont = subinfo.font else { return }
+
+        let titleLines = ceil(titleFont.lineHeight * 2 + titleFont.leading)
+        let infoLines = ceil(infoFont.lineHeight) + ceil(subinfoFont.lineHeight)
+
+        titleHeight.constant = titleLines
+        textAreaHeight.constant = max(90, 8 + titleLines + 7 + infoLines + 3)
     }
 
     override func prepareForReuse() {
@@ -121,11 +143,7 @@ class NCGridCell: UICollectionViewCell, NCCellMainProtocol {
         labelTitle.text = ""
         labelTitle.font = .callout()
         labelTitle.adjustsFontForContentSizeCategory = true
-
-        labelExtension.text = ""
-        labelExtension.isHidden = true
-        labelExtension.font = .callout()
-        labelExtension.adjustsFontForContentSizeCategory = true
+        setNeedsUpdateConstraints()
 
         labelInfo.text = ""
         labelInfo.font = .footnote()
@@ -257,9 +275,9 @@ extension NCCollectionViewCommon {
             cell.writeInfoDateSize(date: metadata.date, size: metadata.size)
         }
 
-        cell.setBidiSafeFilename(metadata.fileNameView, isDirectory: metadata.directory, titleLabel: cell.labelTitle, extensionLabel: cell.labelExtension)
+        cell.labelTitle.setFilename(metadata.fileNameView, isDirectory: metadata.directory)
 
-        if cell.labelExtension?.isHidden ?? true {
+        if !cell.labelTitle.hasExtension {
             cell.labelTitle.numberOfLines = 2
             cell.labelTitle.lineBreakMode = .byWordWrapping
         } else {
@@ -313,7 +331,6 @@ extension NCCollectionViewCommon {
 
         // Color string find in search
         cell.labelTitle.textColor = NCBrandColor.shared.textColor
-        cell.labelExtension?.textColor = NCBrandColor.shared.textColor
 
         // Obligatory here, at the end !!
         cell.metadata = metadata

@@ -270,7 +270,7 @@ class NCContextMenuMain: NSObject {
 
     private func makeModifyWithQuickLookAction(metadata: tableMetadata) -> UIAction {
         return UIAction(
-            title: NSLocalizedString("_modify_", comment: ""),
+            title: NSLocalizedString("_edit_", comment: ""),
             image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor])
         ) { _ in
             Task {
@@ -404,9 +404,8 @@ class NCContextMenuMain: NSObject {
                     await NCNetworking.shared.deleteCache([metadata]) { progress in
                         banner?.update(payload: LucidBannerPayload.Update(progress: progress), for: token)
                     }
-                    if let banner, banner.isAlive(token) {
-                        banner.dismiss()
-                    }
+                    // Also removes the HUD if it is still queued.
+                    banner?.dismiss(for: token)
                 } else {
                     await NCNetworking.shared.deleteCache([metadata])
                 }

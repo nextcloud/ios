@@ -185,7 +185,7 @@ struct EmptyChatView: View {
             Image(systemName: "bubble.left.and.bubble.right")
                 .renderingMode(.template)
                 .resizable()
-                .aspectRatio(contentMode: .fit)
+                .scaledToFit()
                 .foregroundStyle(Color(NCBrandColor.shared.getElement(account: chatModel.controller?.account)))
                 .font(Font.system(.body).weight(.light))
                 .frame(height: 100)

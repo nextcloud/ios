@@ -9,7 +9,7 @@ class NCStoreReview: NSObject {
     let runIncrementerSetting = "numberOfRuns"
     let minimumRunCount = 5
 
-    func getRunCounts () -> Int {
+    func getRunCounts() -> Int {
         let uDefaults = UserDefaults()
         let savedRuns = uDefaults.value(forKey: runIncrementerSetting)
         var runs = 0
