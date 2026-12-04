@@ -87,6 +87,8 @@ class NCService: NSObject {
            let userProfile = resultUserProfile.userProfile,
            userId == userProfile.userId {
             await self.database.setAccountUserProfileAsync(account: resultUserProfile.account, userProfile: userProfile)
+            // Keep the name shown in the Files app in step with the profile (display name, e-mail)
+            try? await FileProviderDomain().ensureDomainRegistered(account: resultUserProfile.account)
             return true
         } else {
             return false
