@@ -172,7 +172,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             // Perform async setup: restore capabilities and ensure file provider domain
             Task {
                 await NCManageDatabase.shared.getCapabilities(account: tblAccount.account)
-                try? await FileProviderDomain().ensureDomainRegistered(userId: tblAccount.userId, user: tblAccount.user, urlBase: tblAccount.urlBase)
+                try? await FileProviderDomain().ensureDomainRegistered(account: tblAccount.account)
             }
 
             // Append session to internal session manager
