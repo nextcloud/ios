@@ -7120,7 +7120,7 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/nextcloud/NextcloudKit";
 			requirement = {
-				branch = main;
+				branch = "fix/single-extension-background-session";
 				kind = branch;
 			};
 		};

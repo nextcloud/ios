@@ -21,6 +21,12 @@ class FileProviderData: NSObject {
 
     var downloadPendingCompletionHandlers: [Int: (Error?) -> Void] = [:]
 
+    /// ocIds whose upload `uploadChangedItem` is starting right now. Two `itemChanged(at:)` calls for
+    /// the same file can arrive back to back (Office saves in several steps); this set makes the
+    /// "is an upload already running?" check and the switch to `uploading` happen as one step.
+    private var changedItemsStarting: Set<String> = []
+    private let changedItemsLock = NSLock()
+
     enum FileProviderError: Error {
         case downloadError
         case uploadError
@@ -83,6 +89,14 @@ class FileProviderData: NSObject {
                                           httpMaximumConnectionsPerHostInDownload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInDownload,
                                           httpMaximumConnectionsPerHostInUpload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInUpload,
                                           groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
+
+        // Create the extension's background sessions now. iOS delivers the results of transfers that
+        // finished while the extension was not running only once a session with their identifier exists,
+        // and otherwise that would happen only at the next upload or download.
+        if let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: matchAccount.account) {
+            _ = nkSession.sessionUploadBackgroundExt
+            _ = nkSession.sessionDownloadBackgroundExt
+        }
 
         return matchAccount
     }
@@ -192,6 +206,141 @@ class FileProviderData: NSObject {
 
     // MARK: - UPLOAD
 
+    /// Uploads the new content of a file that already exists on the server, after an app saved it.
+    ///
+    /// Only one upload per file runs at a time. A save that arrives while an upload is running is
+    /// not dropped: when that upload finishes, `uploadComplete` sees that the local file changed
+    /// and calls this method again.
+    func uploadChangedItem(ocId: String, localPath: String) async {
+        let canStart = changedItemsLock.withLock {
+            changedItemsStarting.insert(ocId).inserted
+        }
+        guard canStart else {
+            return
+        }
+        defer {
+            changedItemsLock.withLock {
+                _ = changedItemsStarting.remove(ocId)
+            }
+        }
+
+        // Read the metadata again now that this call owns the file, so the status is current.
+        guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(ocId),
+              !metadata.directory else {
+            return
+        }
+
+        var canUpload = metadata.status == NCGlobal.shared.metadataStatusNormal || metadata.status == NCGlobal.shared.metadataStatusUploadError
+
+        // The metadata says an upload is running, but its task may be gone: if the extension was not running
+        // when the upload finished, iOS hands the result to the main app, which does not process it.
+        // Without this check the file would stay "uploading" and every later save would be skipped.
+        if !canUpload,
+           metadata.status == NCGlobal.shared.metadataStatusUploading,
+           metadata.session == NCNetworking.shared.sessionUploadBackgroundExt {
+            let isRunning = await isExtensionUploadTaskRunning(account: metadata.account, taskIdentifier: metadata.sessionTaskIdentifier)
+            if !isRunning {
+                nkLog(debug: "File Provider: upload task \(metadata.sessionTaskIdentifier) of \(metadata.fileName) no longer exists, uploading again")
+                canUpload = true
+            }
+        }
+
+        // An upload is already running: its completion uploads this newer save.
+        // A download is writing the file: this change came from the server, nothing to upload.
+        guard canUpload else {
+            return
+        }
+
+        let fileName = metadata.fileName
+        let serverUrlFileName = NCUtilityFileSystem().createServerUrl(serverUrl: metadata.serverUrl, fileName: fileName)
+
+        await NCManageDatabase.shared.setMetadataSessionAsync(
+            ocId: ocId,
+            session: NCNetworking.shared.sessionUploadBackgroundExt,
+            sessionTaskIdentifier: 0,
+            sessionError: "",
+            selector: "",
+            status: NCGlobal.shared.metadataStatusUploading)
+
+        guard let snapshotPath = fileProviderUtility().createUploadSnapshot(ocId: ocId, fileName: fileName, localPath: localPath) else {
+            await changedItemUploadFailed(ocId: ocId, error: NKError(errorCode: NSFileReadUnknownError, errorDescription: "Cannot copy the edited file for upload"))
+            return
+        }
+
+        let backgroundSession = NKBackground(nkCommonInstance: NextcloudKit.shared.nkCommonInstance)
+        let (task, error) = await backgroundSession.uploadAsync(serverUrlFileName: serverUrlFileName,
+                                                                fileNameLocalPath: snapshotPath,
+                                                                dateCreationFile: nil,
+                                                                dateModificationFile: nil,
+                                                                overwrite: true,
+                                                                account: metadata.account,
+                                                                automaticResume: false,
+                                                                sessionIdentifier: NCNetworking.shared.sessionUploadBackgroundExt)
+
+        guard let task, error == .success else {
+            await changedItemUploadFailed(ocId: ocId, error: error)
+            return
+        }
+
+        await NCManageDatabase.shared.setMetadataSessionAsync(
+            ocId: ocId,
+            sessionTaskIdentifier: task.taskIdentifier,
+            status: NCGlobal.shared.metadataStatusUploading)
+
+        await register(task: task, itemIdentifier: NSFileProviderItemIdentifier(ocId))
+        await signalEnumerator(ocId: ocId, type: .update)
+
+        task.resume()
+    }
+
+    /// Puts a file that exists on the server back to a usable state after its upload failed.
+    ///
+    /// The metadata and the local file are kept: deleting them would make the document disappear
+    /// from the Files app and lose the user's edit. The status goes back to `normal` (not
+    /// `uploadError`) because the main app hides and cleans up `uploadError` items as transfers.
+    /// The error stays in `sessionError` for diagnosis, and the next save uploads again.
+    private func changedItemUploadFailed(ocId: String, error: NKError) async {
+        nkLog(error: "File Provider: upload of \(ocId) failed: \(error.errorDescription)")
+
+        fileProviderUtility().removeUploadSnapshot(ocId: ocId)
+
+        await NCManageDatabase.shared.setMetadataSessionAsync(
+            ocId: ocId,
+            session: "",
+            sessionTaskIdentifier: 0,
+            sessionError: error.errorDescription,
+            status: NCGlobal.shared.metadataStatusNormal,
+            errorCode: error.errorCode)
+
+        await signalEnumerator(ocId: ocId, type: .update)
+    }
+
+    /// True when the extension's background upload session still has a task with this identifier.
+    ///
+    /// Relies on NextcloudKit keeping a single `sessionUploadBackgroundExt` per process: reading it never
+    /// creates a second background session with the same identifier.
+    private func isExtensionUploadTaskRunning(account: String, taskIdentifier: Int) async -> Bool {
+        guard taskIdentifier != 0,
+              let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: account) else {
+            return false
+        }
+        let tasks = await nkSession.sessionUploadBackgroundExt.allTasks
+        return tasks.contains { $0.taskIdentifier == taskIdentifier && $0.state != .completed }
+    }
+
+    private func register(task: URLSessionTask, itemIdentifier: NSFileProviderItemIdentifier) async {
+        do {
+            if let domain,
+               let manager = NSFileProviderManager(for: domain) {
+                try await manager.register(task, forItemWithIdentifier: itemIdentifier)
+            } else {
+                try await NSFileProviderManager.default.register(task, forItemWithIdentifier: itemIdentifier)
+            }
+        } catch {
+            print(error)
+        }
+    }
+
     func uploadComplete(fileName: String,
                         serverUrl: String,
                         ocId: String?,
@@ -202,12 +351,29 @@ class FileProviderData: NSObject {
                         task: URLSessionTask,
                         error: NKError) async {
         guard let metadata = await NCManageDatabase.shared.getMetadataAsync(predicate: NSPredicate(format: "serverUrl == %@ AND fileName == %@ AND sessionTaskIdentifier == %d", serverUrl, fileName, task.taskIdentifier)) else {
-            let predicate = NSPredicate(format: "fileName == %@ AND serverUrl == %@", fileName, serverUrl)
+            // Only remove leftovers of files that were never on the server (fileId is empty
+            // until the first upload succeeds). Files that exist on the server are kept.
+            let predicate = NSPredicate(format: "fileName == %@ AND serverUrl == %@ AND fileId == ''", fileName, serverUrl)
             await NCManageDatabase.shared.deleteMetadataAsync(predicate: predicate)
 
             return
         }
 
+        // A file that was already on the server and was edited (itemChanged).
+        if !metadata.fileId.isEmpty {
+            await changedItemUploadComplete(metadata: metadata,
+                                            fileName: fileName,
+                                            serverUrl: serverUrl,
+                                            ocId: ocId,
+                                            etag: etag,
+                                            date: date,
+                                            ownerId: ownerId,
+                                            permissions: permissions,
+                                            error: error)
+            return
+        }
+
+        // A new file (importDocument).
         if let ocId, !metadata.ocIdTransfer.isEmpty {
             let utilityFileSystem = NCUtilityFileSystem()
             let atPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocIdTransfer, userId: metadata.userId, urlBase: metadata.urlBase)
@@ -222,38 +388,14 @@ class FileProviderData: NSObject {
                 await NCManageDatabase.shared.deleteMetadataAsync(id: metadata.ocIdTransfer)
             }
 
-            metadata.fileName = fileName
-            metadata.serverUrl = serverUrl
-            metadata.uploadDate = (date as? NSDate) ?? NSDate()
-            metadata.etag = etag ?? ""
-            metadata.ocId = ocId
-
-            if let fileId = fileProviderUtility().ocIdToFileId(ocId: ocId) {
-                metadata.fileId = fileId
-            }
-
-            if let ownerId, !ownerId.isEmpty {
-                metadata.ownerId = ownerId
-                if let ownerDisplayName = await NCManageDatabase.shared.getOwnerDisplayName(account: metadata.account, ownerId: ownerId) {
-                    metadata.ownerDisplayName = ownerDisplayName
-                }
-            }
-
-            if let permissions, !permissions.isEmpty {
-                metadata.permissions = permissions
-            }
-
-            metadata.sceneIdentifier = nil
-            metadata.session = ""
-            metadata.sessionError = ""
-            metadata.errorKind = ""
-            metadata.sessionSelector = ""
-            metadata.sessionDate = nil
-            metadata.sessionTaskIdentifier = 0
-            metadata.status = NCGlobal.shared.metadataStatusNormal
-
-            await NCManageDatabase.shared.addMetadataAsync(metadata)
-            await NCManageDatabase.shared.addLocalFilesAsync(metadatas: [metadata])
+            await saveUploadedMetadata(metadata,
+                                       fileName: fileName,
+                                       serverUrl: serverUrl,
+                                       ocId: ocId,
+                                       etag: etag,
+                                       date: date,
+                                       ownerId: ownerId,
+                                       permissions: permissions)
 
             await signalEnumerator(ocId: ocId, type: .update)
 
@@ -263,5 +405,86 @@ class FileProviderData: NSObject {
 
             await signalEnumerator(ocId: metadata.ocIdTransfer, type: .delete)
         }
+    }
+
+    /// Completion of an upload started by `uploadChangedItem`.
+    /// Never deletes the item: on failure the local file and its metadata stay as they are.
+    private func changedItemUploadComplete(metadata: tableMetadata,
+                                           fileName: String,
+                                           serverUrl: String,
+                                           ocId: String?,
+                                           etag: String?,
+                                           date: Date?,
+                                           ownerId: String?,
+                                           permissions: String?,
+                                           error: NKError) async {
+        let utility = fileProviderUtility()
+        let localPath = NCUtilityFileSystem().getDirectoryProviderStorageOcId(metadata.ocId, userId: metadata.userId, urlBase: metadata.urlBase) + "/" + metadata.fileNameView
+        // Check before the snapshot is removed: did the user save again during the upload?
+        let changedDuringUpload = utility.hasChangedSinceSnapshot(ocId: metadata.ocId, fileName: metadata.fileName, localPath: localPath)
+
+        if error == .success {
+            utility.removeUploadSnapshot(ocId: metadata.ocId)
+            await saveUploadedMetadata(metadata,
+                                       fileName: fileName,
+                                       serverUrl: serverUrl,
+                                       ocId: ocId ?? metadata.ocId,
+                                       etag: etag,
+                                       date: date,
+                                       ownerId: ownerId,
+                                       permissions: permissions)
+            await signalEnumerator(ocId: metadata.ocId, type: .update)
+        } else {
+            await changedItemUploadFailed(ocId: metadata.ocId, error: error)
+        }
+
+        if changedDuringUpload {
+            nkLog(debug: "File Provider: \(metadata.fileName) changed during upload, uploading the newer version")
+            await uploadChangedItem(ocId: metadata.ocId, localPath: localPath)
+        }
+    }
+
+    /// Writes the server's answer to a successful upload into the metadata and marks the local
+    /// file as matching the server version.
+    private func saveUploadedMetadata(_ metadata: tableMetadata,
+                                      fileName: String,
+                                      serverUrl: String,
+                                      ocId: String,
+                                      etag: String?,
+                                      date: Date?,
+                                      ownerId: String?,
+                                      permissions: String?) async {
+        metadata.fileName = fileName
+        metadata.serverUrl = serverUrl
+        metadata.uploadDate = (date as? NSDate) ?? NSDate()
+        metadata.etag = etag ?? ""
+        metadata.ocId = ocId
+
+        if let fileId = fileProviderUtility().ocIdToFileId(ocId: ocId) {
+            metadata.fileId = fileId
+        }
+
+        if let ownerId, !ownerId.isEmpty {
+            metadata.ownerId = ownerId
+            if let ownerDisplayName = await NCManageDatabase.shared.getOwnerDisplayName(account: metadata.account, ownerId: ownerId) {
+                metadata.ownerDisplayName = ownerDisplayName
+            }
+        }
+
+        if let permissions, !permissions.isEmpty {
+            metadata.permissions = permissions
+        }
+
+        metadata.sceneIdentifier = nil
+        metadata.session = ""
+        metadata.sessionError = ""
+        metadata.errorKind = ""
+        metadata.sessionSelector = ""
+        metadata.sessionDate = nil
+        metadata.sessionTaskIdentifier = 0
+        metadata.status = NCGlobal.shared.metadataStatusNormal
+
+        await NCManageDatabase.shared.addMetadataAsync(metadata)
+        await NCManageDatabase.shared.addLocalFilesAsync(metadatas: [metadata])
     }
 }

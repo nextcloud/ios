@@ -192,6 +192,71 @@ class fileProviderUtility: NSObject {
         return ""
     }
 
+    // MARK: - Upload snapshot
+
+    /// Folder in the shared App Group that holds the copy of an edited file while it uploads.
+    ///
+    /// The background upload reads its file long after `itemChanged(at:)` returns. Office and other
+    /// editors keep writing to the original file in that time, so the upload works on a private
+    /// copy instead. The folder is outside the document storage, so the Files app never sees it.
+    private func uploadSnapshotDirectory(ocId: String) -> URL? {
+        guard let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup) else {
+            return nil
+        }
+        return groupURL
+            .appendingPathComponent("File Provider Uploads", isDirectory: true)
+            .appendingPathComponent(ocId, isDirectory: true)
+    }
+
+    /// Copies the file at `localPath` into the upload snapshot folder of `ocId` and returns the copy's path.
+    /// The copy keeps the original's modification date, which `hasChangedSinceSnapshot` relies on.
+    func createUploadSnapshot(ocId: String, fileName: String, localPath: String) -> String? {
+        guard let directory = uploadSnapshotDirectory(ocId: ocId) else {
+            return nil
+        }
+        let snapshotURL = directory.appendingPathComponent(fileName, isDirectory: false)
+
+        do {
+            try? fileManager.removeItem(at: directory)
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            try fileManager.copyItem(atPath: localPath, toPath: snapshotURL.path)
+            if let modificationDate = try fileManager.attributesOfItem(atPath: localPath)[.modificationDate] {
+                try fileManager.setAttributes([.modificationDate: modificationDate], ofItemAtPath: snapshotURL.path)
+            }
+            return snapshotURL.path
+        } catch {
+            nkLog(error: "File Provider: cannot create upload snapshot for \(ocId): \(error)")
+            try? fileManager.removeItem(at: directory)
+            return nil
+        }
+    }
+
+    /// Returns true when the file at `localPath` differs (size or modification date) from the
+    /// snapshot that was uploaded, meaning the user saved again while the upload was running.
+    func hasChangedSinceSnapshot(ocId: String, fileName: String, localPath: String) -> Bool {
+        guard let directory = uploadSnapshotDirectory(ocId: ocId),
+              let localAttributes = try? fileManager.attributesOfItem(atPath: localPath) else {
+            return false
+        }
+        let snapshotPath = directory.appendingPathComponent(fileName, isDirectory: false).path
+        guard let snapshotAttributes = try? fileManager.attributesOfItem(atPath: snapshotPath) else {
+            return false
+        }
+        let localDate = localAttributes[.modificationDate] as? Date
+        let snapshotDate = snapshotAttributes[.modificationDate] as? Date
+        let localSize = localAttributes[.size] as? Int64
+        let snapshotSize = snapshotAttributes[.size] as? Int64
+
+        return localDate != snapshotDate || localSize != snapshotSize
+    }
+
+    func removeUploadSnapshot(ocId: String) {
+        guard let directory = uploadSnapshotDirectory(ocId: ocId) else {
+            return
+        }
+        try? fileManager.removeItem(at: directory)
+    }
+
     func ocIdToFileId(ocId: String?) -> String? {
         guard let ocId = ocId else { return nil }
         let items = ocId.components(separatedBy: "oc")

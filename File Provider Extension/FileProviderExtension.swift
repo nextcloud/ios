@@ -183,62 +183,15 @@ final class FileProviderExtension: NSFileProviderExtension {
     }
 
     override func itemChanged(at url: URL) {
+        let pathComponents = url.pathComponents
+        assert(pathComponents.count > 2)
+        let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
+
         Task {
-            autoreleasepool {
-                Task {
-                    let backgroundSession = NKBackground(nkCommonInstance: NextcloudKit.shared.nkCommonInstance)
-                    let pathComponents = url.pathComponents
-                    assert(pathComponents.count > 2)
-                    let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
-                    let fileName = pathComponents[pathComponents.count - 1]
-                    guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue),
-                          metadata.status == NCGlobal.shared.metadataStatusNormal else {
-                        return
-                    }
-                    let serverUrlFileName = NCUtilityFileSystem().createServerUrl(serverUrl: metadata.serverUrl, fileName: fileName)
-                    let ocId = metadata.ocId
-                    let account = metadata.account
-
-                    await NCManageDatabase.shared.setMetadataSessionAsync(
-                        ocId: ocId,
-                        session: NCNetworking.shared.sessionUploadBackgroundExt,
-                        sessionTaskIdentifier: 0,
-                        sessionError: "",
-                        selector: "",
-                        status: NCGlobal.shared.metadataStatusUploading)
-
-                    let (task, error) = await backgroundSession.uploadAsync(serverUrlFileName: serverUrlFileName,
-                                                                            fileNameLocalPath: url.path,
-                                                                            dateCreationFile: nil,
-                                                                            dateModificationFile: nil,
-                                                                            overwrite: true,
-                                                                            account: account,
-                                                                            automaticResume: false,
-                                                                            sessionIdentifier: NCNetworking.shared.sessionUploadBackgroundExt)
-
-                    if let task, error == .success {
-                        await NCManageDatabase.shared.setMetadataSessionAsync(
-                            ocId: ocId,
-                            sessionTaskIdentifier: task.taskIdentifier,
-                            status: NCGlobal.shared.metadataStatusUploading)
-
-                        do {
-                            if let domain = self.domain,
-                               let manager = NSFileProviderManager(for: domain) {
-                                try await manager.register(task, forItemWithIdentifier: NSFileProviderItemIdentifier(itemIdentifier.rawValue))
-                            } else {
-                                try await NSFileProviderManager.default.register(task, forItemWithIdentifier: NSFileProviderItemIdentifier(itemIdentifier.rawValue))
-                            }
-                        } catch {
-                            print(error)
-                        }
-
-                        await FileProviderData.shared.signalEnumerator(ocId: ocId, type: .update)
-
-                        task.resume()
-                    }
-                }
+            guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue) else {
+                return
             }
+            await FileProviderData.shared.uploadChangedItem(ocId: metadata.ocId, localPath: url.path)
         }
     }
 
