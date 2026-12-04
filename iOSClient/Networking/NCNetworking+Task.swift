@@ -57,6 +57,11 @@ extension NCNetworking {
         default:
             // DOWNLOAD
             if metadata.session.contains("download") || global.metadataStatusDownloadingAllMode.contains(metadata.status) {
+                // Downloads of the File Provider extension are owned by the extension: the app cannot cancel
+                // their tasks, and clearing the metadata would hide a download that is still running.
+                if metadata.session == sessionDownloadBackgroundExt {
+                    return
+                }
                 if metadata.session == sessionDownload {
                     cancelDownloadTasks(metadata: metadata)
                 } else if metadata.session == sessionDownloadBackground {

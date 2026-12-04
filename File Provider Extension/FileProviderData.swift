@@ -19,7 +19,10 @@ class FileProviderData: NSObject {
     var fileProviderSignalDeleteWorkingSetItemIdentifier: [NSFileProviderItemIdentifier: NSFileProviderItemIdentifier] = [:]
     var fileProviderSignalUpdateWorkingSetItem: [NSFileProviderItemIdentifier: FileProviderItem] = [:]
 
-    var downloadPendingCompletionHandlers: [Int: (Error?) -> Void] = [:]
+    /// `startProvidingItem` completion handlers waiting for a download, by task identifier.
+    /// More than one can wait for the same task when the system asks for the file again while it downloads.
+    private var downloadPendingCompletionHandlers: [Int: [(Error?) -> Void]] = [:]
+    private let downloadHandlersLock = NSLock()
 
     /// ocIds whose upload `uploadChangedItem` is starting right now. Two `itemChanged(at:)` calls for
     /// the same file can arrive back to back (Office saves in several steps); this set makes the
@@ -168,23 +171,38 @@ class FileProviderData: NSObject {
                           task: URLSessionTask,
                           error: NKError) async {
         let taskIdentifier = task.taskIdentifier
+        // The file is not usable when the download failed: tell the waiting app instead of letting it open
+        // an empty or old file.
+        let providerError: Error? = error == .success ? nil : NSFileProviderError(.serverUnreachable)
         let metadata = await NCManageDatabase.shared.getMetadataAsync(predicate: NSPredicate(format: "serverUrl == %@ AND fileName == %@", serverUrl, fileName))
 
         guard let metadata else {
-            downloadPendingCompletionHandlers[taskIdentifier]?(nil)
-            downloadPendingCompletionHandlers.removeValue(forKey: taskIdentifier)
+            await callDownloadCompletionHandlers(taskIdentifier: taskIdentifier, error: providerError)
 
             await signalEnumerator(ocId: "", type: .update)
             return
         }
 
+        // A late result of an older task, after a newer download of the same file started:
+        // leave the metadata to the newer download.
+        if metadata.session == NCNetworking.shared.sessionDownloadBackgroundExt,
+           metadata.sessionTaskIdentifier != taskIdentifier {
+            await callDownloadCompletionHandlers(taskIdentifier: taskIdentifier, error: providerError)
+            return
+        }
+
         let ocId = metadata.ocId
-        let etag = NextcloudKit.shared.nkCommonInstance.findHeader("oc-etag", allHeaderFields: allHeaderFields)
+        // Only a successful download changes the version of the local file.
+        let etag = error == .success ? NextcloudKit.shared.nkCommonInstance.findHeader("oc-etag", allHeaderFields: allHeaderFields) : nil
+
+        if error != .success {
+            nkLog(error: "File Provider: download of \(fileName) failed: \(error.errorDescription)")
+        }
 
         await NCManageDatabase.shared.setMetadataSessionAsync(ocId: ocId,
                                                               session: "",
                                                               sessionTaskIdentifier: 0,
-                                                              sessionError: "",
+                                                              sessionError: error == .success ? "" : error.errorDescription,
                                                               status: NCGlobal.shared.metadataStatusNormal,
                                                               etag: etag)
 
@@ -194,14 +212,50 @@ class FileProviderData: NSObject {
             }
         }
 
-        if let completion = downloadPendingCompletionHandlers[taskIdentifier] {
-            await MainActor.run {
-                completion(nil)
-            }
-        }
-        downloadPendingCompletionHandlers.removeValue(forKey: taskIdentifier)
+        // After the metadata update, so `startProvidingItem` can tell that this download is over.
+        await callDownloadCompletionHandlers(taskIdentifier: taskIdentifier, error: providerError)
 
         await signalEnumerator(ocId: ocId, type: .update)
+    }
+
+    func addDownloadCompletionHandler(_ completionHandler: @escaping (Error?) -> Void, taskIdentifier: Int) {
+        downloadHandlersLock.withLock {
+            downloadPendingCompletionHandlers[taskIdentifier, default: []].append(completionHandler)
+        }
+    }
+
+    /// Calls, once, every completion handler waiting for the download task `taskIdentifier`.
+    func callDownloadCompletionHandlers(taskIdentifier: Int, error: Error?) async {
+        let handlers = downloadHandlersLock.withLock {
+            downloadPendingCompletionHandlers.removeValue(forKey: taskIdentifier) ?? []
+        }
+        guard !handlers.isEmpty else {
+            return
+        }
+        await MainActor.run {
+            handlers.forEach { $0(error) }
+        }
+    }
+
+    /// True when the extension's background download session still has a task with this identifier.
+    func isExtensionDownloadTaskRunning(account: String, taskIdentifier: Int) async -> Bool {
+        guard let task = await extensionDownloadTask(account: account, taskIdentifier: taskIdentifier) else {
+            return false
+        }
+        return task.state != .completed
+    }
+
+    /// The task of the extension's background download session with this identifier, if it still exists.
+    ///
+    /// Relies on NextcloudKit keeping a single `sessionDownloadBackgroundExt` per process: reading it never
+    /// creates a second background session with the same identifier.
+    func extensionDownloadTask(account: String, taskIdentifier: Int) async -> URLSessionTask? {
+        guard taskIdentifier != 0,
+              let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: account) else {
+            return nil
+        }
+        let tasks = await nkSession.sessionDownloadBackgroundExt.allTasks
+        return tasks.first { $0.taskIdentifier == taskIdentifier }
     }
 
     // MARK: - UPLOAD
@@ -328,7 +382,7 @@ class FileProviderData: NSObject {
         return tasks.contains { $0.taskIdentifier == taskIdentifier && $0.state != .completed }
     }
 
-    private func register(task: URLSessionTask, itemIdentifier: NSFileProviderItemIdentifier) async {
+    func register(task: URLSessionTask, itemIdentifier: NSFileProviderItemIdentifier) async {
         do {
             if let domain,
                let manager = NSFileProviderManager(for: domain) {
