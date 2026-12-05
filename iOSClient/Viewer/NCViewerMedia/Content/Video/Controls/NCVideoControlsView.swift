@@ -584,7 +584,7 @@ private struct NCVideoControlsSwiftUIView: View {
                 }
                 .buttonStyle(.plain)
 
-                NCVideoAirPlayRoutePickerView()
+                NCAirPlayRoutePickerView()
                     .frame(
                         width: NCVideoControlsView.topActionsButtonSize,
                         height: NCVideoControlsView.topActionsButtonSize
@@ -731,21 +731,6 @@ private struct NCVideoControlsSwiftUIView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.85)
     }
-}
-
-// MARK: - AirPlay Route Picker
-
-struct NCVideoAirPlayRoutePickerView: UIViewRepresentable {
-    func makeUIView(context: Context) -> AVRoutePickerView {
-        let routePickerView = AVRoutePickerView()
-        routePickerView.backgroundColor = .clear
-        routePickerView.tintColor = .label
-        routePickerView.activeTintColor = .label
-        routePickerView.prioritizesVideoDevices = true
-        return routePickerView
-    }
-
-    func updateUIView(_ uiView: AVRoutePickerView, context: Context) { }
 }
 
 private extension View {
