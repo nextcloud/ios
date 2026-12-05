@@ -261,7 +261,7 @@ struct NCMediaAdaptiveLayoutViewTests {
     }
 
     @Test("A disabled container can be enabled and turned off again")
-    func experimentalLayoutRequiresEnabling() {
+    func disabledContainerCanBeToggled() {
         let videoView = UIView()
         let normalControlsView = UIView()
         let adaptiveControlsView = UIView()
