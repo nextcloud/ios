@@ -222,7 +222,7 @@ extension NCNetworking {
 
         nkComm.nksessions.forEach { nkSession in
             Task {
-                var nkSession = nkSession
+                let nkSession = nkSession
                 let tasksBackground = await nkSession.sessionUploadBackground.tasks
                 for task in tasksBackground.1 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
                     if metadata == nil || (metadata?.account == nkSession.account &&

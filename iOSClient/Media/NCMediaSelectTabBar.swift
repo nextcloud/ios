@@ -60,11 +60,7 @@ class NCMediaSelectTabBar: ObservableObject {
             hostingController.view.transform = .init(translationX: 0, y: 0)
         }
 
-        if #available(iOS 18.0, *) {
-            controller.setTabBarHidden(true, animated: true)
-        } else {
-            controller.tabBar.isHidden = true
-        }
+        controller.hide()
     }
 
     func hide() {
@@ -73,11 +69,7 @@ class NCMediaSelectTabBar: ObservableObject {
             return
         }
 
-        if #available(iOS 18.0, *) {
-            controller.setTabBarHidden(false, animated: true)
-        } else {
-            controller.tabBar.isHidden = false
-        }
+        controller.show()
 
         hostingController.view.isHidden = true
     }
