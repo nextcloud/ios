@@ -9,6 +9,8 @@ import NextcloudKit
 
 class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
     var enumeratedItemIdentifier: NSFileProviderItemIdentifier
+    private static let workingSetChanges = FileProviderWorkingSetChanges()
+    private let workingSetSession: NCSession.Session?
     var serverUrl: String?
     var anchor: UInt64 = 0
     var readCapabilities: Bool = false
@@ -32,9 +34,10 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
 
     init(enumeratedItemIdentifier: NSFileProviderItemIdentifier) {
         self.enumeratedItemIdentifier = enumeratedItemIdentifier
+        self.workingSetSession = enumeratedItemIdentifier == .workingSet ? FileProviderData.shared.session : nil
         super.init()
 
-        guard let session = FileProviderData.shared.session else {
+        guard enumeratedItemIdentifier != .workingSet, let session = FileProviderData.shared.session else {
             return
         }
 
@@ -53,18 +56,19 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
     func enumerateItems(for observer: NSFileProviderEnumerationObserver, startingAt page: NSFileProviderPage) {
         Task {
             var items: [NSFileProviderItemProtocol] = []
-            guard let session = FileProviderData.shared.session else {
-                return
-            }
 
             // WorkingSet
             if enumeratedItemIdentifier == .workingSet {
+                guard let session = workingSetSession else {
+                    observer.finishEnumeratingWithError(NSFileProviderError(.notAuthenticated))
+                    return
+                }
                 var itemIdentifierMetadata: [NSFileProviderItemIdentifier: tableMetadata] = [:]
 
                 // Tags
                 if let tags = await NCManageDatabase.shared.getTagsAsync(predicate: NSPredicate(format: "account == %@", session.account)) {
                     for tag in tags {
-                        guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(tag.ocId) else {
+                        guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(tag.ocId), metadata.account == session.account else {
                             continue
                         }
                         itemIdentifierMetadata[fileProviderUtility().getItemIdentifier(metadata: metadata)] = metadata
@@ -72,11 +76,12 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
                 }
 
                 // Favorite
-                FileProviderData.shared.listFavoriteIdentifierRank = await NCManageDatabase.shared.getTableMetadatasDirectoryFavoriteIdentifierRankAsync(account: session.account)
-                for (identifier, _) in FileProviderData.shared.listFavoriteIdentifierRank {
-                    guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(identifier) else {
-                        continue
-                    }
+                let predicate = NSPredicate(format: "account == %@ AND directory == true AND favorite == true", session.account)
+                guard let favorites = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate, limit: nil) else {
+                    observer.finishEnumeratingWithError(NSFileProviderError(.serverUnreachable))
+                    return
+                }
+                for metadata in favorites {
                     itemIdentifierMetadata[fileProviderUtility().getItemIdentifier(metadata: metadata)] = metadata
                 }
 
@@ -91,6 +96,7 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
                 observer.finishEnumerating(upTo: nil)
 
             } else {
+                guard let session = FileProviderData.shared.session else { return }
                 guard let serverUrl = serverUrl else {
                     observer.finishEnumerating(upTo: nil)
                     return
@@ -118,6 +124,10 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
     }
 
     func enumerateChanges(for observer: NSFileProviderChangeObserver, from anchor: NSFileProviderSyncAnchor) {
+        guard let currentAnchor, enumeratedItemIdentifier != .workingSet || currentAnchor == anchor else {
+            observer.finishEnumeratingWithError(NSFileProviderError(.syncAnchorExpired))
+            return
+        }
         var itemsDelete: [NSFileProviderItemIdentifier] = []
         var itemsUpdate: [FileProviderItem] = []
 
@@ -150,13 +160,18 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
         observer.didDeleteItems(withIdentifiers: itemsDelete)
         observer.didUpdate(itemsUpdate)
 
-        let data = Data("\(self.anchor)".utf8)
-        observer.finishEnumeratingChanges(upTo: NSFileProviderSyncAnchor(data), moreComing: false)
+        observer.finishEnumeratingChanges(upTo: currentAnchor, moreComing: false)
     }
 
     func currentSyncAnchor(completionHandler: @escaping (NSFileProviderSyncAnchor?) -> Void) {
-        let data = Data("\(self.anchor)".utf8)
-        completionHandler(NSFileProviderSyncAnchor(data))
+        completionHandler(currentAnchor)
+    }
+
+    private var currentAnchor: NSFileProviderSyncAnchor? {
+        if enumeratedItemIdentifier == .workingSet {
+            return workingSetSession.map { Self.workingSetChanges.anchor(for: $0.account) }
+        }
+        return NSFileProviderSyncAnchor(Data("\(anchor)".utf8))
     }
 
     func fetchItemsForPage(session: NCSession.Session, serverUrl: String, pageNumber: Int) async -> (items: [NSFileProviderItem], ncPaginate: Bool) {
