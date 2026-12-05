@@ -65,9 +65,19 @@ Signed-off-by: Random Contributor <random@contributor.dev>
 
 Git even has a `-s | --signoff` command line option to append this to your commit messages automatically.
 
+#### Code Style
+
+CI runs [SwiftLint](https://github.com/realm/SwiftLint) on every pull request with the rules in [.swiftlint.yml](.swiftlint.yml). Run `swiftlint` at the root of the repository before opening a pull request to catch issues early.
+
+#### AI-assisted Contributions
+
+Contributions made with the help of AI tools are welcome. Declare it in the pull request description (the template has a checkbox for it) and add an `Assisted-by: AGENT_NAME:MODEL_VERSION` trailer to each affected commit. [AGENTS.md](AGENTS.md) describes the project conventions for AI agents and is a useful read for everyone.
+
 ## Support
 
 If you need assistance or want to ask a question about the iOS app, you are welcome to [ask for support](https://help.nextcloud.com/c/clients/ios) in our Forums. If you have found a bug, feel free to [open a new Issue on GitHub](https://github.com/nextcloud/ios/issues). Keep in mind, that this repository only manages the iOS app. If you find bugs or have problems with the server/backend, you should ask the [Nextcloud server team](https://github.com/nextcloud/server) for help!
+
+**Please do not report security vulnerabilities through public GitHub issues.** Follow the [security policy](SECURITY.md) instead.
 
 ## TestFlight
 
