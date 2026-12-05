@@ -559,12 +559,6 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             return
         }
 
-        var fileName = (metadata.fileName as NSString).deletingPathExtension
-        let fileNameLocalPath = utilityFileSystem.createServerUrl(
-            serverUrl: utilityFileSystem.directoryUserData,
-            fileName: fileName
-        )
-
         if type == "slideshow" {
             guard let browserWebViewController = UIStoryboard(name: "NCBrowserWeb", bundle: nil).instantiateInitialViewController() as? NCBrowserWeb else {
                 return
@@ -576,10 +570,12 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             return
         }
 
+        let downloadURL = NCDocumentEditorSupport.exportDownloadURL(for: metadata.fileName)
+        let editorFileName = values["filename"] as? String
         NCActivityIndicator.shared.start(backgroundView: view)
         NextcloudKit.shared.download(
             serverUrlFileName: url,
-            fileNameLocalPath: fileNameLocalPath,
+            fileNameLocalPath: downloadURL.path,
             account: metadata.account,
             requestHandler: { _ in },
             taskHandler: { task in
@@ -610,25 +606,17 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
                     )
                 }
 
-                guard error == .success, account == self.metadata.account else {
+                guard account == self.metadata.account else { return }
+                let item: URL
+                do {
+                    guard error == .success else { throw error }
+                    item = try NCDocumentEditorSupport.prepareExport(at: downloadURL, response: response?.response, editorFileName: editorFileName)
+                } catch {
                     Task {
                         let windowScene = SceneManager.shared.getWindow(sceneIdentifier: self.sceneIdentifier)?.windowScene
-                        await showErrorBanner(windowScene: windowScene, error: error, context: .download(fileName: self.metadata.fileNameView))
+                        await showErrorBanner(windowScene: windowScene, error: error as? NKError ?? NKError(error: error), context: .download(fileName: self.metadata.fileNameView))
                     }
                     return
-                }
-
-                var item = fileNameLocalPath
-                if let disposition = NextcloudKit.shared.nkCommonInstance.findHeader(
-                    "Content-Disposition",
-                    allHeaderFields: response?.response?.allHeaderFields
-                ), let filenameContentDisposition = self.filenameFromContentDisposition(disposition) {
-                    fileName = filenameContentDisposition
-                    item = self.utilityFileSystem.createServerUrl(
-                        serverUrl: self.utilityFileSystem.directoryUserData,
-                        fileName: fileName
-                    )
-                    _ = self.utilityFileSystem.moveFile(atPath: fileNameLocalPath, toPath: item)
                 }
 
                 if type == "print" {
@@ -638,11 +626,11 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
                     printInfo.orientation = .portrait
                     printInfo.jobName = "Document"
                     printController.printInfo = printInfo
-                    printController.printingItem = URL(fileURLWithPath: item)
+                    printController.printingItem = item
                     printController.present(from: .zero, in: self.view, animated: true)
                 } else {
                     self.documentController = UIDocumentInteractionController()
-                    self.documentController?.url = URL(fileURLWithPath: item)
+                    self.documentController?.url = item
                     self.documentController?.presentOptionsMenu(from: .zero, in: self.view, animated: true)
                 }
             }
@@ -699,20 +687,6 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             }
         }
         return nil
-    }
-
-    private func filenameFromContentDisposition(_ disposition: String) -> String? {
-        guard let range = disposition.range(of: "filename=") else {
-            return nil
-        }
-
-        var value = String(disposition[range.upperBound...]).trimmingCharacters(in: .whitespaces)
-        if let semicolonIndex = value.firstIndex(of: ";") {
-            value = String(value[..<semicolonIndex])
-        }
-        value = value.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-
-        return value.isEmpty ? nil : value
     }
 
     private func postRichDocumentsAsset(fileName: String, url: String) {
