@@ -42,13 +42,17 @@ extension BackgroundUploadExtension {
         request.setValue("1", forHTTPHeaderField: "X-NC-WebDAV-Auto-Mkcol")
         request.setValue("1", forHTTPHeaderField: "X-NC-PhotoKit-Upload")
 
+        // Nextcloud rejects both headers for values of one day or less (`MtimeSanitizer`), after the
+        // file is already written; omit them for such dates (e.g. a camera clock reset to 1970).
+        let minimumAcceptedTimestamp: TimeInterval = 24 * 60 * 60
+
         if let creationDate = asset.creationDate,
-           creationDate.timeIntervalSince1970 > 0 {
+           creationDate.timeIntervalSince1970 > minimumAcceptedTimestamp {
             request.setValue("\(creationDate.timeIntervalSince1970)", forHTTPHeaderField: "X-OC-CTime")
         }
 
         if let modificationDate = asset.modificationDate,
-           modificationDate.timeIntervalSince1970 > 0 {
+           modificationDate.timeIntervalSince1970 > minimumAcceptedTimestamp {
             request.setValue("\(modificationDate.timeIntervalSince1970)", forHTTPHeaderField: "X-OC-MTime")
         }
 

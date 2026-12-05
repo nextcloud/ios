@@ -270,6 +270,12 @@ extension BackgroundUploadExtension {
 
                 if metadata.status != global.metadataStatusNormal {
                     await database.deleteMetadataAsync(id: metadata.ocId)
+                } else {
+                    // The upload completed before the cancellation; keep the file, as the host app does,
+                    // without a cancellation request that no longer refers to any job.
+                    metadata.backgroundUploadJobIdentifier = ""
+                    metadata.backgroundUploadCancellationRequested = false
+                    await database.replaceMetadataAsync(ocId: metadata.ocId, metadata: metadata)
                 }
                 madeProgress = true
                 logInfo("Acknowledged cancelled background upload job \(jobIdentifier), state: \(job.state.rawValue)")
@@ -411,6 +417,13 @@ extension BackgroundUploadExtension {
                   retryAccount.autoUploadStart else { continue }
             var retryRequested = false
 
+            // Count the attempt before PhotoKit can start it: if the extension stops right after the
+            // retry request, a lost increment would allow one upload more than the limit.
+            if metadata.backgroundUploadRetryCount < Int.max {
+                metadata.backgroundUploadRetryCount += 1
+            }
+            await database.updateBackgroundUploadMetadataAsync(metadata, expectedJobIdentifier: jobIdentifier)
+
             try library.performChangesAndWait {
                 guard let current = self.database.getTableAccount(account: metadata.account),
                       current.autoUploadStart,
@@ -426,13 +439,16 @@ extension BackgroundUploadExtension {
             }
 
             guard retryRequested else {
+                // No attempt was started, so give back the attempt counted above.
+                metadata.backgroundUploadRetryCount = max(metadata.backgroundUploadRetryCount - 1, 0)
+                await database.updateBackgroundUploadMetadataAsync(metadata, expectedJobIdentifier: jobIdentifier)
                 logError("Unable to create retry request for job \(jobIdentifier)")
                 continue
             }
 
-            // PhotoKit is about to perform the next upload attempt for the same job.
+            // PhotoKit is about to perform the next upload attempt for the same job; it is already counted.
             await persistMetadataState(
-                .uploading(jobIdentifier: jobIdentifier, incrementRetryCount: true),
+                .uploading(jobIdentifier: jobIdentifier, incrementRetryCount: false),
                 metadata: metadata
             )
 
