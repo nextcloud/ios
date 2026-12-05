@@ -102,23 +102,7 @@ final class NCBackgroundUploadExtensionManager {
             for index in 0..<jobs.count {
                 let job = jobs.object(at: index)
                 jobIdentifiers.insert(job.localIdentifier)
-                let state: String
-
-                switch job.state {
-                case .registered:
-                    state = "registered"
-                case .pending:
-                    state = "pending"
-                case .failed:
-                    state = "failed"
-                case .succeeded:
-                    state = "succeeded"
-                case .cancelled:
-                    state = "cancelled"
-                @unknown default:
-                    state = "unknown"
-                }
-
+                let state = Self.stateName(job.state)
                 let error = job.error.map { $0 as NSError }
                 nkLog(
                     tag: global.logTagBackgroundUpload,
@@ -153,22 +137,10 @@ final class NCBackgroundUploadExtensionManager {
         let metadatas: [tableMetadata] = await database.getMetadatasAsync(predicate: predicate)
         guard !metadatas.isEmpty else { return }
 
-        let actions: [PHAssetResourceUploadJob.Action] = [.process, .retry, .acknowledge]
-        func visibleIdentifiers() -> Set<String> {
-            var identifiers = Set<String>()
-            for action in actions {
-                let jobs = PHAssetResourceUploadJob.fetchJobs(action: action, options: nil)
-                for index in 0..<jobs.count {
-                    identifiers.insert(jobs.object(at: index).localIdentifier)
-                }
-            }
-            return identifiers
-        }
-
-        let identifiers = visibleIdentifiers()
+        let identifiers = Self.visibleUploadJobIdentifiers()
         for metadata in metadatas where !identifiers.contains(metadata.backgroundUploadJobIdentifier) {
             // Recheck after the database await and any previous writes; queues can change.
-            guard !visibleIdentifiers().contains(metadata.backgroundUploadJobIdentifier) else { continue }
+            guard !Self.visibleUploadJobIdentifiers().contains(metadata.backgroundUploadJobIdentifier) else { continue }
             guard let account = await database.getTableAccountAsync(
                 predicate: NSPredicate(format: "account == %@ AND autoUploadStart == true", metadata.account)
             ), NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: metadata.account) != nil else { continue }
@@ -178,7 +150,7 @@ final class NCBackgroundUploadExtensionManager {
                 depth: "0",
                 account: metadata.account
             )
-            guard !visibleIdentifiers().contains(metadata.backgroundUploadJobIdentifier),
+            guard !Self.visibleUploadJobIdentifiers().contains(metadata.backgroundUploadJobIdentifier),
                   let current = await database.getMetadataAsync(predicate: NSPredicate(format: "ocId == %@", metadata.ocId)),
                   current.backgroundUploadJobIdentifier == metadata.backgroundUploadJobIdentifier,
                   current.status == global.metadataStatusUploading,
@@ -189,29 +161,10 @@ final class NCBackgroundUploadExtensionManager {
                 let remote = await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(file)
                 guard !remote.directory, !remote.ocId.isEmpty else { continue }
                 do {
-                    guard try await NCLocalDatabase.shared.recordAutoUploadTransfer(
-                        current, sessionIdentifier: account.autoUploadSessionIdentifier, uploaded: true
-                    ) else { continue }
-                    try await NCLocalDatabase.shared.recordPhotoLibraryAssetUpload(
-                        account: current.account,
-                        assetLocalIdentifier: current.assetLocalIdentifier,
-                        classFile: current.classFile,
-                        isLivePhoto: current.isLivePhoto,
-                        creationDate: current.creationDate as Date
-                    )
+                    guard try await recordConfirmedUpload(current, fileId: remote.fileId, sessionIdentifier: account.autoUploadSessionIdentifier) else { continue }
                 } catch {
                     logUploadMessage("Unable to persist recovered upload for \(current.fileName): \(error)")
                     continue
-                }
-                if current.isLivePhoto,
-                   let capabilities = await database.getCapabilities(account: current.account),
-                   capabilities.isLivePhotoServerAvailable {
-                    await database.setLivePhotoVideo(
-                        account: current.account,
-                        serverUrlFileName: current.serverUrlFileName,
-                        fileId: remote.fileId,
-                        classFile: current.classFile
-                    )
                 }
                 serverMetadata = remote
             } else if result.error.errorCode != 404 {
@@ -293,17 +246,7 @@ final class NCBackgroundUploadExtensionManager {
        }
 
         await database.replaceMetadataAsync(ocId: metadata.ocIdTransfer, metadata: metadata)
-
-        if metadata.isLivePhoto,
-           let capabilities = await database.getCapabilities(account: metadata.account),
-           capabilities.isLivePhotoServerAvailable {
-            await database.setLivePhotoVideo(
-                account: metadata.account,
-                serverUrlFileName: metadata.serverUrlFileName,
-                fileId: metadata.fileId,
-                classFile: metadata.classFile
-            )
-        }
+        await recordLivePhotoComponent(metadata, fileId: metadata.fileId)
 
         do {
             try await NCLocalDatabase.shared.recordPhotoLibraryAssetUpload(
@@ -321,6 +264,36 @@ final class NCBackgroundUploadExtensionManager {
         logUploadMessage("Completed background upload for \(metadata.fileName), job: \(job.localIdentifier), ocId: \(ocId)")
 
         return true
+    }
+
+    /// Records a file the server already holds as uploaded: background upload history,
+    /// Photos upload state and, for a Live Photo component, the pair to link.
+    /// Returns `false`, or throws, when the history cannot be updated.
+    func recordConfirmedUpload(_ metadata: tableMetadata, fileId: String, sessionIdentifier: String) async throws -> Bool {
+        guard try await NCLocalDatabase.shared.recordAutoUploadTransfer(metadata, sessionIdentifier: sessionIdentifier, uploaded: true) else { return false }
+        try await NCLocalDatabase.shared.recordPhotoLibraryAssetUpload(
+            account: metadata.account,
+            assetLocalIdentifier: metadata.assetLocalIdentifier,
+            classFile: metadata.classFile,
+            isLivePhoto: metadata.isLivePhoto,
+            creationDate: metadata.creationDate as Date
+        )
+        await recordLivePhotoComponent(metadata, fileId: fileId)
+        return true
+    }
+
+    /// Stores one uploaded Live Photo component, so the pair is linked once both are on the server.
+    private func recordLivePhotoComponent(_ metadata: tableMetadata, fileId: String) async {
+        guard metadata.isLivePhoto,
+              let capabilities = await database.getCapabilities(account: metadata.account),
+              capabilities.isLivePhotoServerAvailable else { return }
+
+        await database.setLivePhotoVideo(
+            account: metadata.account,
+            serverUrlFileName: metadata.serverUrlFileName,
+            fileId: fileId,
+            classFile: metadata.classFile
+        )
     }
 
     private func logUploadMessage(_ message: String) {
@@ -445,8 +418,41 @@ final class NCBackgroundUploadExtensionManager {
 
     /// Includes queued jobs and terminal results still waiting for acknowledgement.
     func hasOutstandingUploadJobs() -> Bool {
-        let actions: [PHAssetResourceUploadJob.Action] = [.process, .retry, .acknowledge]
-        return actions.contains { PHAssetResourceUploadJob.fetchJobs(action: $0, options: nil).count > 0 }
+        !Self.visibleUploadJobIdentifiers().isEmpty
+    }
+
+    /// Identifiers of every job PhotoKit still exposes: waiting, retryable or awaiting acknowledgement.
+    /// A failed job can appear in more than one action, so the set counts it once.
+    static func visibleUploadJobIdentifiers() -> Set<String> {
+        var identifiers = Set<String>()
+
+        for action in [PHAssetResourceUploadJob.Action.process, .retry, .acknowledge] {
+            let jobs = PHAssetResourceUploadJob.fetchJobs(action: action, options: nil)
+
+            for index in 0..<jobs.count {
+                identifiers.insert(jobs.object(at: index).localIdentifier)
+            }
+        }
+
+        return identifiers
+    }
+
+    /// Readable name of a job state for the logs.
+    static func stateName(_ state: PHAssetResourceUploadJob.State) -> String {
+        switch state {
+        case .registered:
+            return "registered"
+        case .pending:
+            return "pending"
+        case .failed:
+            return "failed"
+        case .succeeded:
+            return "succeeded"
+        case .cancelled:
+            return "cancelled"
+        @unknown default:
+            return "unknown"
+        }
     }
 
     /// Disables the PhotoKit extension after the feature or Auto Upload is turned off.

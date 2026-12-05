@@ -84,6 +84,8 @@ final class NCFilenameUILabel: UILabel {
         var extensionX: CGFloat = 0
         var width: CGFloat = 0
         var trailingBearing: CGFloat = 0
+        /// Ink drawn past the trailing advance (e.g. "_"); the natural size must include it.
+        var trailingOverhang: CGFloat = 0
 
         /// Ink may use the blank side bearing at the free (trailing) edge.
         func fits(_ maxWidth: CGFloat) -> Bool {
@@ -243,7 +245,9 @@ final class NCFilenameUILabel: UILabel {
     private var naturalSize: CGSize? {
         guard let content = currentContent() else { return nil }
 
-        return CGSize(width: pixelCeil(natural(content).width), height: pixelCeil(content.font.lineHeight))
+        let layout = natural(content)
+
+        return CGSize(width: pixelCeil(layout.width + layout.trailingOverhang), height: pixelCeil(content.font.lineHeight))
     }
 
     private var isLeftToRight: Bool {
@@ -542,6 +546,7 @@ final class NCFilenameUILabel: UILabel {
             let bearing = leftToRight ? extensionWidth - extensionInk.maxX : extensionInk.minX
 
             layout.trailingBearing = min(max(bearing, 0), content.font.pointSize / 4)
+            layout.trailingOverhang = min(max(-bearing, 0), content.font.pointSize / 4)
         }
 
         guard let titleLine else { return layout }
