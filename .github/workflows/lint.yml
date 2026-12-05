@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 
-# Lints the project using SwiftLint
+# Lints the project using SwiftLint and checks that version and build are set only at project level
 
 name: SwiftLint
 
@@ -31,3 +31,6 @@ jobs:
 
      - name: GitHub Action for SwiftLint
        uses: norio-nomura/action-swiftlint@3.2.1
+
+     - name: Check version and build are set only at project level
+       run: .github/scripts/check-version-settings.sh
