@@ -45,6 +45,11 @@ final class FileProviderExtension: NSFileProviderExtension {
             if NCPreferences().disableFilesApp || NCBrandOptions.shared.disable_openin_file {
                 throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: ["code": NSNumber(value: NCGlobal.shared.errorDisableFilesApp)])
             }
+
+            // The extension runs only while an app uses it: take the chance to send saves that are still waiting.
+            Task {
+                await FileProviderData.shared.retryPendingUploads()
+            }
         }
 
         // Return the enumerator for the requested container
@@ -114,158 +119,130 @@ final class FileProviderExtension: NSFileProviderExtension {
     }
 
     override func startProvidingItem(at url: URL, completionHandler: @escaping ((_ error: Error?) -> Void)) {
+        let pathComponents = url.pathComponents
+        let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
+
         Task {
-            autoreleasepool {
-                Task {
-                    let backgroundSession = NKBackground(nkCommonInstance: NextcloudKit.shared.nkCommonInstance)
-                    let pathComponents = url.pathComponents
-                    let utilityFileSystem = NCUtilityFileSystem()
-                    let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
-                    guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue) else {
-                        completionHandler(NSFileProviderError(.noSuchItem))
-                        return
-                    }
-
-                    if metadata.directory || !metadata.session.isEmpty {
-                        completionHandler(nil)
-                        return
-                    }
-
-                    let serverUrlFileName = utilityFileSystem.createServerUrl(serverUrl: metadata.serverUrl, fileName: metadata.fileName)
-                    let fileNameLocalPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId, fileName: metadata.fileName, userId: metadata.userId, urlBase: metadata.urlBase)
-                    let account = metadata.account
-                    let ocId = metadata.ocId
-
-                    // Exists
-                    if let tableLocalFile = await NCManageDatabase.shared.getTableLocalFileAsync(predicate: NSPredicate(format: "ocId == %@", metadata.ocId)),
-                       NCUtilityFileSystem().fileProviderStorageExists(metadata),
-                       tableLocalFile.etag == metadata.etag {
-                        completionHandler(nil)
-                        return
-                    }
-
-                    await FileProviderData.shared.signalEnumerator(ocId: ocId, type: .update)
-
-                    let (task, error) = backgroundSession.download(serverUrlFileName: serverUrlFileName,
-                                                                   fileNameLocalPath: fileNameLocalPath,
-                                                                   account: account,
-                                                                   automaticResume: false,
-                                                                   sessionIdentifier: NCNetworking.shared.sessionDownloadBackgroundExt)
-
-                    if let task, error == .success {
-                        await NCManageDatabase.shared.setMetadataSessionAsync(
-                            ocId: metadata.ocId,
-                            session: NCNetworking.shared.sessionDownload,
-                            sessionTaskIdentifier: task.taskIdentifier,
-                            sessionError: "",
-                            selector: "",
-                            status: NCGlobal.shared.metadataStatusDownloading)
-                        do {
-                            if let domain = self.domain,
-                               let manager = NSFileProviderManager(for: domain) {
-                                try await manager.register(task, forItemWithIdentifier: NSFileProviderItemIdentifier(itemIdentifier.rawValue))
-                            } else {
-                                try await NSFileProviderManager.default.register(task, forItemWithIdentifier: NSFileProviderItemIdentifier(itemIdentifier.rawValue))
-                            }
-                        } catch {
-                            print(error)
-                        }
-
-                        await FileProviderData.shared.signalEnumerator(ocId: metadata.ocId, type: .update)
-
-                        FileProviderData.shared.downloadPendingCompletionHandlers[task.taskIdentifier] = completionHandler
-
-                        task.resume()
-                    }
-                }
+            let fileProviderData = FileProviderData.shared
+            let utilityFileSystem = NCUtilityFileSystem()
+            guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue) else {
+                completionHandler(NSFileProviderError(.noSuchItem))
+                return
             }
+
+            if metadata.directory {
+                completionHandler(nil)
+                return
+            }
+
+            if metadata.session == NCNetworking.shared.sessionDownloadBackgroundExt {
+                let taskIdentifier = metadata.sessionTaskIdentifier
+                if await fileProviderData.isExtensionDownloadTaskRunning(account: metadata.account, taskIdentifier: taskIdentifier) {
+                    // The file is already downloading: answer when that download finishes.
+                    fileProviderData.addDownloadCompletionHandler(completionHandler, taskIdentifier: taskIdentifier)
+
+                    // The download may have finished between the check and now; then nobody would call the handler.
+                    let current = await NCManageDatabase.shared.getMetadataFromOcIdAsync(metadata.ocId)
+                    if current?.session != NCNetworking.shared.sessionDownloadBackgroundExt || current?.sessionTaskIdentifier != taskIdentifier {
+                        await fileProviderData.callDownloadCompletionHandlers(taskIdentifier: taskIdentifier, error: nil)
+                    }
+                    return
+                }
+
+                // The metadata says "downloading" but the task is gone, for example because the download finished
+                // while the extension was not running. Without this the file would never be downloaded again.
+                nkLog(debug: "File Provider: download task \(taskIdentifier) of \(metadata.fileName) no longer exists, downloading again")
+                await NCManageDatabase.shared.setMetadataSessionAsync(
+                    ocId: metadata.ocId,
+                    session: "",
+                    sessionTaskIdentifier: 0,
+                    sessionError: "",
+                    status: NCGlobal.shared.metadataStatusNormal)
+            } else if !metadata.session.isEmpty {
+                // Another transfer, such as an upload of the user's edit: the local file is the newest content.
+                completionHandler(nil)
+                return
+            }
+
+            let serverUrlFileName = utilityFileSystem.createServerUrl(serverUrl: metadata.serverUrl, fileName: metadata.fileName)
+            let fileNameLocalPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId, fileName: metadata.fileName, userId: metadata.userId, urlBase: metadata.urlBase)
+            let ocId = metadata.ocId
+
+            // Exists
+            if let tableLocalFile = await NCManageDatabase.shared.getTableLocalFileAsync(predicate: NSPredicate(format: "ocId == %@", metadata.ocId)),
+               utilityFileSystem.fileProviderStorageExists(metadata),
+               tableLocalFile.etag == metadata.etag {
+                completionHandler(nil)
+                return
+            }
+
+            await fileProviderData.signalEnumerator(ocId: ocId, type: .update)
+
+            let backgroundSession = NKBackground(nkCommonInstance: NextcloudKit.shared.nkCommonInstance)
+            let (task, error) = backgroundSession.download(serverUrlFileName: serverUrlFileName,
+                                                           fileNameLocalPath: fileNameLocalPath,
+                                                           account: metadata.account,
+                                                           automaticResume: false,
+                                                           sessionIdentifier: NCNetworking.shared.sessionDownloadBackgroundExt)
+
+            guard let task, error == .success else {
+                nkLog(error: "File Provider: cannot start the download of \(metadata.fileName): \(error.errorDescription)")
+                completionHandler(NSFileProviderError(.serverUnreachable))
+                return
+            }
+
+            // Record the extension's own session, so the main app does not treat this as one of its downloads
+            // and `stopProvidingItem` knows where to find the task.
+            await NCManageDatabase.shared.setMetadataSessionAsync(
+                ocId: ocId,
+                session: NCNetworking.shared.sessionDownloadBackgroundExt,
+                sessionTaskIdentifier: task.taskIdentifier,
+                sessionError: "",
+                selector: "",
+                status: NCGlobal.shared.metadataStatusDownloading)
+
+            await fileProviderData.register(task: task, itemIdentifier: itemIdentifier)
+            await fileProviderData.signalEnumerator(ocId: ocId, type: .update)
+
+            fileProviderData.addDownloadCompletionHandler(completionHandler, taskIdentifier: task.taskIdentifier)
+
+            task.resume()
         }
     }
 
     override func itemChanged(at url: URL) {
+        let pathComponents = url.pathComponents
+        assert(pathComponents.count > 2)
+        let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
+
+        // Keep a copy of this save before returning. The system does not wait for the Task below, and may
+        // suspend the extension as soon as this method returns (for example when the user leaves Word).
+        // The copy stays queued until it reaches the server.
+        fileProviderUtility().savePendingUpload(ocId: itemIdentifier.rawValue, localPath: url.path)
+
         Task {
-            autoreleasepool {
-                Task {
-                    let backgroundSession = NKBackground(nkCommonInstance: NextcloudKit.shared.nkCommonInstance)
-                    let pathComponents = url.pathComponents
-                    assert(pathComponents.count > 2)
-                    let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
-                    let fileName = pathComponents[pathComponents.count - 1]
-                    guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue),
-                          metadata.status == NCGlobal.shared.metadataStatusNormal else {
-                        return
-                    }
-                    let serverUrlFileName = NCUtilityFileSystem().createServerUrl(serverUrl: metadata.serverUrl, fileName: fileName)
-                    let ocId = metadata.ocId
-                    let account = metadata.account
-
-                    await NCManageDatabase.shared.setMetadataSessionAsync(
-                        ocId: ocId,
-                        session: NCNetworking.shared.sessionUploadBackgroundExt,
-                        sessionTaskIdentifier: 0,
-                        sessionError: "",
-                        selector: "",
-                        status: NCGlobal.shared.metadataStatusUploading)
-
-                    let (task, error) = await backgroundSession.uploadAsync(serverUrlFileName: serverUrlFileName,
-                                                                            fileNameLocalPath: url.path,
-                                                                            dateCreationFile: nil,
-                                                                            dateModificationFile: nil,
-                                                                            overwrite: true,
-                                                                            account: account,
-                                                                            automaticResume: false,
-                                                                            sessionIdentifier: NCNetworking.shared.sessionUploadBackgroundExt)
-
-                    if let task, error == .success {
-                        await NCManageDatabase.shared.setMetadataSessionAsync(
-                            ocId: ocId,
-                            sessionTaskIdentifier: task.taskIdentifier,
-                            status: NCGlobal.shared.metadataStatusUploading)
-
-                        do {
-                            if let domain = self.domain,
-                               let manager = NSFileProviderManager(for: domain) {
-                                try await manager.register(task, forItemWithIdentifier: NSFileProviderItemIdentifier(itemIdentifier.rawValue))
-                            } else {
-                                try await NSFileProviderManager.default.register(task, forItemWithIdentifier: NSFileProviderItemIdentifier(itemIdentifier.rawValue))
-                            }
-                        } catch {
-                            print(error)
-                        }
-
-                        await FileProviderData.shared.signalEnumerator(ocId: ocId, type: .update)
-
-                        task.resume()
-                    }
-                }
+            guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue) else {
+                return
             }
+            // The file got its server ocId after this URL was handed out.
+            fileProviderUtility().moveUploadQueue(from: itemIdentifier.rawValue, to: metadata.ocId)
+            await FileProviderData.shared.uploadChangedItem(ocId: metadata.ocId)
         }
     }
 
     override func stopProvidingItem(at url: URL) {
+        let pathComponents = url.pathComponents
+        assert(pathComponents.count > 2)
+        let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
+
         Task {
-            let pathComponents = url.pathComponents
-            assert(pathComponents.count > 2)
-            let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
-            guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue) else {
+            guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue),
+                  metadata.session == NCNetworking.shared.sessionDownloadBackgroundExt else {
                 return
             }
 
-            if metadata.session == NCNetworking.shared.sessionDownload,
-               let session = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: metadata.session)?.sessionData.session {
-                let tasks: [URLSessionTask] = await withCheckedContinuation { continuation in
-                    session.getAllTasks { tasks in
-                        continuation.resume(returning: tasks)
-                    }
-                }
-                let downloadTasks = tasks.compactMap { $0 as? URLSessionDownloadTask }
-
-                downloadTasks.forEach { task in
-                    if metadata.sessionTaskIdentifier == task.taskIdentifier {
-                        task.cancel()
-                    }
-                }
-            }
+            // Cancelling ends in `downloadComplete`, which resets the metadata and answers any waiting handler.
+            await FileProviderData.shared.extensionDownloadTask(account: metadata.account, taskIdentifier: metadata.sessionTaskIdentifier)?.cancel()
         }
     }
 
