@@ -188,15 +188,12 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
             onClose: { [weak self] ocId in
                 self?.close(ocId: ocId)
             },
-            adaptiveControlsState: NCMediaAdaptiveLayoutConfiguration.isAdaptiveLayoutEnabled ? adaptiveControlsState : nil,
-            makeAdaptiveActionsView: NCMediaAdaptiveLayoutConfiguration.isAdaptiveLayoutEnabled ? { [weak self] in
+            adaptiveControlsState: adaptiveControlsState,
+            makeAdaptiveActionsView: { [weak self] in
                 self?.adaptiveActionsView ?? UIView()
-            } : nil,
+            },
             onAdaptiveLayoutChanged: { [weak self] isFolded in
-                guard let self, NCMediaAdaptiveLayoutConfiguration.isAdaptiveLayoutEnabled else {
-                    return
-                }
-                self.adaptiveLayoutChanged(isFolded)
+                self?.adaptiveLayoutChanged(isFolded)
             }
         )
     }

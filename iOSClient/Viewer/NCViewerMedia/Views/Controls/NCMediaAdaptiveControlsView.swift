@@ -386,7 +386,7 @@ struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
         controller.adaptiveControlsView = adaptiveControlsView
         controller.onLayoutModeChanged = onLayoutModeChanged
         controller.loadViewIfNeeded()
-        controller.layoutView.isLayoutEnabled = NCMediaAdaptiveLayoutConfiguration.isAdaptiveLayoutEnabled && supportsAdaptiveLayout
+        controller.layoutView.isLayoutEnabled = supportsAdaptiveLayout
     }
 }
 

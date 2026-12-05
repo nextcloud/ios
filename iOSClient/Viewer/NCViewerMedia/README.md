@@ -7,38 +7,22 @@
 # Media viewer
 
 The viewer displays images, Live Photos, audio and video with AVPlayer or VLC.
-It shares paging and loading state between the normal layout and the experimental
-adaptive (DUO) layout. The sections below describe the data boundary, original-file
+It shares paging and loading state between the normal layout and the adaptive
+(DUO) layout. The sections below describe the data boundary, original-file
 buffer, component ownership and manual regression checks.
 
-## Experimental adaptive layout
+## Adaptive layout
 
 The viewer has independent normal and adaptive controls. In adaptive mode, the
 media occupies the area above an active horizontal fold, while standalone buttons and
 controls occupy the area below it. Unfolding restores the normal layout.
 
-## One experimental switch
+The adaptive layout is always available: paged images, audio, video covers and
+both fullscreen video engines (AVPlayer and VLC) use it whenever a suitable
+horizontal fold is active. There is no feature switch and no user-facing setting.
+Without a fold, every device shows the normal layout.
 
-The only feature switch is in [Views/NCMediaAdaptiveLayoutView.swift](Views/NCMediaAdaptiveLayoutView.swift):
-
-```swift
-enum NCMediaAdaptiveLayoutConfiguration {
-    static let isAdaptiveLayoutEnabled = true
-}
-```
-
-The switch is currently `true`. It enables adaptive layouts for paged images,
-audio, video covers and both fullscreen video engines (AVPlayer and VLC) when a
-suitable horizontal fold is active. Set it to `false` for normal-mode regression
-verification in TestFlight. There is no user-facing setting.
-Disabling the adaptive layout does not revert shared changes: normal audio uses
-−10/+10 seeking, normal audio/video progress bars use account branding and a
-single remaining-time label, information panels omit the repeated filename and prefer EXIF
-dates with a file-date fallback, EXIF loading delivers one complete result, and
-both video layouts use the updated subtitle symbol. Paging/presenter cleanup
-also remains active. Check these paths during the TestFlight regression pass.
-
-### TestFlight pass with the switch disabled
+### Normal-layout regression checks
 
 On iPhone and iPad, check light/dark appearance and portrait/landscape:
 
@@ -56,11 +40,11 @@ On iPhone and iPad, check light/dark appearance and portrait/landscape:
 
 Static inspection and SwiftLint do not replace this device pass. Build and run
 unit tests manually in Xcode; the adaptive layout tests explicitly enable their
-containers where needed, independently of the shipping feature switch.
+containers where needed.
 
-`NCMediaAdaptiveLayoutView.isLayoutEnabled` is the container's operating state,
-not another feature switch. Video containers inherit the central value. The
-paging bridge combines that value with the selected media type, returning to the
+`NCMediaAdaptiveLayoutView.isLayoutEnabled` is the container's operating state.
+Video containers keep it enabled. The
+paging bridge enables it only for supported media types, returning to the
 normal layout when an unsupported page is selected in the pager.
 
 Shared background and control-color rules live in
@@ -178,7 +162,6 @@ Keep these responsibilities separate when editing the viewer:
 | Metadata of a specific page | `NCMediaViewerPageModel` / content view `metadata` | Identifies that page's file, including neighboring pages; do not replace it with `selectedMetadata`. |
 | Audio playback | `NCAudioViewerPlaybackRegistry` / `NCAudioViewerModel` | Existing audio player and position, observed by both normal and adaptive controls. |
 | Video playback | Prepared AVPlayer/VLC playback and their controllers | Existing player engine; the adaptive footer adds paging data and selection callbacks only. |
-| Feature enabled | `NCMediaAdaptiveLayoutConfiguration` | Central experimental switch. |
 | Currently folded | `NCMediaAdaptiveLayoutView` | Geometry determines the active mode; SwiftUI content receives it through `mediaViewerIsFoldedLayout`. |
 | Lower control heights and spacing | `NCMediaAdaptiveControlsLayout` | One set of unchanged geometry rules for image/audio/video. |
 | Colors and appearance | `NCMediaViewerAppearance.swift` | Background and control palettes, independent of playback and geometry. |
@@ -273,7 +256,7 @@ video playback behavior. Local builds and tests remain user-run in Xcode.
 | `Views/Controls/NCMediaAdaptiveControlsView.swift` | Lower composition for paged images, audio and video covers: standalone buttons, image-only inline information, playback/cover actions and thumbnails. Also contains the SwiftUI/UIKit bridge and its hosting support types. |
 | `Content/Audio/Controls/NCAudioAdaptiveControlsView.swift` | Independent lower audio controls: ±10 seconds, Play/Pause, seeking and Previous/Next; Repeat/Auto-advance belong to the shared top row, with no information island. Observes the existing playback model. |
 | `NCMediaViewerHostingController.swift` | Owns paged-media navigation actions, title updates and information loading. Hides the upper navigation bar when folded and routes information into the lower controls. |
-| `Views/NCMediaViewerView.swift` | Selects the normal composition or experimental paging bridge using the central switch. |
+| `Views/NCMediaViewerView.swift` | Selects the normal composition, or the adaptive paging bridge when the host supplies adaptive controls. |
 | `Views/NCMediaViewerThumbnail.swift` | Shared thumbnail strip and collection implementation for all media; callers own normal/adaptive visibility and spacing. |
 | `Content/Video/NCVideoPlaybackCoverView.swift` | Preview surface, shared cover presentation data/actions and the normal cover controls renderer. |
 | `Content/Video/Controls/NCVideoAdaptivePlaybackCoverControlsView.swift` | Exclusive adaptive cover controls renderer, with the same playback/download actions as normal mode. |
@@ -287,7 +270,7 @@ layout changes do not recreate a player.
 
 The image paging host disables its own safe-area regions to match the normal
 pager's `ignoresSafeArea()`. This lets the media cover the area behind the
-transparent navigation bar even with the experiment enabled and no active fold.
+transparent navigation bar when no fold is active.
 The controls hosts retain their own safe-area handling. The adaptive lower panel
 extends through the bottom container safe area so its thumbnail lane stays near
 the lower edge with the current 30-point bottom margin (5-point outer spacing
@@ -554,14 +537,11 @@ behavior. Run builds and tests manually in Xcode, following the repository
 instructions; the coverage described here is not a claim that a particular CI
 run or device pass has succeeded.
 
-Verify the experiment in Xcode:
+Verify in Xcode:
 
-- With `false`: image zoom, paging, thumbnails, information sheets and AVPlayer/VLC playback.
-- With `true`: folding/unfolding, retained zoom, playback continuity, lower buttons and information, video-cover Play/loading/Cancel actions, and selection of other media types.
+- Without a fold: image zoom, paging, thumbnails, information sheets and AVPlayer/VLC playback.
+- With a fold: folding/unfolding, retained zoom, playback continuity, lower buttons and information, video-cover Play/loading/Cancel actions, and selection of other media types.
 - On the oldest supported iOS version: normal layout without accessing unavailable fold APIs.
-
-The lower layout and relocation of content-specific image controls remain
-experimental work.
 
 ### Incremental regression checks
 
@@ -608,5 +588,4 @@ Start with the normal layout before testing the fold:
 
 A successful build and these checks do not establish readiness on a physical
 foldable device. Validate actual reserved regions, window resizing and transitions
-on supported hardware when available. Keep the experiment out of release claims
-until those behaviors and the remaining media integrations have been verified.
+on supported hardware when available.
