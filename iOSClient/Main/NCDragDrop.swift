@@ -14,6 +14,8 @@ class NCDragDrop: NSObject {
     let database = NCManageDatabase.shared
     let global = NCGlobal.shared
 
+    @MainActor private static var lastUploadPreparation: Task<Void, Never>?
+
     func performDrag(metadata: tableMetadata? = nil, fileSelect: [String]? = nil) -> [UIDragItem] {
         var metadatas: [tableMetadata] = []
 
@@ -41,11 +43,13 @@ class NCDragDrop: NSObject {
     }
 
     func performDrop(_ collectionView: UICollectionView, performDropWith coordinator: UICollectionViewDropCoordinator, serverUrl: String, isImageVideo: Bool, controller: NCMainTabBarController?) -> [tableMetadata]? {
-        var serverUrl = serverUrl
         var metadatas: [tableMetadata] = []
         DragDropHover.shared.cleanPushDragDropHover()
         DragDropHover.shared.sourceMetadatas = nil
 
+        let session = NCSession.shared.getSession(controller: controller)
+        let destination = DragDropHover.shared.destinationMetadata
+        let uploadServerUrl = destination.flatMap { $0.directory ? utilityFileSystem.createServerUrl(serverUrl: $0.serverUrl, fileName: $0.fileName) : nil } ?? serverUrl
         for item in coordinator.session.items {
             if item.itemProvider.hasItemConformingToTypeIdentifier(global.metadataOcIdDataRepresentation) {
                 let semaphore = DispatchSemaphore(value: 0)
@@ -63,21 +67,18 @@ class NCDragDrop: NSObject {
                 semaphore.wait()
             } else {
                 item.itemProvider.loadFileRepresentation(forTypeIdentifier: UTType.data.identifier) { url, error in
-                    if error == nil, let url = url {
-                        if let destinationMetadata = DragDropHover.shared.destinationMetadata, destinationMetadata.directory {
-                            serverUrl = self.utilityFileSystem.createServerUrl(serverUrl: destinationMetadata.serverUrl, fileName: destinationMetadata.fileName)
-                        }
-                        let serverUrl = serverUrl
-                        Task {
-                            await self.uploadFile(url: url, serverUrl: serverUrl, controller: controller)
-                        }
+                    guard error == nil, let url else { return }
+                    // The provider removes its temporary file when this callback returns.
+                    let contents = Result { try Data(contentsOf: url, options: .mappedIfSafe) }
+                    let fileName = url.lastPathComponent
+                    Task {
+                        await self.uploadFile(named: fileName, contents: contents, serverUrl: uploadServerUrl, session: session, controller: controller)
                     }
                 }
             }
         }
 
         var invalidNameIndexes: [Int] = []
-        let session = NCSession.shared.getSession(controller: controller)
         let capabilities = NCNetworking.shared.capabilities[session.account] ?? NKCapabilities.Capabilities()
 
         for (index, metadata) in metadatas.enumerated() {
@@ -109,32 +110,41 @@ class NCDragDrop: NSObject {
         }
     }
 
-    func uploadFile(url: URL, serverUrl: String, controller: NCMainTabBarController?) async {
+    @MainActor
+    func uploadFile(named sourceName: String, contents: Result<Data, Error>, serverUrl: String, session: NCSession.Session, controller: NCMainTabBarController?) async {
+        let capabilities = await NKCapabilities.shared.getCapabilities(for: session.account)
+        let newFileName = FileAutoRenamer.rename(sourceName, capabilities: capabilities)
+        if let fileNameError = FileNameValidator.checkFileName(newFileName, account: session.account, capabilities: capabilities),
+           let controller {
+            let message = "\(fileNameError.errorDescription) \(NSLocalizedString("_please_rename_file_", comment: ""))"
+            await UIAlertController.warningAsync(message: message, presenter: controller)
+            return
+        }
+
+        // Publish the previous drop's metadata before resolving another potentially identical name.
+        let previous = Self.lastUploadPreparation
+        let task = Task {
+            await previous?.value
+            await prepareUpload(named: newFileName, contents: contents, serverUrl: serverUrl, session: session, controller: controller)
+        }
+        Self.lastUploadPreparation = task
+        await task.value
+    }
+
+    private func prepareUpload(named name: String, contents: Result<Data, Error>, serverUrl: String, session: NCSession.Session, controller: NCMainTabBarController?) async {
         do {
-            let data = try Data(contentsOf: url)
-            let ocId = NSUUID().uuidString
-            let session = NCSession.shared.getSession(controller: controller)
-            let capabilities = await NKCapabilities.shared.getCapabilities(for: session.account)
-            let newFileName = FileAutoRenamer.rename(url.lastPathComponent, capabilities: capabilities)
-            let fileNamePath = utilityFileSystem.getDirectoryProviderStorageOcId(ocId, fileName: newFileName, userId: session.userId, urlBase: session.urlBase)
-
-            if let fileNameError = FileNameValidator.checkFileName(newFileName, account: session.account, capabilities: capabilities),
-                let controller {
-                let message = "\(fileNameError.errorDescription) \(NSLocalizedString("_please_rename_file_", comment: ""))"
-                await UIAlertController.warningAsync( message: message, presenter: controller)
-                return
-            }
-
-            let fileName = await NCNetworking.shared.createFileName(fileNameBase: newFileName, account: session.account, serverUrl: serverUrl)
-
-            try data.write(to: URL(fileURLWithPath: fileNamePath))
-
+            let data = try contents.get()
+            let ocId = UUID().uuidString
+            let fileName = await NCNetworking.shared.createFileName(fileNameBase: name, account: session.account, serverUrl: serverUrl)
             let metadataForUpload = await NCManageDatabaseCreateMetadata().createMetadataAsync(
                 fileName: fileName,
                 ocId: ocId,
                 serverUrl: serverUrl,
                 session: session,
                 sceneIdentifier: controller?.sceneIdentifier)
+
+            let fileNamePath = utilityFileSystem.getDirectoryProviderStorageOcId(ocId, fileName: metadataForUpload.fileName, userId: session.userId, urlBase: session.urlBase)
+            try data.write(to: URL(fileURLWithPath: fileNamePath))
 
             metadataForUpload.session = NCNetworking.shared.sessionUploadBackground
             metadataForUpload.sessionSelector = global.selectorUploadFile
@@ -144,11 +154,8 @@ class NCDragDrop: NSObject {
 
             database.addMetadata(metadataForUpload)
         } catch {
-            Task {
-                let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
-                await showErrorBanner(windowScene: windowScene, error: NKError(error: error), context: .upload(fileName: url.lastPathComponent))
-            }
-            return
+            let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
+            await showErrorBanner(windowScene: windowScene, error: NKError(error: error), context: .upload(fileName: name))
         }
     }
 
