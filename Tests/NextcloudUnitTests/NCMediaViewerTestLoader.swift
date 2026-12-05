@@ -43,6 +43,8 @@ actor NCMediaViewerTestLoader: NCMediaViewerLoading, NCMediaViewerServices {
         pendingMetadata.removeValue(forKey: ocId)?.resume(returning: items[ocId])
     }
     func metadataForDetails(for metadata: NCMediaViewerItem) async -> NCMediaViewerItem { metadata }
+    /// Streams nothing, so remote audio pages keep exercising the download path.
+    func streamingURL(for metadata: NCMediaViewerItem) async -> URL? { nil }
     func localMediaURL(for metadata: NCMediaViewerItem) async -> URL? {
         originals.contains(metadata.ocId) ? URL(fileURLWithPath: "/original/\(metadata.ocId).jpg") : nil
     }

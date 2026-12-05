@@ -10,7 +10,8 @@ import NextcloudKit
 
 struct NCAudioViewerContentView: View {
     let metadata: NCMediaViewerItem
-    let localURL: URL
+    /// The downloaded file, or a streaming URL when the original is not on the device.
+    let url: URL
     let previewURL: URL?
     let playbackProgressTint: Color
     let backgroundStyle: NCViewerBackgroundStyle
@@ -32,7 +33,7 @@ struct NCAudioViewerContentView: View {
 
     init(
         metadata: NCMediaViewerItem,
-        localURL: URL,
+        url: URL,
         previewURL: URL? = nil,
         backgroundStyle: NCViewerBackgroundStyle = .system,
         playbackProgressTint: Color = .accentColor,
@@ -51,7 +52,7 @@ struct NCAudioViewerContentView: View {
         onToggleChrome: @escaping () -> Void = {}
     ) {
         self.metadata = metadata
-        self.localURL = localURL
+        self.url = url
         self.previewURL = previewURL
         self.backgroundStyle = backgroundStyle
         self.playbackProgressTint = playbackProgressTint
@@ -78,13 +79,13 @@ struct NCAudioViewerContentView: View {
                 normalContent
             }
         }
-        .task(id: localURL) {
+        .task(id: url) {
             guard isSelected else {
                 return
             }
 
             model.configurePlaybackCompletion(options: playbackOptions, onPlayNextMedia: onPlayNextMedia)
-            await model.load(url: localURL)
+            await model.load(url: url)
             await consumeAutoPlayIfNeeded()
         }
         .onChange(of: isSelected) { _, selected in
@@ -95,7 +96,7 @@ struct NCAudioViewerContentView: View {
 
             Task { @MainActor in
                 model.configurePlaybackCompletion(options: playbackOptions, onPlayNextMedia: onPlayNextMedia)
-                await model.load(url: localURL)
+                await model.load(url: url)
                 await consumeAutoPlayIfNeeded()
             }
         }
@@ -359,7 +360,7 @@ struct NCAudioViewerContentView: View {
         // The viewer-wide stop notification also releases players belonging to
         // prefetched audio pages. Recreate this page's player before autoplaying
         // instead of relying on the previous preload still being alive.
-        await model.load(url: localURL)
+        await model.load(url: url)
 
         guard shouldAutoPlay else {
             return
