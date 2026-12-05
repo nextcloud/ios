@@ -90,7 +90,7 @@ The following details are important when working on the iOS client.
 
 ### Tests
 
-- Do not run builds or tests locally. The user performs all Xcode build and test verification manually.
+- Build and run the tests locally before handing over a change (see the last item for the command), then give the contributor steps to verify it on a device or a live Nextcloud instance.
 
 - When implementing new test suites, prefer Swift Testing over XCTest for implementation. UI tests are the exception — XCUITest requires XCTest, so new UI tests are XCTest classes subclassing `BaseUIXCTestCase` in `Tests/NextcloudUITests`.
 - New unit tests go in `Tests/NextcloudUnitTests` as Swift Testing `@Suite` structs with `@testable import Nextcloud`; they need no server.
