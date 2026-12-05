@@ -288,7 +288,7 @@ extension BackgroundUploadExtension {
 
     /// Selects the full-size primary resource for an image or video asset when available.
     /// Falls back to the standard photo or video resource and rejects unsupported media types.
-    private func primaryUploadResource(for asset: PHAsset) -> PHAssetResource? {
+    func primaryUploadResource(for asset: PHAsset) -> PHAssetResource? {
         let resources = PHAssetResource.assetResources(for: asset)
 
         switch asset.mediaType {
@@ -313,7 +313,7 @@ extension BackgroundUploadExtension {
 
     /// Selects the motion component of a Live Photo, preferring its full-size representation.
     /// Returns `nil` when the asset does not expose a paired video resource.
-    private func pairedVideoResource(for asset: PHAsset) -> PHAssetResource? {
+    func pairedVideoResource(for asset: PHAsset) -> PHAssetResource? {
         let resources = PHAssetResource.assetResources(for: asset)
 
         return resources.first {

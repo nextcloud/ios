@@ -31,6 +31,26 @@ extension BackgroundUploadExtension {
         return shouldSuspend
     }
 
+    /// Classifies a failed attempt and applies its account-level effects: invalid credentials
+    /// suspend the account at once, and a file out of attempts counts toward the failure limit.
+    func classifyUploadFailure(metadata: tableMetadata, job: PHAssetResourceUploadJob) -> UploadFailureOutcome {
+        let queueSuspended = preferences.isBackgroundUploadSuspended(account: metadata.account)
+
+        if isAuthenticationFailure(job: job) {
+            preferences.setBackgroundUploadSuspended(true, account: metadata.account)
+            return .authenticationRequired
+        }
+
+        if !canAutomaticallyRetry(metadata: metadata) {
+            if !queueSuspended, recordTerminalUploadFailure(metadata: metadata) {
+                logError("Suspended background upload after \(maximumConsecutiveBackgroundUploadFailures) consecutive asset failures for account \(metadata.account)")
+            }
+            return .retryLimitReached
+        }
+
+        return queueSuspended ? .queueSuspended : .retry
+    }
+
     /// Detects authentication failures from normalized response headers or the sanitized URL error.
     /// The shared classification keeps retry and acknowledgement behavior consistent.
     func isAuthenticationFailure(job: PHAssetResourceUploadJob) -> Bool {
@@ -60,23 +80,8 @@ extension BackgroundUploadExtension {
                 ? "<redacted>"
                 : header.value
         } ?? [:]
-        let state: String
+        let state = NCBackgroundUploadExtensionManager.stateName(job.state)
         let type: String
-
-        switch job.state {
-        case .registered:
-            state = "registered"
-        case .pending:
-            state = "pending"
-        case .failed:
-            state = "failed"
-        case .succeeded:
-            state = "succeeded"
-        case .cancelled:
-            state = "cancelled"
-        @unknown default:
-            state = "unknown"
-        }
 
         switch job.type {
         case .upload:
@@ -148,21 +153,12 @@ extension BackgroundUploadExtension {
               current.ocId == metadata.ocId, !current.backgroundUploadCancellationRequested else { return false }
 
         do {
-            guard try await NCLocalDatabase.shared.recordAutoUploadTransfer(current, sessionIdentifier: account.autoUploadSessionIdentifier, uploaded: true) else { return false }
-            try await NCLocalDatabase.shared.recordPhotoLibraryAssetUpload(
-                account: current.account, assetLocalIdentifier: current.assetLocalIdentifier,
-                classFile: current.classFile, isLivePhoto: current.isLivePhoto, creationDate: current.creationDate as Date
-            )
+            guard try await NCBackgroundUploadExtensionManager.shared.recordConfirmedUpload(current, fileId: remote.fileId, sessionIdentifier: account.autoUploadSessionIdentifier) else { return false }
         } catch {
             logError("Unable to record existing background upload file \(current.fileName): \(error)")
             return false
         }
 
-        if current.isLivePhoto,
-           let capabilities = await database.getCapabilities(account: current.account),
-           capabilities.isLivePhotoServerAvailable {
-            await database.setLivePhotoVideo(account: current.account, serverUrlFileName: current.serverUrlFileName, fileId: remote.fileId, classFile: current.classFile)
-        }
         await database.deleteMetadataAsync(predicate: NSPredicate(
             format: "ocId == %@ AND backgroundUploadJobIdentifier == %@ AND backgroundUploadCancellationRequested == false",
             current.ocId, job.localIdentifier
@@ -189,11 +185,7 @@ extension BackgroundUploadExtension {
     func persistMetadataState(_ state: MetadataState, metadata: tableMetadata, sessionIdentifier: String? = nil) async {
         let expectedJobIdentifier = metadata.backgroundUploadJobIdentifier
         switch state {
-        case let .uploading(jobIdentifier, incrementRetryCount):
-            if incrementRetryCount, metadata.backgroundUploadRetryCount < Int.max {
-                metadata.backgroundUploadRetryCount += 1
-            }
-
+        case let .uploading(jobIdentifier):
             metadata.backgroundUploadJobIdentifier = jobIdentifier
             metadata.backgroundUploadNextRetryDate = nil
             metadata.sessionDate = Date()

@@ -95,9 +95,8 @@ extension BackgroundUploadExtension {
 
             guard let backgroundUploadResource else {
                 // The extension cannot track this transfer; the host app uploads it like any other file.
-                if await deferToHostUploadIfNeeded(metadata: metadata, resourceSize: resource.dataSize, sessionIdentifier: account.autoUploadSessionIdentifier, force: true) {
-                    madeProgress = true
-                }
+                await deferToHostUpload(metadata: metadata, resourceSize: resource.dataSize, sessionIdentifier: account.autoUploadSessionIdentifier)
+                madeProgress = true
                 continue
             }
 
@@ -115,9 +114,8 @@ extension BackgroundUploadExtension {
 
             guard let destination = buildDestination(metadata: metadata, asset: asset) else {
                 // Without a valid request PhotoKit can never upload it; let the host app handle it.
-                if await deferToHostUploadIfNeeded(metadata: metadata, resourceSize: resource.dataSize, sessionIdentifier: account.autoUploadSessionIdentifier, force: true) {
-                    madeProgress = true
-                }
+                await deferToHostUpload(metadata: metadata, resourceSize: resource.dataSize, sessionIdentifier: account.autoUploadSessionIdentifier)
+                madeProgress = true
                 continue
             }
 
@@ -141,7 +139,7 @@ extension BackgroundUploadExtension {
             }
 
             await persistMetadataState(
-                .uploading(jobIdentifier: jobIdentifier, incrementRetryCount: false),
+                .uploading(jobIdentifier: jobIdentifier),
                 metadata: metadata
             )
 
@@ -167,9 +165,14 @@ extension BackgroundUploadExtension {
     }
 
     /// Routes large and unknown resources to host extraction without creating another PhotoKit job.
-    /// `force` also routes resources the extension cannot upload itself, whatever their size.
-    private func deferToHostUploadIfNeeded(metadata: tableMetadata, resourceSize: Int?, sessionIdentifier: String, force: Bool = false) async -> Bool {
-        guard force || NCBackgroundUploadExtensionManager.requiresHostUpload(resourceSize: resourceSize) else { return false }
+    private func deferToHostUploadIfNeeded(metadata: tableMetadata, resourceSize: Int?, sessionIdentifier: String) async -> Bool {
+        guard NCBackgroundUploadExtensionManager.requiresHostUpload(resourceSize: resourceSize) else { return false }
+        await deferToHostUpload(metadata: metadata, resourceSize: resourceSize, sessionIdentifier: sessionIdentifier)
+        return true
+    }
+
+    /// Hands a transfer to the host app's upload pipeline, which measures the file after extraction.
+    private func deferToHostUpload(metadata: tableMetadata, resourceSize: Int?, sessionIdentifier: String) async {
         let expectedJobIdentifier = metadata.backgroundUploadJobIdentifier
         metadata.size = Int64(resourceSize ?? 0)
         metadata.chunk = global.chunkSize
@@ -181,8 +184,7 @@ extension BackgroundUploadExtension {
         metadata.errorCode = 0
         metadata.errorKind = ""
         await database.updateBackgroundUploadMetadataAsync(metadata, expectedJobIdentifier: expectedJobIdentifier, sessionIdentifier: sessionIdentifier)
-        logInfo("Deferred resource to the host app: \(metadata.fileName), forced: \(force)")
-        return true
+        logInfo("Deferred resource to the host app: \(metadata.fileName)")
     }
 
     /// Cancels jobs requested by the app and recovers jobs whose identifier was not persisted after creation.
@@ -254,7 +256,7 @@ extension BackgroundUploadExtension {
                 }
 
                 if database.getTableAccount(account: metadata.account)?.autoUploadStart == true {
-                    if !(job.responseHeaderFields?["oc-fileid"] ?? "").isEmpty {
+                    if hasConfirmedUploadResponse(job: job) {
                         guard await processUploadSuccess(metadata: metadata, job: job) else { continue }
                         await persistMetadataState(.completed, metadata: metadata)
                     } else if job.state == .succeeded {
@@ -301,17 +303,8 @@ extension BackgroundUploadExtension {
             let job = jobs.object(at: index)
             let jobIdentifier = job.localIdentifier
 
-            guard let metadata = await resolveMetadata(for: job) else {
-                guard try acknowledge(job: job, library: library) else {
-                    logError("Unable to acknowledge orphan retry job \(jobIdentifier)")
-                    continue
-                }
-
-                madeProgress = true
-
-                logInfo("Acknowledged orphan retry job \(jobIdentifier)")
-                continue
-            }
+            // Orphans are acknowledged by `cancelRequestedUploadJobs`, which runs first on every pass.
+            guard let metadata = await resolveMetadata(for: job) else { continue }
 
             guard !metadata.backgroundUploadCancellationRequested else {
                 logInfo("Skipping retry for cancellation-requested job \(jobIdentifier)")
@@ -351,21 +344,10 @@ extension BackgroundUploadExtension {
                 continue
             }
 
-            let authenticationRequired = isAuthenticationFailure(job: job)
-            let retryLimitReached = !canAutomaticallyRetry(metadata: metadata)
-            let queueSuspended = preferences.isBackgroundUploadSuspended(account: metadata.account)
+            let outcome = classifyUploadFailure(metadata: metadata, job: job)
 
             // Stop before a fourth upload, invalid credentials, or work on a suspended account queue.
-            if authenticationRequired || retryLimitReached || queueSuspended {
-                if authenticationRequired {
-                    // Invalid credentials affect every file, so suspend the account immediately.
-                    preferences.setBackgroundUploadSuspended(true, account: metadata.account)
-                } else if retryLimitReached,
-                          !queueSuspended,
-                          recordTerminalUploadFailure(metadata: metadata) {
-                    logError("Suspended background upload after \(maximumConsecutiveBackgroundUploadFailures) consecutive asset failures for account \(metadata.account)")
-                }
-
+            if outcome != .retry {
                 await updateMetadataForUploadFailure(metadata: metadata, job: job)
 
                 guard try acknowledge(job: job, library: library) else {
@@ -377,11 +359,12 @@ extension BackgroundUploadExtension {
                 await persistMetadataState(.manualRetryRequired, metadata: metadata, sessionIdentifier: sessionIdentifier)
 
                 madeProgress = true
-                if authenticationRequired {
+                switch outcome {
+                case .authenticationRequired:
                     logError("Stopped background upload after authentication failure for \(metadata.fileName), job: \(jobIdentifier)")
-                } else if retryLimitReached {
+                case .retryLimitReached:
                     logError("Stopped background upload after \(maximumBackgroundUploadAttempts) failed attempts for \(metadata.fileName), job: \(jobIdentifier)")
-                } else {
+                case .queueSuspended, .retry:
                     logInfo("Stopped background upload because the account queue is suspended for \(metadata.fileName), job: \(jobIdentifier)")
                 }
                 continue
@@ -448,7 +431,7 @@ extension BackgroundUploadExtension {
 
             // PhotoKit is about to perform the next upload attempt for the same job; it is already counted.
             await persistMetadataState(
-                .uploading(jobIdentifier: jobIdentifier, incrementRetryCount: false),
+                .uploading(jobIdentifier: jobIdentifier),
                 metadata: metadata
             )
 
@@ -483,17 +466,8 @@ extension BackgroundUploadExtension {
             let job = jobs.object(at: index)
             let jobIdentifier = job.localIdentifier
 
-            guard let metadata = await resolveMetadata(for: job) else {
-                guard try acknowledge(job: job, library: library) else {
-                    logError("Unable to acknowledge orphan job \(jobIdentifier)")
-                    continue
-                }
-
-                madeProgress = true
-
-                logInfo("Acknowledged orphan job \(jobIdentifier)")
-                continue
-            }
+            // Orphans are acknowledged by `cancelRequestedUploadJobs`, which runs first on every pass.
+            guard let metadata = await resolveMetadata(for: job) else { continue }
 
             guard !metadata.backgroundUploadCancellationRequested else {
                 logInfo("Skipping normal acknowledgement for cancellation-requested job \(jobIdentifier)")
@@ -527,22 +501,11 @@ extension BackgroundUploadExtension {
                     createNewJob = false
                     logInfo("Accepted server-confirmed upload for \(metadata.fileName), job: \(jobIdentifier)")
                 } else {
-                    let authenticationRequired = isAuthenticationFailure(job: job)
-                    let retryLimitReached = !canAutomaticallyRetry(metadata: metadata)
-                    let queueSuspended = preferences.isBackgroundUploadSuspended(account: metadata.account)
-
-                    if authenticationRequired {
-                        // Invalid credentials affect every file, so suspend the account immediately.
-                        preferences.setBackgroundUploadSuspended(true, account: metadata.account)
-                    } else if retryLimitReached,
-                              !queueSuspended,
-                              recordTerminalUploadFailure(metadata: metadata) {
-                        logError("Suspended background upload after \(maximumConsecutiveBackgroundUploadFailures) consecutive asset failures for account \(metadata.account)")
-                    }
+                    let outcome = classifyUploadFailure(metadata: metadata, job: job)
 
                     await updateMetadataForUploadFailure(metadata: metadata, job: job)
                     uploadSucceeded = false
-                    createNewJob = !authenticationRequired && !retryLimitReached && !queueSuspended
+                    createNewJob = outcome == .retry
                 }
 
             default:
@@ -616,7 +579,7 @@ extension BackgroundUploadExtension {
 
         // PhotoKit committed the job before the previous process could store its identifier in Realm.
         await persistMetadataState(
-            .uploading(jobIdentifier: job.localIdentifier, incrementRetryCount: false),
+            .uploading(jobIdentifier: job.localIdentifier),
             metadata: metadata
         )
 
@@ -630,23 +593,15 @@ extension BackgroundUploadExtension {
     /// Resolves the Photos resource represented by a metadata record, including Live Photo components.
     /// It prefers an exact filename match before falling back to the asset's primary resource type.
     private func uploadResource(for asset: PHAsset, metadata: tableMetadata) -> PHAssetResource? {
-        let resources = PHAssetResource.assetResources(for: asset)
-
         if metadata.isLivePhotoVideo {
-            return resources.first {
-                $0.type == .fullSizePairedVideo
-            } ?? resources.first {
-                $0.type == .pairedVideo
-            }
+            return pairedVideoResource(for: asset)
         }
 
         if metadata.isLivePhotoImage {
-            return resources.first {
-                $0.type == .fullSizePhoto
-            } ?? resources.first {
-                $0.type == .photo
-            }
+            return primaryUploadResource(for: asset)
         }
+
+        let resources = PHAssetResource.assetResources(for: asset)
 
         if let resource = resources.first(where: {
             $0.filename?.caseInsensitiveCompare(metadata.fileName) == .orderedSame
@@ -654,24 +609,7 @@ extension BackgroundUploadExtension {
             return resource
         }
 
-        switch asset.mediaType {
-        case .image:
-            return resources.first {
-                $0.type == .fullSizePhoto
-            } ?? resources.first {
-                $0.type == .photo
-            }
-
-        case .video:
-            return resources.first {
-                $0.type == .fullSizeVideo
-            } ?? resources.first {
-                $0.type == .video
-            }
-
-        default:
-            return nil
-        }
+        return primaryUploadResource(for: asset)
     }
 
     /// Confirms to PhotoKit that the terminal result has already been persisted and can be discarded.
@@ -713,26 +651,7 @@ extension BackgroundUploadExtension {
     /// Computes free PhotoKit capacity by deduplicating jobs exposed through all actionable states.
     /// The extension intentionally caps its own queue at 20 jobs even if the system limit is higher.
     func availableUploadJobSlots() -> Int {
-        let actions: [PHAssetResourceUploadJob.Action] = [.process, .retry, .acknowledge]
-        var jobIdentifiers = Set<String>()
-
-        for action in actions {
-            let jobs = PHAssetResourceUploadJob.fetchJobs(action: action, options: nil)
-
-            for index in 0..<jobs.count {
-                jobIdentifiers.insert(jobs.object(at: index).localIdentifier)
-            }
-        }
-
         let jobLimit = min(PHAssetResourceUploadJob.jobLimit, 20)
-        return max(0, jobLimit - jobIdentifiers.count)
-    }
-
-    /// Reports whether PhotoKit still exposes jobs requiring processing, retry, or acknowledgement.
-    /// This keeps the extension scheduled while system-managed upload work remains outstanding.
-    func hasActiveUploadJobs() -> Bool {
-        PHAssetResourceUploadJob.fetchJobs(action: .process, options: nil).count > 0 ||
-        PHAssetResourceUploadJob.fetchJobs(action: .retry, options: nil).count > 0 ||
-        PHAssetResourceUploadJob.fetchJobs(action: .acknowledge, options: nil).count > 0
+        return max(0, jobLimit - NCBackgroundUploadExtensionManager.visibleUploadJobIdentifiers().count)
     }
 }
