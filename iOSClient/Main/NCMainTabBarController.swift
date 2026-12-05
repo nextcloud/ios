@@ -36,6 +36,7 @@ class NCMainTabBarController: UITabBarController {
     override var selectedViewController: UIViewController? {
         didSet {
             NotificationCenter.default.post(name: NCSidebarView.selectionChanged, object: self)
+            updateTabBarMinimizeBehavior()
         }
     }
 
@@ -63,6 +64,7 @@ class NCMainTabBarController: UITabBarController {
         configureTabBarItems()
         configureTabBarAppearance()
         configureSidebarGesture()
+        updateTabBarMinimizeBehavior()
 
         NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: self.global.notificationCenterChangeTheming), object: nil, queue: .main) { [weak self] notification in
             if let userInfo = notification.userInfo as? NSDictionary,
@@ -114,6 +116,21 @@ class NCMainTabBarController: UITabBarController {
 
         tabBar.standardAppearance = appearance
         tabBar.scrollEdgeAppearance = appearance
+    }
+
+    /// On iOS 26 and later, collapses the tab bar to a small button while the
+    /// Media grid scrolls down, leaving more room for the photos. Tapping the
+    /// button (or scrolling back up) expands it again.
+    ///
+    /// The behavior belongs to the whole tab bar controller, not to one tab,
+    /// so it is switched on only while Media is selected. The other tabs are
+    /// used for navigation and keep the system default (`.automatic`), as before.
+    func updateTabBarMinimizeBehavior() {
+        guard #available(iOS 26.0, *) else { return }
+        let behavior: UITabBarController.MinimizeBehavior = selectedViewController is NCMediaNavigationController ? .onScrollDown : .automatic
+        if tabBarMinimizeBehavior != behavior {
+            tabBarMinimizeBehavior = behavior
+        }
     }
 
     /// Browse keeps a fixed identity while displaying the selected sidebar section.
@@ -278,6 +295,7 @@ extension NCMainTabBarController: UITabBarControllerDelegate {
         }
         previousIndex = tabBarController.selectedIndex
         NotificationCenter.default.post(name: NCSidebarView.selectionChanged, object: self)
+        updateTabBarMinimizeBehavior()
         UploadBannerLayout.notifyLayoutChanged()
     }
 
