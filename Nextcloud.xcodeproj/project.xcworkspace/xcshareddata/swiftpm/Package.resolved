@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/google/GoogleUtilities.git",
       "state" : {
-        "revision" : "5459ee5603def3db0fe14ca522185f42c48d978e",
-        "version" : "8.1.5"
+        "revision" : "99383563de9881dab42b7e49b684f3a17eff7a8c",
+        "version" : "8.1.6"
       }
     },
     {
@@ -168,8 +168,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/marinofaggiana/LucidBanner",
       "state" : {
-        "revision" : "c5ec181792adc01e189ce7eac2b3bcb1526ba88d",
-        "version" : "0.9.1"
+        "revision" : "58c85eda6919f27381f2c15b3cfe1589cd52547d",
+        "version" : "0.9.3"
       }
     },
     {
@@ -204,8 +204,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nextcloud/NextcloudKit",
       "state" : {
-        "branch" : "fix/single-extension-background-session",
-        "revision" : "60a6b82d7e2132577a35f66ad9e97109b1ea531a"
+        "branch" : "main",
+        "revision" : "7e0ff25fd744a6781c8668d50eef06af436fbf98"
       }
     },
     {
