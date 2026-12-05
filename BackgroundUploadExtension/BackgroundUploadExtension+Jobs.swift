@@ -49,10 +49,22 @@ extension BackgroundUploadExtension {
                 break
             }
 
-            guard let currentMetadata = await database.getMetadataAsync(predicate: NSPredicate(format: "ocId == %@", metadata.ocId)),
-                  !currentMetadata.backgroundUploadCancellationRequested else {
+            guard let currentMetadata = await database.getMetadataAsync(predicate: NSPredicate(format: "ocId == %@", metadata.ocId)) else {
                 continue
             }
+
+            // No PhotoKit job exists yet, so a cancelled transfer only needs its metadata removed.
+            // Skipping it instead would keep it at the head of the queue forever.
+            if currentMetadata.backgroundUploadCancellationRequested {
+                await database.deleteMetadataAsync(predicate: NSPredicate(
+                    format: "ocId == %@ AND backgroundUploadJobIdentifier == %@ AND backgroundUploadCancellationRequested == true",
+                    metadata.ocId, "pending"
+                ))
+                madeProgress = true
+                logInfo("Deleted cancelled pending background upload metadata, file: \(metadata.fileName)")
+                continue
+            }
+
             let assets = PHAsset.fetchAssets(withLocalIdentifiers: [metadata.assetLocalIdentifier], options: nil)
 
             guard let asset = assets.firstObject else {
@@ -73,7 +85,22 @@ extension BackgroundUploadExtension {
                 continue
             }
 
-            guard let backgroundUploadResource = try await NCLocalDatabase.shared.autoUploadResource(for: metadata) else { continue }
+            var backgroundUploadResource = try await NCLocalDatabase.shared.autoUploadResource(for: metadata)
+
+            // Register the transfer again when its history row is missing, instead of skipping it on every pass.
+            if backgroundUploadResource == nil,
+               try await NCLocalDatabase.shared.recordAutoUploadTransfer(metadata, sessionIdentifier: account.autoUploadSessionIdentifier) {
+                backgroundUploadResource = try await NCLocalDatabase.shared.autoUploadResource(for: metadata)
+            }
+
+            guard let backgroundUploadResource else {
+                // The extension cannot track this transfer; the host app uploads it like any other file.
+                if await deferToHostUploadIfNeeded(metadata: metadata, resourceSize: resource.dataSize, sessionIdentifier: account.autoUploadSessionIdentifier, force: true) {
+                    madeProgress = true
+                }
+                continue
+            }
+
             if backgroundUploadResource.uploaded {
                 await database.deleteMetadataAsync(id: metadata.ocId)
                 madeProgress = true
@@ -87,6 +114,10 @@ extension BackgroundUploadExtension {
             }
 
             guard let destination = buildDestination(metadata: metadata, asset: asset) else {
+                // Without a valid request PhotoKit can never upload it; let the host app handle it.
+                if await deferToHostUploadIfNeeded(metadata: metadata, resourceSize: resource.dataSize, sessionIdentifier: account.autoUploadSessionIdentifier, force: true) {
+                    madeProgress = true
+                }
                 continue
             }
 
@@ -136,8 +167,9 @@ extension BackgroundUploadExtension {
     }
 
     /// Routes large and unknown resources to host extraction without creating another PhotoKit job.
-    private func deferToHostUploadIfNeeded(metadata: tableMetadata, resourceSize: Int?, sessionIdentifier: String) async -> Bool {
-        guard NCBackgroundUploadExtensionManager.requiresHostUpload(resourceSize: resourceSize) else { return false }
+    /// `force` also routes resources the extension cannot upload itself, whatever their size.
+    private func deferToHostUploadIfNeeded(metadata: tableMetadata, resourceSize: Int?, sessionIdentifier: String, force: Bool = false) async -> Bool {
+        guard force || NCBackgroundUploadExtensionManager.requiresHostUpload(resourceSize: resourceSize) else { return false }
         let expectedJobIdentifier = metadata.backgroundUploadJobIdentifier
         metadata.size = Int64(resourceSize ?? 0)
         metadata.chunk = global.chunkSize
@@ -149,7 +181,7 @@ extension BackgroundUploadExtension {
         metadata.errorCode = 0
         metadata.errorKind = ""
         await database.updateBackgroundUploadMetadataAsync(metadata, expectedJobIdentifier: expectedJobIdentifier, sessionIdentifier: sessionIdentifier)
-        logInfo("Deferred large or unknown resource to the host app: \(metadata.fileName)")
+        logInfo("Deferred resource to the host app: \(metadata.fileName), forced: \(force)")
         return true
     }
 
