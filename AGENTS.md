@@ -37,6 +37,7 @@ Other platforms like Android are irrelevant for this project.
 | `Share/UIKit` | Contains the previous UIKit Share extension sources and storyboard for reference. | Keep these reference files out of the Share target build. |
 | `Widget` | Contains code for iOS Widgets. | — |
 | `WidgetDashboardIntentHandler` | Contains the intent handler for the dashboard widget. | — |
+| `BackgroundUploadExtension` | Photos background upload extension (iOS 27+, `com.apple.photos.background-upload`): uploads Auto Upload assets while the app is not running. Its `README.md` explains the flow. | — |
 | `Notification Service Extension` | Contains the push notification service extension. | — |
 | `Action Assistant` | iOS Action extension that receives shared text from other apps and forwards it to the in-app Nextcloud Assistant. | — |
 | `AppIcon.icon` | Icon Composer app-icon bundle. | Do not edit by hand; use Icon Composer. |
