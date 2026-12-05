@@ -21,12 +21,18 @@ class FileProviderItem: NSObject, NSFileProviderItem {
         return metadata.typeIdentifier
     }
     var capabilities: NSFileProviderItemCapabilities {
+        var capabilities: NSFileProviderItemCapabilities
         if metadata.directory {
-            return [ .allowsAddingSubItems, .allowsContentEnumerating, .allowsReading, .allowsDeleting, .allowsRenaming ]
+            capabilities = [.allowsAddingSubItems, .allowsContentEnumerating, .allowsReading, .allowsDeleting, .allowsRenaming]
         } else if metadata.lock {
             return [ .allowsReading ]
+        } else {
+            capabilities = [.allowsWriting, .allowsReading, .allowsDeleting, .allowsRenaming]
         }
-        return [ .allowsWriting, .allowsReading, .allowsDeleting, .allowsRenaming, .allowsReparenting ]
+        if NCMetadataPermissions.canReparentItem(metadata, isRoot: itemIdentifier == .rootContainer) {
+            capabilities.insert(.allowsReparenting)
+        }
+        return capabilities
     }
     /// Managing Content
     var childItemCount: NSNumber? {

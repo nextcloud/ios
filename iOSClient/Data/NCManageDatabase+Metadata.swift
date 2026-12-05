@@ -189,19 +189,21 @@ extension tableMetadata {
         !directory
     }
 
-#if !EXTENSION_FILE_PROVIDER_EXTENSION && !EXTENSION_BACKGROUNDUPLOAD
+#if !EXTENSION_BACKGROUNDUPLOAD
     @objc var isDirectoryE2EE: Bool {
         return NCUtilityFileSystem().isDirectoryE2EE(serverUrl: serverUrl, urlBase: urlBase, userId: userId, account: account)
     }
 
     var isCopyableMovable: Bool {
-        !isDirectoryE2EE && !e2eEncrypted && NCMetadataPermissions.canMoveAndDelete(self)
+        !isEndToEndEncrypted && NCMetadataPermissions.canMoveAndDelete(self)
     }
 
     var isEndToEndEncrypted: Bool {
         e2eEncrypted || isDirectoryE2EE
     }
+#endif
 
+#if !EXTENSION_FILE_PROVIDER_EXTENSION && !EXTENSION_BACKGROUNDUPLOAD
     var isModifiableWithQuickLook: Bool {
         if directory || isEndToEndEncrypted {
             return false
@@ -340,6 +342,18 @@ extension tableMetadata {
 
     var tagNames: [String] {
         tags.map(\.name)
+    }
+
+    func updateLocation(parentURL: String, fullURL: String) {
+        let oldPath = path.dropLast()
+        if path.hasSuffix("/"), serverUrl.hasSuffix(oldPath) {
+            let base = serverUrl.dropLast(oldPath.count)
+            if parentURL.hasPrefix(base + "/") {
+                path = String(parentURL.dropFirst(base.count)) + "/"
+            }
+        }
+        serverUrl = parentURL
+        serverUrlFileName = fullURL
     }
 
     /// Returns false if the user is lokced out of the file. I.e. The file is locked but by somone else
@@ -869,13 +883,87 @@ extension NCManageDatabase {
         }
     }
 
-    func moveMetadataAsync(ocId: String, serverUrlTo: String) async {
-        await core.performRealmWriteAsync { realm in
-            if let result = realm.objects(tableMetadata.self)
-                .filter("ocId == %@", ocId)
-                .first {
-                result.serverUrl = serverUrlTo
+    /// A cached original lives under its stable ocId, so only a rename changes its local URL.
+    static func fileMoveCacheURLs(for source: tableMetadata, newName: String, alreadyAtDestination: Bool = false) throws -> (from: URL, to: URL)? {
+        guard !source.directory, newName != source.fileName, newName != source.fileNameView else { return nil }
+        let oldName = source.fileNameView.isEmpty ? source.fileName : source.fileNameView
+        guard [oldName, newName].allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("/") }) else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+        let root = NCUtilityFileSystem().getDocumentStorage(userId: source.userId, urlBase: source.urlBase)
+        guard !root.isEmpty else { throw CocoaError(.fileReadUnknown) }
+        let directory = URL(fileURLWithPath: root, isDirectory: true).appendingPathComponent(source.ocId, isDirectory: true)
+        let from = directory.appendingPathComponent(oldName)
+        let to = directory.appendingPathComponent(newName)
+        let files = FileManager.default
+        if files.fileExists(atPath: to.path) {
+            let names = try files.contentsOfDirectory(atPath: directory.path)
+            if names.contains(newName) {
+                // File-existence checks alone cannot distinguish case variants on all volumes.
+                guard alreadyAtDestination, !names.contains(oldName) else { throw CocoaError(.fileWriteFileExists) }
+                return nil
             }
+            // A case-only rename on a case-insensitive volume addresses the same file.
+            guard names.contains(oldName), oldName.caseInsensitiveCompare(newName) == .orderedSame else {
+                throw CocoaError(.fileWriteFileExists)
+            }
+        }
+        return (from, to)
+    }
+
+    func moveFileAsync(metadata: tableMetadata, toParentURL: String, newName: String) async throws {
+        let source = metadata.detachedCopy()
+        guard !isSuspendingDatabaseOperation else { throw CocoaError(.userCancelled) }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            core.realmQueue.async {
+                continuation.resume(with: Result {
+                    try Self.moveFile(in: Realm(), metadata: source, toParentURL: toParentURL, newName: newName)
+                })
+            }
+        }
+    }
+
+    /// Applies a successful WebDAV file MOVE in a single Realm transaction.
+    static func moveFile(in realm: Realm, metadata source: tableMetadata, toParentURL: String, newName: String) throws {
+        let fullURL = NCUtilityFileSystem().createServerUrl(serverUrl: toParentURL, fileName: newName)
+        var renamedCache: (from: URL, to: URL)?
+        do {
+            try realm.write {
+                guard let moved = realm.object(ofType: tableMetadata.self, forPrimaryKey: source.ocId),
+                      !moved.directory, moved.account == source.account,
+                      moved.serverUrlFileName == source.serverUrlFileName || moved.serverUrlFileName == fullURL else {
+                    throw CocoaError(.fileNoSuchFile)
+                }
+                let alreadyAtDestination = moved.serverUrl == toParentURL && moved.serverUrlFileName == fullURL && moved.fileName == newName
+                if let urls = try fileMoveCacheURLs(for: source, newName: newName, alreadyAtDestination: alreadyAtDestination) {
+                    do {
+                        try FileManager.default.moveItem(at: urls.from, to: urls.to)
+                        renamedCache = urls
+                    } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError {
+                        // A remote-only file has no bytes in provider storage.
+                    }
+                }
+                let local = realm.objects(tableLocalFile.self).filter("ocId == %@ AND account == %@", source.ocId, source.account).first
+                let isRename = newName != source.fileName
+                let namesAreCurrent = moved.fileNameView == newName && (local?.fileName ?? newName) == newName
+                if alreadyAtDestination && (!isRename || namesAreCurrent) {
+                    // Replaying a completed MOVE must not publish another change notification.
+                    realm.cancelWrite()
+                    return
+                }
+                if isRename {
+                    moved.fileName = newName
+                    moved.fileNameView = newName
+                    local?.fileName = newName
+                }
+                moved.updateLocation(parentURL: toParentURL, fullURL: fullURL)
+            }
+        } catch {
+            if let renamedCache {
+                // A failed Realm commit must leave the original reachable by its old name.
+                try FileManager.default.moveItem(at: renamedCache.to, to: renamedCache.from)
+            }
+            throw error
         }
     }
 
