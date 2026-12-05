@@ -12,7 +12,8 @@ enum NCMediaViewerPageState {
     case idle
     case metadataMissing
     case image(previewURL: URL?, localURL: URL?, livePhotoURL: URL?, progress: Double?)
-    case audio(localURL: URL, previewURL: URL?)
+    /// `url` is the downloaded file, or a streaming URL when the original is not on the device.
+    case audio(url: URL, previewURL: URL?)
     case video(localURL: URL?, previewURL: URL?)
     case downloading(previewURL: URL?, progress: Double?)
     case ready(localURL: URL, previewURL: URL?)
@@ -742,6 +743,16 @@ final class NCMediaViewerModel: ObservableObject {
         }
 
         guard thumbnailScrubID == nil else { return }
+
+        // Audio plays from the server at once, like video; it is downloaded first only when it cannot stream.
+        if metadata.classFile == NKTypeClassFile.audio.rawValue,
+           let streamingURL = await loader.streamingURL(for: metadata) {
+            guard !Task.isCancelled else { return }
+            setState(.audio(url: streamingURL, previewURL: previewURL), for: ocId)
+            await loadAudioPreviewIfNeeded(metadata: metadata, localURL: streamingURL, currentPreviewURL: previewURL, for: ocId, index: index)
+            return
+        }
+
         do {
             let downloadedURL = try await loader.downloadMedia(for: metadata, onDownloadStarted: nil)
             viewerDownloadedOcIds.insert(ocId)
@@ -866,7 +877,7 @@ final class NCMediaViewerModel: ObservableObject {
                 setState(.downloading(previewURL: previewURL, progress: nil), for: ocId)
                 return
             }
-            setState(.audio(localURL: localURL, previewURL: previewURL), for: ocId)
+            setState(.audio(url: localURL, previewURL: previewURL), for: ocId)
             await loadAudioPreviewIfNeeded(metadata: metadata, localURL: localURL, currentPreviewURL: previewURL, for: ocId, index: index)
         default:
             break
@@ -1057,7 +1068,7 @@ final class NCMediaViewerModel: ObservableObject {
         } else if metadata.classFile == NKTypeClassFile.video.rawValue {
             setState(.video(localURL: localURL, previewURL: previewURL), for: ocId)
         } else if metadata.classFile == NKTypeClassFile.audio.rawValue {
-            setState(.audio(localURL: localURL, previewURL: previewURL), for: ocId)
+            setState(.audio(url: localURL, previewURL: previewURL), for: ocId)
         } else {
             setState(.ready(localURL: localURL, previewURL: previewURL), for: ocId)
         }
@@ -1075,12 +1086,12 @@ final class NCMediaViewerModel: ObservableObject {
             return
         }
 
-        guard case .audio(let readyLocalURL, _) = pageState(for: ocId),
-              readyLocalURL == localURL else {
+        guard case .audio(let readyURL, _) = pageState(for: ocId),
+              readyURL == localURL else {
             return
         }
 
-        setState(.audio(localURL: localURL, previewURL: previewURL), for: ocId)
+        setState(.audio(url: localURL, previewURL: previewURL), for: ocId)
     }
 
     private func updatePage(ocId: String, publishRevision: Bool = true, mutation: (NCMediaViewerPageModel) -> Void) {

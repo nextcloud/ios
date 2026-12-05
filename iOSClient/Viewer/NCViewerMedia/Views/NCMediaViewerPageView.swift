@@ -50,8 +50,8 @@ struct NCMediaViewerPageView: View {
             case .video(let localURL, let previewURL):
                 videoStateView(localURL: localURL, previewURL: previewURL)
 
-            case .audio(let localURL, let previewURL):
-                audioStateView(localURL: localURL, previewURL: previewURL)
+            case .audio(let url, let previewURL):
+                audioStateView(url: url, previewURL: previewURL)
 
             case .downloading(let previewURL, let progress):
                 downloadingStateView(previewURL: previewURL, progress)
@@ -206,11 +206,11 @@ struct NCMediaViewerPageView: View {
     }
 
     @ViewBuilder
-    private func audioStateView(localURL: URL, previewURL: URL?) -> some View {
+    private func audioStateView(url: URL, previewURL: URL?) -> some View {
         if let metadata = page.metadata {
             NCAudioViewerContentView(
                 metadata: metadata,
-                localURL: localURL,
+                url: url,
                 previewURL: previewURL,
                 backgroundStyle: backgroundStyle,
                 playbackProgressTint: model.playbackProgressTint(metadata.account),
@@ -269,7 +269,7 @@ struct NCMediaViewerPageView: View {
                 videoStateView(localURL: localURL, previewURL: previewURL)
 
             case NKTypeClassFile.audio.rawValue:
-                audioStateView(localURL: localURL, previewURL: previewURL)
+                audioStateView(url: localURL, previewURL: previewURL)
 
             default:
                 imageContentView(previewURL: previewURL, localURL: localURL, livePhotoURL: nil, backgroundStyle: backgroundStyle)
