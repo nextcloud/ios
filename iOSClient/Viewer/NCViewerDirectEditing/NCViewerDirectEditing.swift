@@ -284,11 +284,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
 
-        if #available(iOS 18.0, *) {
-            tabBarController?.setTabBarHidden(true, animated: true)
-        } else {
-            tabBarController?.tabBar.isHidden = true
-        }
+        tabBarController?.hide()
 
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardDidShow), name: UIResponder.keyboardDidShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
@@ -336,11 +332,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             }
         }
 
-        if #available(iOS 18.0, *) {
-            tabBarController?.setTabBarHidden(false, animated: true)
-        } else {
-            tabBarController?.tabBar.isHidden = false
-        }
+        tabBarController?.show()
 
         Task {
             await NCNetworking.shared.transferDispatcher.removeDelegate(self)

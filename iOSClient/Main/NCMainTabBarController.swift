@@ -255,23 +255,25 @@ class NCMainTabBarController: UITabBarController {
         }
         return serverUrl
     }
+}
 
+extension UITabBarController {
+    /// Hides the tab bar, animated on iOS 18 and later.
     func hide() {
         if #available(iOS 18.0, *) {
             setTabBarHidden(true, animated: true)
         } else {
             tabBar.isHidden = true
         }
-        UploadBannerLayout.notifyLayoutChanged()
     }
 
+    /// Shows the tab bar, animated on iOS 18 and later.
     func show() {
         if #available(iOS 18.0, *) {
             setTabBarHidden(false, animated: true)
         } else {
             tabBar.isHidden = false
         }
-        UploadBannerLayout.notifyLayoutChanged()
     }
 }
 
@@ -296,7 +298,6 @@ extension NCMainTabBarController: UITabBarControllerDelegate {
         previousIndex = tabBarController.selectedIndex
         NotificationCenter.default.post(name: NCSidebarView.selectionChanged, object: self)
         updateTabBarMinimizeBehavior()
-        UploadBannerLayout.notifyLayoutChanged()
     }
 
     private func scrollToTop(viewController: UIViewController) {
