@@ -114,6 +114,15 @@ final class TransfersViewModel: ObservableObject, NCMetadataDownloadTransfersSuc
             return
         }
 
+        // A discarded background upload must not be queued again by the next discovery pass.
+        // Marking its history component as handled makes discovery skip it; Force Reupload
+        // starts a new history session, which gives the file new attempts.
+        do {
+            try await NCLocalDatabase.shared.recordAutoUploadTransfer(metadata, uploaded: true)
+        } catch {
+            nkLog(tag: global.logTagBackgroundUpload, emoji: .error, message: "Unable to mark discarded background upload \(metadata.fileName): \(error)")
+        }
+
         if metadata.backgroundUploadJobIdentifier == "pending" {
             let resumesQueue = metadata.status == global.metadataStatusUploadError
 
