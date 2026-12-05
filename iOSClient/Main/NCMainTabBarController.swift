@@ -119,15 +119,16 @@ class NCMainTabBarController: UITabBarController {
     }
 
     /// On iOS 26 and later, collapses the tab bar to a small button while the
-    /// Media grid scrolls down, leaving more room for the photos. Tapping the
-    /// button (or scrolling back up) expands it again.
+    /// Media or Albums grid scrolls down, leaving more room for the photos.
+    /// Tapping the button (or scrolling back up to the top) expands it again.
     ///
     /// The behavior belongs to the whole tab bar controller, not to one tab,
-    /// so it is switched on only while Media is selected. The other tabs are
+    /// so it is switched on only while Media or Albums is selected. The other tabs are
     /// used for navigation and keep the system default (`.automatic`), as before.
     func updateTabBarMinimizeBehavior() {
         guard #available(iOS 26.0, *) else { return }
-        let behavior: UITabBarController.MinimizeBehavior = selectedViewController is NCMediaNavigationController ? .onScrollDown : .automatic
+        let isPhotoGrid = selectedViewController is NCMediaNavigationController || selectedViewController is NCAlbumsNavigationController
+        let behavior: UITabBarController.MinimizeBehavior = isPhotoGrid ? .onScrollDown : .automatic
         if tabBarMinimizeBehavior != behavior {
             tabBarMinimizeBehavior = behavior
         }
