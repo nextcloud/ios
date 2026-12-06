@@ -45,6 +45,8 @@ Open `Nextcloud.xcodeproj`; package dependencies are managed by Swift Package Ma
 
 #### Dependencies
 
+The app builds on two Swift packages developed alongside it: [NextcloudKit](https://github.com/nextcloud/NextcloudKit) for the server API and [LucidBanner](https://github.com/marinofaggiana/LucidBanner) for banners and progress HUDs.
+
 In order to build the project in Xcode you will also need a file `GoogleService-Info.plist` at the root of the repository which contains the Firebase configuration. For development work you can use a mock version found [here](https://github.com/firebase/quickstart-ios/blob/master/mock-GoogleService-Info.plist).
 
 ### Creating Pull requests
