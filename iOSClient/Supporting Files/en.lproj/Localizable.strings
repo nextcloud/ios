@@ -718,6 +718,8 @@
 "_e2ee_read_only_" = "This encrypted folder uses an archived key set and is available as read-only.";
 "_e2ee_server_key_changed_" = "The end-to-end encryption keys for this account changed on another device. Enter the new passphrase to update this device. Storage spaces associated with previous keys will remain available as read-only.";
 "_e2ee_server_key_changed_title_" = "Encryption keys changed";
+"_e2ee_update_keys_" = "Update keys";
+"_e2ee_keys_updated_" = "Encryption keys updated";
 "_e2ee_no_user_found_" = "End-to-end encryption error, user not found";
 "_e2ee_no_signature_found_" = "End-to-end encryption error, no signature found";
 "_e2ee_counter_check_" = "End-to-end encryption error, the counter is lower than the previous one";
