@@ -51,7 +51,7 @@ struct NCEndToEndKeySetResolverTests {
         preferences.setEndToEndServerKeyStale(account: account, stale: true)
 
         let resolver = NCEndToEndKeySetResolver(preferences: preferences)
-        let archivedKeySets = try preferences.getArchivedEndToEndKeySets(account: account)
+        let archivedKeySets = preferences.getArchivedEndToEndKeySets(account: account)
         let archivedKeySet = try #require(archivedKeySets.last)
         let access = resolver.select(
             currentKeySet: resolver.currentKeySet(account: account),

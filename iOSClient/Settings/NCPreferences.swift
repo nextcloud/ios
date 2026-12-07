@@ -520,9 +520,8 @@ final class NCPreferences: NSObject {
     /// Archives the current E2EE credentials as an immutable Keychain item.
     ///
     /// Repeated attempts with unchanged credentials reuse the existing
-    /// snapshot. The archive index is written only after the snapshot itself,
-    /// so callers can safely stop before clearing the active credentials if
-    /// either Keychain operation fails.
+    /// snapshot. Each snapshot is a single Keychain item, so callers can safely
+    /// stop before clearing the active credentials if the write fails.
     @discardableResult
     func archiveCurrentEndToEndKeySet(account: String) throws -> NCEndToEndKeySet? {
         guard let candidate = NCEndToEndKeySet(
@@ -534,7 +533,7 @@ final class NCPreferences: NSObject {
             return nil
         }
 
-        let archivedKeySets = try getArchivedEndToEndKeySets(account: account)
+        let archivedKeySets = getArchivedEndToEndKeySets(account: account)
         if let existingKeySet = archivedKeySets.first(where: { $0.containsSameKeyMaterial(as: candidate) }) {
             return existingKeySet
         }
@@ -543,37 +542,38 @@ final class NCPreferences: NSObject {
         let snapshotData = try JSONEncoder().encode(candidate)
         try keychain.set(snapshotData, key: snapshotKey)
 
-        do {
-            let identifiers = archivedKeySets.map(\.identifier) + [candidate.identifier]
-            let indexData = try JSONEncoder().encode(identifiers)
-            try keychain.set(indexData, key: archivedEndToEndKeySetIndexKey(account: account))
-        } catch {
-            try? keychain.remove(snapshotKey)
-            throw error
-        }
-
         return candidate
     }
 
     /// Returns E2EE snapshots in archival order without exposing mutation APIs.
-    func getArchivedEndToEndKeySets(account: String) throws -> [NCEndToEndKeySet] {
-        let indexKey = archivedEndToEndKeySetIndexKey(account: account)
-        guard let indexData = try keychain.getData(indexKey) else {
-            return []
+    ///
+    /// The snapshots are listed from the Keychain items themselves rather than
+    /// from a separate index, so a snapshot written concurrently by the app and
+    /// an extension is never lost. A damaged snapshot is skipped and logged:
+    /// it must not make the other snapshots, or a new setup, unavailable.
+    func getArchivedEndToEndKeySets(account: String) -> [NCEndToEndKeySet] {
+        let snapshotPrefix = archivedEndToEndKeySetPrefix(account: account)
+        var keySets: [NCEndToEndKeySet] = []
+
+        for snapshotKey in keychain.allKeys() where snapshotKey.hasPrefix(snapshotPrefix) {
+            let identifier = String(snapshotKey.dropFirst(snapshotPrefix.count))
+            // Identifiers are UUIDs: this also excludes the snapshots of an account
+            // whose name starts with this account followed by "_".
+            guard UUID(uuidString: identifier) != nil else {
+                continue
+            }
+
+            guard let snapshotData = try? keychain.getData(snapshotKey),
+                  let keySet = try? JSONDecoder().decode(NCEndToEndKeySet.self, from: snapshotData),
+                  keySet.identifier == identifier else {
+                nkLog(tag: NCGlobal.shared.logTagE2EE, emoji: .error, message: "Skipped a damaged archived E2EE key set.")
+                continue
+            }
+            keySets.append(keySet)
         }
 
-        let identifiers = try JSONDecoder().decode([String].self, from: indexData)
-        return try identifiers.map { identifier in
-            let snapshotKey = archivedEndToEndKeySetKey(account: account, identifier: identifier)
-            guard let snapshotData = try keychain.getData(snapshotKey) else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-
-            let keySet = try JSONDecoder().decode(NCEndToEndKeySet.self, from: snapshotData)
-            guard keySet.identifier == identifier else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-            return keySet
+        return keySets.sorted {
+            ($0.archivedAt, $0.identifier) < ($1.archivedAt, $1.identifier)
         }
     }
 
@@ -591,12 +591,13 @@ final class NCPreferences: NSObject {
         setEndToEndServerKeyStale(account: account, stale: false)
 
         let snapshotPrefix = archivedEndToEndKeySetPrefix(account: account)
-        for key in keychain.allKeys().filter({ $0.hasPrefix(snapshotPrefix) }) {
+        for key in keychain.allKeys() where key.hasPrefix(snapshotPrefix) && UUID(uuidString: String(key.dropFirst(snapshotPrefix.count))) != nil {
             try? keychain.remove(key)
         }
         try? keychain.remove(archivedEndToEndKeySetIndexKey(account: account))
     }
 
+    /// Index written by earlier versions; only removed, never read.
     private func archivedEndToEndKeySetIndexKey(account: String) -> String {
         "EndToEndArchivedKeySetIndex_" + account
     }
