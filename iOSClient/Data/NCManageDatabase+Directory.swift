@@ -36,7 +36,7 @@ extension NCManageDatabase {
     /// 1. Creates a detached copy of the provided `tableMetadata`.
     /// 2. Builds the correct `serverUrl` for the new directory (handling root directory case).
     /// 3. Removes `tableDirectory` entries of other folders (different `ocId`) at the same server URL.
-    /// 4. Inserts or updates a `tableDirectory` entry with the relevant attributes from the metadata.
+    /// 4. Inserts or updates a `tableDirectory` entry with the relevant attributes from the metadata, including its server URL.
     /// 5. Removes any existing `tableMetadata` entries for the same account, file name, and server URL.
     /// 6. Inserts or updates the detached copy of the provided metadata.
     ///
@@ -78,7 +78,8 @@ extension NCManageDatabase {
     /// server by another folder at the same path (for example a team folder with the name of a deleted personal
     /// folder), the new folder has a different `ocId`. The record of the old folder is removed here, because
     /// lookups by `serverUrl` would otherwise keep returning it and the File Provider extension could not
-    /// resolve the folder's contents.
+    /// resolve the folder's contents. For the same reason, the `serverUrl` of an existing record is updated when the
+    /// folder was renamed or moved on the server, which keeps its `ocId`.
     ///
     /// - Parameters:
     ///   - metadata: The directory metadata. It must not be managed by another Realm.
@@ -103,6 +104,8 @@ extension NCManageDatabase {
             tableDirectory.favorite = metadata.favorite
             tableDirectory.permissions = metadata.permissions
             tableDirectory.richWorkspace = metadata.richWorkspace
+            // The folder may have been renamed or moved on the server; its ocId stays the same
+            tableDirectory.serverUrl = directoryServerUrl
             tableDirectory.lastSyncDate = NSDate()
         } else {
             let directory = tableDirectory()

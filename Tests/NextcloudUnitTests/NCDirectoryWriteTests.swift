@@ -67,6 +67,18 @@ struct NCDirectoryWriteTests {
         #expect(records.first?.etag == "new")
     }
 
+    @Test("A folder renamed on the server moves its record to the new path")
+    func renamedFolderUpdatesPath() throws {
+        let realm = try makeRealm()
+        try write(makeFolder(ocId: "00000001instance"), in: realm)
+        try write(makeFolder(ocId: "00000001instance", fileName: "Renamed"), in: realm)
+
+        let records = realm.objects(tableDirectory.self)
+        #expect(records.count == 1)
+        #expect(records.first?.serverUrl.hasSuffix("/Renamed") == true)
+        #expect(directories(at: "Projects", in: realm).isEmpty)
+    }
+
     @Test("Folders at other paths or of other accounts are kept")
     func otherRecordsAreKept() throws {
         let realm = try makeRealm()
