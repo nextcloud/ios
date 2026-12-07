@@ -29,6 +29,9 @@ final class NCAccountSetupModel {
     /// The controller hosting the setup, which dismisses it and shows its error banners.
     @ObservationIgnored weak var presenter: UIViewController?
 
+    /// Runs when the setup goes away.
+    @ObservationIgnored var onClose: (() -> Void)?
+
     @ObservationIgnored private(set) var configuration = LoginFlowConfiguration()
     @ObservationIgnored private(set) var sharedAccounts: [SharedAccount] = []
 
