@@ -7041,7 +7041,7 @@
 			repositoryURL = "https://github.com/marinofaggiana/LucidBanner";
 			requirement = {
 				kind = exactVersion;
-				version = 0.9.3;
+				version = 0.9.4;
 			};
 		};
 		F70B86732642CE3B00ED5349 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
