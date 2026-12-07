@@ -132,6 +132,9 @@ struct NCFilenameUILabelTests {
 
     private static func label(_ name: String, width: Double, rtl: Bool = false, mode: NSLineBreakMode = .byTruncatingMiddle) -> NCFilenameUILabel {
         let label = NCFilenameUILabel()
+        // Keep layout and rasterization on the same pixel grid for these offscreen labels.
+        label.traitOverrides.displayScale = 3
+        label.contentScaleFactor = label.traitOverrides.displayScale
 
         if rtl {
             label.semanticContentAttribute = .forceRightToLeft
@@ -147,9 +150,9 @@ struct NCFilenameUILabelTests {
         return label
     }
 
-    /// Pixel columns (3x) holding extension (red), highlight (blue) and other ink.
+    /// Pixel columns holding extension (red), highlight (blue) and other ink at the layer's backing scale.
     private static func ink(of view: UIView) -> (red: [Int], blue: [Int], other: [Int]) {
-        let scale: CGFloat = 3
+        let scale = view.layer.contentsScale
         let width = max(Int(ceil(view.bounds.width * scale)), 1)
         let height = max(Int(ceil(view.bounds.height * scale)), 1)
 
