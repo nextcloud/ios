@@ -7,12 +7,13 @@ import NextcloudKit
 
 struct NCTeamInvitationRow: View {
     let team: NKTeam
+    let session: NCSession.Session
     let isResponding: Bool
     let respond: (_ accept: Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            NCTeamRow(team: team)
+            NCTeamRow(team: team, session: session)
 
             HStack {
                 Button("_teams_invitation_accept_") {

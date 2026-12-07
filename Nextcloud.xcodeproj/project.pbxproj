@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5FC4457F944ACC6D14AE2716 /* NCTeamAvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D194EF825AE8692B3EAE83 /* NCTeamAvatarView.swift */; };
+		F5F0464C83D0B1117CB1F207 /* NCTeamAvatarSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53F7E9D83EF2D1CE4CC38E49 /* NCTeamAvatarSource.swift */; };
+		8BB50160300491E49C0EBE21 /* NCTeamAvatarCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D87228BAC9E78B851D4EE24 /* NCTeamAvatarCache.swift */; };
 		DE2C8BE8FF990AD6B72C9739 /* NCTeamAddMemberView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35EAC8EA30E07E788EA74D9 /* NCTeamAddMemberView.swift */; };
 		D1D8B18B74DEEFABA9160EF8 /* NCTeamAddMemberModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC313B66AECA54107AFD015E /* NCTeamAddMemberModel.swift */; };
 		F25143E12EC7CA2366FE14A6 /* NCTeamMemberSuggestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4872FEC0613217E67471C99 /* NCTeamMemberSuggestion.swift */; };
@@ -1384,6 +1387,9 @@
 
 /* Begin PBXFileReference section */
 		0F28C68021674D2CA04F63A7 /* NCMediaDateSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDateSortTests.swift; sourceTree = "<group>"; };
+		C0D194EF825AE8692B3EAE83 /* NCTeamAvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamAvatarView.swift; sourceTree = "<group>"; };
+		53F7E9D83EF2D1CE4CC38E49 /* NCTeamAvatarSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamAvatarSource.swift; sourceTree = "<group>"; };
+		3D87228BAC9E78B851D4EE24 /* NCTeamAvatarCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamAvatarCache.swift; sourceTree = "<group>"; };
 		A35EAC8EA30E07E788EA74D9 /* NCTeamAddMemberView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamAddMemberView.swift; sourceTree = "<group>"; };
 		FC313B66AECA54107AFD015E /* NCTeamAddMemberModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamAddMemberModel.swift; sourceTree = "<group>"; };
 		C4872FEC0613217E67471C99 /* NCTeamMemberSuggestion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamMemberSuggestion.swift; sourceTree = "<group>"; };
@@ -2478,6 +2484,9 @@
 				C4872FEC0613217E67471C99 /* NCTeamMemberSuggestion.swift */,
 				FC313B66AECA54107AFD015E /* NCTeamAddMemberModel.swift */,
 				A35EAC8EA30E07E788EA74D9 /* NCTeamAddMemberView.swift */,
+				3D87228BAC9E78B851D4EE24 /* NCTeamAvatarCache.swift */,
+				C0D194EF825AE8692B3EAE83 /* NCTeamAvatarView.swift */,
+				53F7E9D83EF2D1CE4CC38E49 /* NCTeamAvatarSource.swift */,
 			);
 			path = Teams;
 			sourceTree = "<group>";
@@ -5900,6 +5909,9 @@
 				F25143E12EC7CA2366FE14A6 /* NCTeamMemberSuggestion.swift in Sources */,
 				D1D8B18B74DEEFABA9160EF8 /* NCTeamAddMemberModel.swift in Sources */,
 				DE2C8BE8FF990AD6B72C9739 /* NCTeamAddMemberView.swift in Sources */,
+				8BB50160300491E49C0EBE21 /* NCTeamAvatarCache.swift in Sources */,
+				5FC4457F944ACC6D14AE2716 /* NCTeamAvatarView.swift in Sources */,
+				F5F0464C83D0B1117CB1F207 /* NCTeamAvatarSource.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

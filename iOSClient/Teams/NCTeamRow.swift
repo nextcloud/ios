@@ -7,12 +7,11 @@ import NextcloudKit
 
 struct NCTeamRow: View {
     let team: NKTeam
+    let session: NCSession.Session
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "person.3.fill")
-                .foregroundStyle(.secondary)
-                .frame(width: 40, height: 40)
+            NCTeamAvatarView(source: .team(id: team.id), displayName: team.displayName, session: session)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(team.displayName)

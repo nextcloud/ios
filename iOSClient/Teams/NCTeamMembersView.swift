@@ -24,7 +24,7 @@ struct NCTeamMembersView: View {
                 .listRowSeparator(.hidden)
 
                 ForEach(visibleMembers, id: \.singleId) { member in
-                    NCTeamMemberRow(member: member)
+                    NCTeamMemberRow(member: member, session: model.session)
                 }
             }
             .overlay {

@@ -36,7 +36,7 @@ struct NCTeamsView: View {
             if !sections.invitations.isEmpty {
                 Section("_teams_invitations_") {
                     ForEach(sections.invitations) { team in
-                        NCTeamInvitationRow(team: team, isResponding: model.respondingTeamIds.contains(team.id)) { accept in
+                        NCTeamInvitationRow(team: team, session: model.session, isResponding: model.respondingTeamIds.contains(team.id)) { accept in
                             Task {
                                 await model.respond(to: team, accept: accept)
                             }
@@ -51,7 +51,7 @@ struct NCTeamsView: View {
                         Button {
                             model.openTeam?(team)
                         } label: {
-                            NCTeamRow(team: team)
+                            NCTeamRow(team: team, session: model.session)
                         }
                         .foregroundStyle(.primary)
                     }
