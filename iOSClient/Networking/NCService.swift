@@ -49,20 +49,22 @@ class NCService: NSObject {
     private func requestServerStatus(account: String, controller: NCMainTabBarController?) async -> Bool {
         let serverUrl = NCSession.shared.getSession(account: account).urlBase
         let userId = NCSession.shared.getSession(account: account).userId
+        let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
 
         if serverUrl.isInsecureHTTPURL {
-            let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
             await showWarningBanner(windowScene: windowScene,
                                     subtitle: "_http_account_insecure_",
                                     systemImage: "lock.slash.fill",
                                     imageAnimation: .none)
         }
 
+        // A banner left by the previously active account doesn't apply to this one.
+        await dismissClientCertificateBanner(windowScene: windowScene, keepingAccount: account)
+
         let resultServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl)
 
         switch resultServerStatus.result {
         case .success(let serverInfo):
-            let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
             if serverInfo.maintenance {
                 return false
             } else if serverInfo.productName.lowercased().contains("owncloud") {
@@ -77,7 +79,9 @@ class NCService: NSObject {
                                         systemImage: "xmark.icloud.fill",
                                         imageAnimation: .none)
             }
-        case .failure:
+        case .failure(let error):
+            await showClientCertificateBannerIfNeeded(for: error, account: account, windowScene: windowScene)
+
             return false
         }
 
@@ -89,10 +93,25 @@ class NCService: NSObject {
             await self.database.setAccountUserProfileAsync(account: resultUserProfile.account, userProfile: userProfile)
             // Keep the name shown in the Files app in step with the profile (display name, e-mail)
             try? await FileProviderDomain().ensureDomainRegistered(account: resultUserProfile.account)
+
+            await dismissClientCertificateBanner(windowScene: windowScene, onlyAccount: account)
+
             return true
         } else {
+            await showClientCertificateBannerIfNeeded(for: resultUserProfile.error, account: account, windowScene: windowScene)
+
             return false
         }
+    }
+
+    /// These are the first requests when the app opens or the account changes, so a missing or refused certificate shows here before any transfer fails.
+    @MainActor
+    private func showClientCertificateBannerIfNeeded(for error: NKError, account: String, windowScene: UIWindowScene?) {
+        guard error.isClientCertificateError else { return }
+
+        nkLog(error: "Client certificate error for \(account): \(error.logDescription)")
+
+        showClientCertificateBanner(windowScene: windowScene, account: account, isRejected: error.kind == .clientCertificateRejected)
     }
 
     private func getAvatar(account: String) async {
