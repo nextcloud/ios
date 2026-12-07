@@ -475,12 +475,15 @@
 "_certificate_view_"        = "Certificate Server";
 "_certificate_pn_view_"     = "Certificate Push Notification";
 "_client_certificate_"      = "Client certificate";
-"_client_certificate_add_"  = "Add certificate";
+"_client_certificate_add_"  = "Import certificate";
 "_client_certificate_replace_" = "Replace certificate";
 "_client_certificate_required_" = "Client certificate required";
 "_client_certificate_rejected_" = "Client certificate rejected";
-"_client_certificate_required_message_" = "This server needs a certificate to connect.";
-"_client_certificate_rejected_message_" = "The server didn't accept the certificate.";
+"_client_certificate_required_message_" = "Import the certificate from your administrator to keep using this account.";
+"_client_certificate_rejected_message_" = "The certificate may have expired or been revoked. Replace it with a new one from your administrator.";
+"_client_certificate_access_refused_" = "Access refused";
+"_client_certificate_access_refused_add_message_" = "This server may need a client certificate. If your administrator gave you one, import it.";
+"_client_certificate_access_refused_replace_message_" = "This server may need a different client certificate. If your administrator gave you a new one, replace it.";
 "_save_as_scan_"            = "Save as scan";
 "_save_changes_"            = "Save changes?";
 "_modify_"                  = "Modify";
@@ -884,5 +887,5 @@
 "_error_password_incorrect_" = "The password is incorrect.";
 "_error_file_busy_" = "The file is still being transferred. Try again later.";
 "_error_login_server_not_found_" = "No server was found at this address.";
-"_error_client_certificate_required_" = "The server requires a client certificate. Import it in the account settings.";
-"_error_client_certificate_rejected_" = "The server didn't accept the client certificate. Replace it in the account settings.";
+"_error_client_certificate_required_" = "The server requires a client certificate. Import it in the app's account settings.";
+"_error_client_certificate_rejected_" = "The server didn't accept the client certificate. Replace it in the app's account settings.";

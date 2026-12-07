@@ -5,6 +5,9 @@
 import SwiftUI
 import LucidBanner
 import NextcloudKit
+#if !EXTENSION
+import NextcloudKitUI
+#endif
 
 @MainActor
 func showErrorBanner(windowScene: UIWindowScene?,
@@ -17,7 +20,7 @@ func showErrorBanner(windowScene: UIWindowScene?,
 #if !EXTENSION
     // Login offers the import itself; elsewhere the error repeats with every request until a certificate is fixed.
     if error.isClientCertificateError, context != .login {
-        showClientCertificateBanner(windowScene: windowScene, isRejected: error.kind == .clientCertificateRejected)
+        showClientCertificateBanner(windowScene: windowScene, error: error)
         return
     }
 #endif
@@ -105,9 +108,11 @@ func showErrorBanner(windowScene: UIWindowScene?,
 @MainActor private var clientCertificatePendingScenes: Set<ObjectIdentifier> = []
 
 /// Shows a banner that blocks the app until the user adds a certificate or moves to another account.
-/// - Parameter account: The account whose request failed; nil means the scene's active account.
+/// - Parameters:
+///   - account: The account whose request failed; nil means the scene's active account.
+///   - error: A client certificate error, or a 403 that may hide one.
 @MainActor
-func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? = nil, isRejected: Bool) {
+func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? = nil, error: NKError) {
     guard let windowScene,
           let window = windowScene.resolvedWindow,
           let controller = SceneManager.shared.getController(scene: windowScene),
@@ -133,7 +138,7 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
             }
 
             clientCertificatePendingScenes.remove(sceneID)
-            showClientCertificateBanner(windowScene: windowScene, account: tblAccount.account, isRejected: isRejected)
+            showClientCertificateBanner(windowScene: windowScene, account: tblAccount.account, error: error)
         }
 
         return
@@ -154,10 +159,13 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
     let accountName = tblAccount.alias.isEmpty ? tblAccount.displayName : tblAccount.alias
     let host = serverURL.host ?? tblAccount.urlBase
     let accountLabel = "\(accountName) · \(host)"
+    let hasCertificate = NCClientIdentity.store.identity(forAccount: tblAccount.account).map { !$0.isMissing } ?? false
+    let text = clientCertificateBannerText(for: error, hasCertificate: hasCertificate)
+    let message = NSLocalizedString(text.message, comment: "")
 
     let payload = LucidBannerPayload(
-        title: NSLocalizedString(isRejected ? "_client_certificate_rejected_" : "_client_certificate_required_", comment: ""),
-        subtitle: NSLocalizedString(isRejected ? "_client_certificate_rejected_message_" : "_client_certificate_required_message_", comment: ""),
+        title: NSLocalizedString(text.title, comment: ""),
+        subtitle: message,
         footnote: accountLabel,
         systemImage: "person.badge.key.fill",
         backgroundColor: Color(.systemBackground).opacity(0.4),
@@ -171,7 +179,7 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
         blocksTouches: true
     )
 
-    let certificateTitle = NSLocalizedString(isRejected ? "_client_certificate_replace_" : "_client_certificate_add_", comment: "")
+    let certificateTitle = NSLocalizedString(hasCertificate ? "_client_certificate_replace_" : "_client_certificate_add_", comment: "")
     let otherAccounts = NCManageDatabase.shared.getAllAccountOrderAlias().filter { $0.account != tblAccount.account }
     // Presents right away, so the banner counts as shown at once and no other banner's .replace can drop it from the queue.
     banner.dismissAll(animated: false)
@@ -180,7 +188,7 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
         ErrorBannerView(state: state) {
             VStack(spacing: 8) {
                 Button {
-                    presentClientCertificateSettings(account: tblAccount.account, serverURL: serverURL, windowScene: windowScene, controller: controller)
+                    presentClientCertificateImport(account: tblAccount.account, serverURL: serverURL, reason: message, windowScene: windowScene, controller: controller)
                 } label: {
                     Text(certificateTitle)
                         .frame(maxWidth: .infinity)
@@ -208,6 +216,18 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
     }
 
     clientCertificateBanners[sceneID] = (token, tblAccount.account)
+}
+
+/// A 403 isn't proof of a certificate problem, so its text only suggests one.
+private func clientCertificateBannerText(for error: NKError, hasCertificate: Bool) -> (title: String, message: String) {
+    switch error.kind {
+    case .clientCertificateRequired:
+        return ("_client_certificate_required_", "_client_certificate_required_message_")
+    case .clientCertificateRejected:
+        return ("_client_certificate_rejected_", "_client_certificate_rejected_message_")
+    default:
+        return ("_client_certificate_access_refused_", hasCertificate ? "_client_certificate_access_refused_replace_message_" : "_client_certificate_access_refused_add_message_")
+    }
 }
 
 /// Whether the blocking client certificate banner is up, which other banners must not replace.
@@ -379,14 +399,44 @@ func endClientCertificateFix(windowScene: UIWindowScene?, account: String) {
     }
 }
 
-/// Opens the certificate page, which the user leaves only with Done.
+/// Opens the import sheet when the account has no certificate, otherwise the certificate page to replace it.
 @MainActor
-private func presentClientCertificateSettings(account: String, serverURL: URL, windowScene: UIWindowScene, controller: NCMainTabBarController) {
+private func presentClientCertificateImport(account: String, serverURL: URL, reason: String, windowScene: UIWindowScene, controller: NCMainTabBarController) {
     let host = UIHostingController(rootView: AnyView(EmptyView()))
 
-    host.rootView = AnyView(
-        NavigationStack {
-            NCAccountSettingsView.clientCertificateSettings(account: account, serverURL: serverURL)
+    if NCClientIdentity.store.identity(forAccount: account) == nil {
+        host.rootView = AnyView(
+            ClientCertificateImportView(store: NCClientIdentity.store, serverURL: serverURL, reason: reason) { [weak host] identity in
+                do {
+                    try NextcloudKit.shared.bindClientIdentity(identity.fingerprint, account: account, serverURL: serverURL, store: NCClientIdentity.store)
+                } catch {
+                    let alert = UIAlertController(title: NSLocalizedString("_error_", comment: ""), message: error.localizedDescription, preferredStyle: .alert)
+
+                    alert.addAction(UIAlertAction(title: NSLocalizedString("_ok_", comment: ""), style: .default))
+                    host?.present(alert, animated: true)
+
+                    return
+                }
+
+                host?.dismiss(animated: true)
+
+                // Photos can upload only for an account without a client certificate.
+                if #available(iOS 27, *) {
+                    Task {
+                        _ = await NCBackgroundUploadExtensionManager.shared.ensureEnabled()
+                    }
+                }
+            }
+            .onDisappear {
+                endClientCertificateFix(windowScene: windowScene, account: account)
+            }
+        )
+    } else {
+        host.rootView = AnyView(
+            NavigationStack {
+                NCAccountSettingsView.clientCertificateSettings(account: account, serverURL: serverURL, onImport: { [weak host] in
+                    host?.dismiss(animated: true)
+                })
                 .onDisappear {
                     endClientCertificateFix(windowScene: windowScene, account: account)
                 }
@@ -397,8 +447,9 @@ private func presentClientCertificateSettings(account: String, serverURL: URL, w
                         }
                     }
                 }
-        }
-    )
+            }
+        )
+    }
 
     host.isModalInPresentation = true
 
