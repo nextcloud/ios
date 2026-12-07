@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: Nextcloud GmbH
+// SPDX-FileCopyrightText: 2026 Milen Pivchev
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import NextcloudKit
+
+/// The messages shown when a Teams request fails.
+enum NCTeamsError {
+    static func loadTeams(_ error: NKError) -> String {
+        message(for: error, statusKeys: [404: "_teams_error_not_available_"], fallbackKey: "_teams_load_failed_")
+    }
+
+    private static let connectionKinds: Set<NKError.Kind> = [.offline, .timeout, .serverUnreachable, .secureConnection, .unavailable]
+
+    /// Connection problems and maintenance keep the app's generic text; HTTP failures get the Teams-specific one.
+    private static func message(for error: NKError, statusKeys: [Int: String], fallbackKey: String) -> String {
+        if let kind = error.kind,
+           connectionKinds.contains(kind),
+           let message = error.userFriendlyMessage() {
+            return message
+        }
+
+        // A disabled Teams app answers HTTP 404 with OCS code 998, and NKError keeps the 998.
+        let status = error.kind == .notFound ? 404 : error.errorCode
+
+        return NSLocalizedString(statusKeys[status] ?? fallbackKey, comment: "")
+    }
+}

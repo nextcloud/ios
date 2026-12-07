@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		93CD244AE5A2C9A692EDFBFA /* NCTeamsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40063A72E073F38DE305F4EA /* NCTeamsView.swift */; };
+		C236337EB960E137691067EF /* NCTeamLoadState.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB5A60DFDDCFF4DE9DC3D2C4 /* NCTeamLoadState.swift */; };
+		C370F33748DE6E974A4D02D7 /* NCTeamLoadStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0486108243ED1695B18AE122 /* NCTeamLoadStateView.swift */; };
+		5A75EE212FA2160848AA85E8 /* NCTeamsSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FA665958CA39EDBD696831 /* NCTeamsSections.swift */; };
+		111D46DDCD3435965CE3BD6E /* NCTeamsSearchField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F8AD55ACD30C5B2CAFB146F /* NCTeamsSearchField.swift */; };
+		2F9CAA62BF9EA379730604C4 /* NCTeamsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 795E46F09E7C031405F13288 /* NCTeamsModel.swift */; };
+		93EE0D76FB275FC2DF9F3087 /* NCTeamsError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905AD160147EE38F2DB89A80 /* NCTeamsError.swift */; };
+		C05D2349568E45073D1CC72B /* NCTeamRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5179C670E4CB61C2E45DF41A /* NCTeamRow.swift */; };
 		1FBDC9311538242613612B94 /* NCAccountSetupModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5E8728DE9ABBD5BDD3B447 /* NCAccountSetupModel.swift */; };
 		21B4AD3AEA4C4303B2B96956 /* NCClearCacheTablesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70A6B3977E7430CAC43ABA6 /* NCClearCacheTablesTests.swift */; };
 		22BA14432CF44BDBA2E6C291 /* NCDocumentEditorSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B74B947E07444CC9CFE0A6C /* NCDocumentEditorSupportTests.swift */; };
@@ -1357,6 +1365,14 @@
 
 /* Begin PBXFileReference section */
 		0F28C68021674D2CA04F63A7 /* NCMediaDateSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDateSortTests.swift; sourceTree = "<group>"; };
+		40063A72E073F38DE305F4EA /* NCTeamsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamsView.swift; sourceTree = "<group>"; };
+		EB5A60DFDDCFF4DE9DC3D2C4 /* NCTeamLoadState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamLoadState.swift; sourceTree = "<group>"; };
+		0486108243ED1695B18AE122 /* NCTeamLoadStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamLoadStateView.swift; sourceTree = "<group>"; };
+		98FA665958CA39EDBD696831 /* NCTeamsSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamsSections.swift; sourceTree = "<group>"; };
+		9F8AD55ACD30C5B2CAFB146F /* NCTeamsSearchField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamsSearchField.swift; sourceTree = "<group>"; };
+		795E46F09E7C031405F13288 /* NCTeamsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamsModel.swift; sourceTree = "<group>"; };
+		905AD160147EE38F2DB89A80 /* NCTeamsError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamsError.swift; sourceTree = "<group>"; };
+		5179C670E4CB61C2E45DF41A /* NCTeamRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamRow.swift; sourceTree = "<group>"; };
 		131F8E2F43AD414E9DB53019 /* NCPasscodeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCPasscodeModel.swift; sourceTree = "<group>"; };
 		2C33C47F23E2C475005F963B /* Notification Service Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Notification Service Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2C33C48123E2C475005F963B /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
@@ -2395,6 +2411,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		7374A424A26E1D5F5C22CCCC /* Teams */ = {
+			isa = PBXGroup;
+			children = (
+				5179C670E4CB61C2E45DF41A /* NCTeamRow.swift */,
+				905AD160147EE38F2DB89A80 /* NCTeamsError.swift */,
+				795E46F09E7C031405F13288 /* NCTeamsModel.swift */,
+				9F8AD55ACD30C5B2CAFB146F /* NCTeamsSearchField.swift */,
+				98FA665958CA39EDBD696831 /* NCTeamsSections.swift */,
+				40063A72E073F38DE305F4EA /* NCTeamsView.swift */,
+				EB5A60DFDDCFF4DE9DC3D2C4 /* NCTeamLoadState.swift */,
+				0486108243ED1695B18AE122 /* NCTeamLoadStateView.swift */,
+			);
+			path = Teams;
+			sourceTree = "<group>";
+		};
 		2C33C48023E2C475005F963B /* Notification Service Extension */ = {
 			isa = PBXGroup;
 			children = (
@@ -4035,6 +4066,7 @@
 		F7F67BAA1A24D27800EE80DA /* iOSClient */ = {
 			isa = PBXGroup;
 			children = (
+				7374A424A26E1D5F5C22CCCC /* Teams */,
 				AA517BB42D66149900F8D37C /* .tx */,
 				F7BDC1DD300F4FF800C5D9FA /* Processor */,
 				F7BDC1DE300F502C00C5D9FA /* Refresh */,
@@ -5784,6 +5816,14 @@
 				B7C9EAFDE1AE7222586E98DA /* NCClientIdentity.swift in Sources */,
 				971544FBB31C5AFB027DD93D /* NCServerTrust.swift in Sources */,
 				8920C9E6B069CEA79E97021F /* NCClientCertificateDelegate.swift in Sources */,
+				C05D2349568E45073D1CC72B /* NCTeamRow.swift in Sources */,
+				93EE0D76FB275FC2DF9F3087 /* NCTeamsError.swift in Sources */,
+				2F9CAA62BF9EA379730604C4 /* NCTeamsModel.swift in Sources */,
+				111D46DDCD3435965CE3BD6E /* NCTeamsSearchField.swift in Sources */,
+				5A75EE212FA2160848AA85E8 /* NCTeamsSections.swift in Sources */,
+				93CD244AE5A2C9A692EDFBFA /* NCTeamsView.swift in Sources */,
+				C236337EB960E137691067EF /* NCTeamLoadState.swift in Sources */,
+				C370F33748DE6E974A4D02D7 /* NCTeamLoadStateView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
