@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		DF2BBD75F7D8ED3B1DF4929C /* NCTeamsNavigationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CF637195301E499E52A7152 /* NCTeamsNavigationController.swift */; };
 		93CD244AE5A2C9A692EDFBFA /* NCTeamsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40063A72E073F38DE305F4EA /* NCTeamsView.swift */; };
 		C236337EB960E137691067EF /* NCTeamLoadState.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB5A60DFDDCFF4DE9DC3D2C4 /* NCTeamLoadState.swift */; };
 		C370F33748DE6E974A4D02D7 /* NCTeamLoadStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0486108243ED1695B18AE122 /* NCTeamLoadStateView.swift */; };
@@ -1365,6 +1366,7 @@
 
 /* Begin PBXFileReference section */
 		0F28C68021674D2CA04F63A7 /* NCMediaDateSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDateSortTests.swift; sourceTree = "<group>"; };
+		9CF637195301E499E52A7152 /* NCTeamsNavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamsNavigationController.swift; sourceTree = "<group>"; };
 		40063A72E073F38DE305F4EA /* NCTeamsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamsView.swift; sourceTree = "<group>"; };
 		EB5A60DFDDCFF4DE9DC3D2C4 /* NCTeamLoadState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamLoadState.swift; sourceTree = "<group>"; };
 		0486108243ED1695B18AE122 /* NCTeamLoadStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamLoadStateView.swift; sourceTree = "<group>"; };
@@ -2422,6 +2424,7 @@
 				40063A72E073F38DE305F4EA /* NCTeamsView.swift */,
 				EB5A60DFDDCFF4DE9DC3D2C4 /* NCTeamLoadState.swift */,
 				0486108243ED1695B18AE122 /* NCTeamLoadStateView.swift */,
+				9CF637195301E499E52A7152 /* NCTeamsNavigationController.swift */,
 			);
 			path = Teams;
 			sourceTree = "<group>";
@@ -5824,6 +5827,7 @@
 				93CD244AE5A2C9A692EDFBFA /* NCTeamsView.swift in Sources */,
 				C236337EB960E137691067EF /* NCTeamLoadState.swift in Sources */,
 				C370F33748DE6E974A4D02D7 /* NCTeamLoadStateView.swift in Sources */,
+				DF2BBD75F7D8ED3B1DF4929C /* NCTeamsNavigationController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

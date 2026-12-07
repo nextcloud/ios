@@ -35,6 +35,7 @@ struct NCSidebarView: View {
     let openRecent: () -> Void
     let openShares: () -> Void
     let openGroupfolders: () -> Void
+    let openTeams: () -> Void
     let openTransfers: () -> Void
     let openOffline: () -> Void
     let openTrash: () -> Void
@@ -342,6 +343,13 @@ struct NCSidebarView: View {
                                 .accessibilityIdentifier("sidebarTransfers")
                             // Not in the column: they fade in as the sidebar opens from it.
                             Group {
+                                sectionTitle("_teams_", top: 20)
+                                sidebarItem("_teams_all_",
+                                            icon: Image(systemName: "person.3").resizable().scaledToFit().frame(width: 28),
+                                            isSelected: selectedDestination == "sidebarTeams",
+                                            showsDisclosure: true,
+                                            action: openTeams)
+                                    .accessibilityIdentifier("sidebarTeams")
                                 sectionTitle("_media_", top: 20)
                                 sidebarItem("_auto_upload_folder_", icon: autoUploadIcon, subtitle: autoUploadSubtitle, action: openAutoUpload)
                                     .accessibilityIdentifier("sidebarAutoUpload")
@@ -665,7 +673,7 @@ struct NCSidebarView: View {
         sidebarItem(title, icon: Image(image).resizable().scaledToFit().frame(width: 20, height: 20), action: action)
     }
 
-    private func sidebarItem<Icon: View>(_ title: LocalizedStringKey, icon: Icon, isSelected: Bool = false, subtitle: String? = nil, action: @escaping () -> Void) -> some View {
+    private func sidebarItem<Icon: View>(_ title: LocalizedStringKey, icon: Icon, isSelected: Bool = false, subtitle: String? = nil, showsDisclosure: Bool = false, action: @escaping () -> Void) -> some View {
         Button {
             // The docked sidebar and the column stay beside the content while it changes.
             if isPinned {
@@ -690,6 +698,13 @@ struct NCSidebarView: View {
                 // The column keeps the titles' room, so its rows are as tall as the sidebar's;
                 // opening from it, they fade in rather than showing a sliver inside it.
                 .opacity(beyondRailOpacity)
+                if showsDisclosure {
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Beside the column, the icon centers in its lane, 32 points from the edge.

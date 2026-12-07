@@ -145,6 +145,9 @@ extension NCMainTabBarController {
         }, openGroupfolders: { [weak self] in
             self?.removeSidebar()
             self?.openSidebarCollection(storyboard: "NCGroupfolders")
+        }, openTeams: { [weak self] in
+            self?.removeSidebar()
+            self?.openSidebarTeams()
         }, openTransfers: { [weak self] in
             self?.removeSidebar()
             self?.openSidebarTransfers()
@@ -197,6 +200,8 @@ extension NCMainTabBarController {
             return "sidebarTrash"
         case is UIHostingController<TransfersView>:
             return "sidebarTransfers"
+        case is UIHostingController<NCTeamsView>:
+            return "sidebarTeams"
         default:
             return nil
         }
@@ -367,6 +372,18 @@ extension NCMainTabBarController {
         default:
             return
         }
+        selectSidebarDestination(navigationController)
+    }
+
+    private func openSidebarTeams() {
+        let model = NCTeamsModel(session: NCSession.shared.getSession(controller: self), sceneIdentifier: sceneIdentifier)
+
+        let hostingController = UIHostingController(rootView: NCTeamsView(model: model))
+        hostingController.title = NSLocalizedString("_teams_", comment: "")
+        hostingController.navigationItem.largeTitleDisplayMode = .never
+
+        let navigationController = NCTeamsNavigationController(rootViewController: hostingController)
+
         selectSidebarDestination(navigationController)
     }
 
