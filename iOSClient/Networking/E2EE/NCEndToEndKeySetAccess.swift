@@ -34,6 +34,11 @@ enum NCEndToEndKeySetAccess: Equatable, Sendable {
         return false
     }
 
+    /// Short text shown under the folder name in the navigation bar, or nil when nothing needs to be shown.
+    var navigationSubtitle: String? {
+        isReadOnly ? NSLocalizedString("_read_only_", comment: "") : nil
+    }
+
     /// A non-sensitive value suitable for diagnostics. Never include key material here.
     var diagnosticDescription: String {
         switch self {
