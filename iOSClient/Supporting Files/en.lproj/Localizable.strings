@@ -229,6 +229,8 @@
 "_want_exit_"                   = "Attention! Will be reset to initial state. Continue?";
 "_want_delete_cache_"           = "Do you want to delete the cache (this also removes the transfers in progress)?";
 "_add_account_"                 = "Add account";
+"_switch_account_"              = "Switch account";
+"_remove_account_"              = "Remove account";
 "_want_delete_"                 = "You will delete the following: ";
 "_information_"                 = "Information";
 "_select_offline_warning_"      = "Making multiple files and folders available offline may take a while and use a lot of memory while doing so.";
@@ -473,6 +475,12 @@
 "_certificate_view_"        = "Certificate Server";
 "_certificate_pn_view_"     = "Certificate Push Notification";
 "_client_certificate_"      = "Client certificate";
+"_client_certificate_add_"  = "Add certificate";
+"_client_certificate_replace_" = "Replace certificate";
+"_client_certificate_required_" = "Client certificate required";
+"_client_certificate_rejected_" = "Client certificate rejected";
+"_client_certificate_required_message_" = "This server needs a certificate to connect.";
+"_client_certificate_rejected_message_" = "The server didn't accept the certificate.";
 "_save_as_scan_"            = "Save as scan";
 "_save_changes_"            = "Save changes?";
 "_modify_"                  = "Modify";

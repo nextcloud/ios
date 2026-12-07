@@ -171,7 +171,9 @@ struct NCAccountSettingsView: View {
                         //
                         // Client certificate
                         if let tblAccount = model.tblAccount, let serverURL = URL(string: tblAccount.urlBase) {
-                            NavigationLink(destination: Self.clientCertificateSettings(account: tblAccount.account, serverURL: serverURL)) {
+                            NavigationLink(destination: Self.clientCertificateSettings(account: tblAccount.account, serverURL: serverURL) {
+                                presentationMode.wrappedValue.dismiss()
+                            }) {
                                 HStack {
                                     Image(systemName: "person.badge.key")
                                         .font(.icon())
@@ -293,7 +295,15 @@ struct NCAccountSettingsView: View {
                 presentationMode.wrappedValue.dismiss()
             }
         }
+        // The certificate banner blocks touches, so it waits until these settings close.
+        .onAppear {
+            beginClientCertificateFix(windowScene: SceneManager.shared.getWindowScene(controller: model.controller))
+        }
         .onDisappear {
+            if let account = model.controller?.account {
+                endClientCertificateFix(windowScene: SceneManager.shared.getWindowScene(controller: model.controller), account: account)
+            }
+
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 model.delegate?.accountSettingsDidDismiss(tblAccount: model.tblAccount, controller: model.controller)
             }
@@ -302,9 +312,9 @@ struct NCAccountSettingsView: View {
 }
 
 extension NCAccountSettingsView {
-    /// The client certificate page.
-    static func clientCertificateSettings(account: String, serverURL: URL) -> some View {
-        ClientCertificateSettingsView(store: NCClientIdentity.store, account: account, serverURL: serverURL)
+    /// The client certificate page, shared with the banner that reports a missing or refused certificate.
+    static func clientCertificateSettings(account: String, serverURL: URL, onRemove: (() -> Void)? = nil) -> some View {
+        ClientCertificateSettingsView(store: NCClientIdentity.store, account: account, serverURL: serverURL, onRemove: onRemove)
             .onDisappear {
                 // Photos can upload only for an account without a client certificate.
                 if #available(iOS 27, *) {
