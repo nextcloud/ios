@@ -11,10 +11,12 @@ final class NCTeamDetailModel {
     var selectedTab: NCTeamDetailTab = .resources
     private(set) var resources: NCTeamLoadState<NKTeamResource> = .loading
     private(set) var members: NCTeamLoadState<NKTeamMember> = .loading
+    private(set) var isOpeningResource = false
 
     @ObservationIgnored let team: NKTeam
     @ObservationIgnored let session: NCSession.Session
     @ObservationIgnored private let sceneIdentifier: String
+    @ObservationIgnored private var collectivesUserFolder: String?
 
     /// Invited, requesting or still at level 0: the team's content is not visible yet.
     var isPending: Bool {
@@ -76,10 +78,89 @@ final class NCTeamDetailModel {
         await loadMembers()
     }
 
-    func open(_ resource: NKTeamResource) {
-        guard let url = Self.absoluteURL(resource.url, urlBase: session.urlBase) else { return }
+    /// Opens the resource natively where possible, otherwise its web page.
+    func open(_ resource: NKTeamResource) async {
+        guard !isOpeningResource else { return }
 
-        UIApplication.shared.open(url)
+        isOpeningResource = true
+        defer {
+            isOpeningResource = false
+        }
+
+        let homeServer = NCUtilityFileSystem().getHomeServer(session: session)
+        let target = NCTeamResourceTarget(resource: resource, homeServer: homeServer, urlBase: session.urlBase, userId: session.userId)
+
+        switch target {
+        case .file(let fileId):
+            if await openFile(fileId: fileId) {
+                return
+            }
+
+        case .folder(let serverUrl):
+            if await openFolder(serverUrl: serverUrl) {
+                return
+            }
+
+        case .collective(let name):
+            if let serverUrl = await collectiveServerUrl(homeServer: homeServer, name: name),
+               await openFolder(serverUrl: serverUrl) {
+                return
+            }
+
+        case .talk(let url):
+            if UIApplication.shared.canOpenURL(url) {
+                await UIApplication.shared.open(url)
+                return
+            }
+
+        case .web(let url):
+            await UIApplication.shared.open(url)
+            return
+
+        case nil:
+            return
+        }
+
+        if let webURL = Self.absoluteURL(resource.url, urlBase: session.urlBase) {
+            await UIApplication.shared.open(webURL)
+        }
+    }
+
+    private func openFile(fileId: String) async -> Bool {
+        let result = await NextcloudKit.shared.getFileFromFileIdAsync(fileId: fileId, account: session.account)
+
+        guard result.error == .success, let file = result.file else { return false }
+
+        let metadata = await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(file)
+        await NCManageDatabase.shared.addMetadataAsync(metadata)
+
+        if metadata.directory {
+            let serverUrl = NCUtilityFileSystem().createServerUrl(serverUrl: metadata.serverUrl, fileName: metadata.fileName)
+
+            return await openFolder(serverUrl: serverUrl)
+        }
+
+        await NCNetworking.shared.openFileView(serverUrl: metadata.serverUrl, metadata: metadata, sceneIdentifier: sceneIdentifier)
+
+        return true
+    }
+
+    private func openFolder(serverUrl: String) async -> Bool {
+        await NCNetworking.shared.moveInFolder(serverUrl: serverUrl, sceneIdentifier: sceneIdentifier) != nil
+    }
+
+    private func collectiveServerUrl(homeServer: String, name: String) async -> String? {
+        if collectivesUserFolder == nil {
+            let result = await NextcloudKit.shared.getCollectivesUserFolder(account: session.account)
+
+            guard result.error == .success, let path = result.path else { return nil }
+
+            collectivesUserFolder = path
+        }
+
+        guard let collectivesUserFolder else { return nil }
+
+        return NCTeamResourceTarget.collectiveServerUrl(homeServer: homeServer, userFolder: collectivesUserFolder, name: name)
     }
 
     /// Team folders first, the rest in server order.

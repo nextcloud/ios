@@ -15,11 +15,14 @@ struct NCTeamResourcesView: View {
                             retry: model.retryResources) { resources in
             List(resources, id: \.self) { resource in
                 Button {
-                    model.open(resource)
+                    Task {
+                        await model.open(resource)
+                    }
                 } label: {
                     NCTeamResourceRow(resource: resource)
                 }
                 .foregroundStyle(.primary)
+                .disabled(model.isOpeningResource)
             }
             .refreshable {
                 await model.loadResources()
