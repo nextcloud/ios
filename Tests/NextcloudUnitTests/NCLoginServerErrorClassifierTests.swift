@@ -61,6 +61,11 @@ struct NCLoginServerErrorClassifierTests {
         #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode), serverURL: httpsURL) == .generic)
     }
 
+    @Test("A refused https request is shown, as http can't help, e.g. a proxy that wants a client certificate")
+    func forbidden() {
+        #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: 403, kind: .forbidden), serverURL: httpsURL) == .generic)
+    }
+
     @Test("A required or rejected client certificate is left to the import, as http can't help", arguments: [NSURLErrorClientCertificateRequired, NSURLErrorClientCertificateRejected])
     func clientCertificateErrorCode(errorCode: Int) {
         #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode), serverURL: httpsURL) == .clientCertificate)

@@ -46,9 +46,10 @@ enum NCLoginServerErrorClassifier {
             return .untrustedCertificate(host: host)
         }
 
-        // Other failed https attempts may fall back to plain http, unless there is no network, no such host or a client certificate is involved.
+        // Other failed https attempts may fall back to plain http, unless there is no network, no such host, the server refused access or a client certificate is involved.
         guard error.kind != .cancelled,
               error.kind != .offline,
+              error.kind != .forbidden,
               !unknownHostErrorCodes.contains(error.errorCode),
               !clientCertificateErrorCodes.contains(error.errorCode),
               serverURL.scheme?.lowercased() == "https",
