@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		DCC44849219A7D46083560A8 /* NCTalkLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A932636DF04DCEE5F3BF6AF4 /* NCTalkLink.swift */; };
 		92536A634DB1D7DC44F7DB26 /* NCTeamDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4571D0D95DE0970693BCB763 /* NCTeamDetailView.swift */; };
 		F74914A93B8725207BF2DA2C /* NCTeamDetailTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58B068CD74760C95872EAB18 /* NCTeamDetailTab.swift */; };
 		B7BBE008448B5F926B5D100C /* NCTeamMembersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D210B5DACC4969B8CBEADE1 /* NCTeamMembersView.swift */; };
@@ -1378,6 +1379,7 @@
 
 /* Begin PBXFileReference section */
 		0F28C68021674D2CA04F63A7 /* NCMediaDateSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDateSortTests.swift; sourceTree = "<group>"; };
+		A932636DF04DCEE5F3BF6AF4 /* NCTalkLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTalkLink.swift; sourceTree = "<group>"; };
 		4571D0D95DE0970693BCB763 /* NCTeamDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamDetailView.swift; sourceTree = "<group>"; };
 		58B068CD74760C95872EAB18 /* NCTeamDetailTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamDetailTab.swift; sourceTree = "<group>"; };
 		6D210B5DACC4969B8CBEADE1 /* NCTeamMembersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamMembersView.swift; sourceTree = "<group>"; };
@@ -3903,6 +3905,7 @@
 				F3E173BE2C9B1057006D177A /* ScreenAwakeManager */,
 				F71F6D062B6A6A5E00F1EB15 /* ThreadSafeArray.swift */,
 				F7245923289BB50B00474787 /* ThreadSafeDictionary.swift */,
+				A932636DF04DCEE5F3BF6AF4 /* NCTalkLink.swift */,
 			);
 			path = Utility;
 			sourceTree = "<group>";
@@ -5876,6 +5879,7 @@
 				B7BBE008448B5F926B5D100C /* NCTeamMembersView.swift in Sources */,
 				92536A634DB1D7DC44F7DB26 /* NCTeamDetailView.swift in Sources */,
 				F74914A93B8725207BF2DA2C /* NCTeamDetailTab.swift in Sources */,
+				DCC44849219A7D46083560A8 /* NCTalkLink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

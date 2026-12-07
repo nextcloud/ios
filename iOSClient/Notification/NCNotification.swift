@@ -294,7 +294,7 @@ class NCNotification: UITableViewController, NCNotificationCellDelegate {
         if method == "WEB", var url = action["link"].url {
             if notification.app == NCGlobal.shared.spreedName,
                let roomToken = notification.objectId.split(separator: "/").first,
-               let talkUrl = URL(string: "nextcloudtalk://open-conversation?server=\(session.urlBase)&user=\(session.userId)&withRoomToken=\(roomToken)"),
+               let talkUrl = NCTalkLink.conversation(urlBase: session.urlBase, userId: session.userId, roomToken: String(roomToken)),
                UIApplication.shared.canOpenURL(talkUrl) {
 
                 url = talkUrl

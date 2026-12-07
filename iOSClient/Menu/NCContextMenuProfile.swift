@@ -152,7 +152,7 @@ class NCContextMenuProfile: NSObject {
     }
 
     private func handleSpreedAction(_ action: NKHovercard.Action) {
-        guard let talkUrl = URL(string: "nextcloudtalk://open-conversation?server=\(session.urlBase)&user=\(session.userId)&withUser=\(userId)"),
+        guard let talkUrl = NCTalkLink.chat(urlBase: session.urlBase, userId: session.userId, withUser: userId),
               UIApplication.shared.canOpenURL(talkUrl) else {
             handleDefaultAction(action)
             return
