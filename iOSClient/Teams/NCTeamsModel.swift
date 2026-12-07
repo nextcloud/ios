@@ -11,6 +11,7 @@ final class NCTeamsModel {
     private(set) var state: NCTeamLoadState<NKTeam> = .loading
     var searchText = ""
     private(set) var respondingTeamIds: Set<String> = []
+    var isCreatingTeam = false
 
     @ObservationIgnored let session: NCSession.Session
     @ObservationIgnored private let sceneIdentifier: String
@@ -39,6 +40,19 @@ final class NCTeamsModel {
         }
 
         state = .loaded(result.teams ?? [])
+    }
+
+    /// Returns the error message, or `nil` once the team exists and the list is reloaded.
+    func createTeam(name: String) async -> String? {
+        let result = await NextcloudKit.shared.createTeam(name: NCTeamName.trimmed(name), account: session.account)
+
+        guard result.error == .success else {
+            return NCTeamsError.createTeam(result.error)
+        }
+
+        await load()
+
+        return nil
     }
 
     func respond(to team: NKTeam, accept: Bool) async {

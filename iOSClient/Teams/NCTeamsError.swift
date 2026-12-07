@@ -11,6 +11,15 @@ enum NCTeamsError {
         message(for: error, statusKeys: [404: "_teams_error_not_available_"], fallbackKey: "_teams_load_failed_")
     }
 
+    static func createTeam(_ error: NKError) -> String {
+        message(for: error,
+                statusKeys: [400: "_teams_error_invalid_name_",
+                             403: "_teams_error_create_not_allowed_",
+                             404: "_teams_error_not_available_",
+                             429: "_teams_error_too_many_requests_"],
+                fallbackKey: "_teams_create_failed_")
+    }
+
     static func invitation(_ error: NKError, accept: Bool) -> String {
         message(for: error, statusKeys: [:], fallbackKey: accept ? "_teams_invitation_accept_failed_" : "_teams_invitation_decline_failed_")
     }

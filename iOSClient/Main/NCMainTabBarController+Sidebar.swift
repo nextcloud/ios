@@ -382,6 +382,14 @@ extension NCMainTabBarController {
         hostingController.title = NSLocalizedString("_teams_", comment: "")
         hostingController.navigationItem.largeTitleDisplayMode = .never
 
+        hostingController.navigationItem.rightBarButtonItem = UIBarButtonItem(
+            image: UIImage(systemName: "plus"),
+            primaryAction: UIAction { [weak model] _ in
+                model?.isCreatingTeam = true
+            }
+        )
+        hostingController.navigationItem.rightBarButtonItem?.accessibilityLabel = NSLocalizedString("_teams_create_", comment: "")
+
         let navigationController = NCTeamsNavigationController(rootViewController: hostingController)
 
         selectSidebarDestination(navigationController)

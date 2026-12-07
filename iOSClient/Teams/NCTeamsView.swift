@@ -19,6 +19,9 @@ struct NCTeamsView: View {
         .task {
             await model.load()
         }
+        .sheet(isPresented: $model.isCreatingTeam) {
+            NCCreateTeamView(model: model)
+        }
     }
 
     private var teamsList: some View {
