@@ -37,5 +37,26 @@ struct NCTeamMembersView: View {
                 await model.loadMembers()
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            if model.isManager {
+                Button {
+                    model.isAddingMember = true
+                } label: {
+                    Label("_team_add_member_", systemImage: "person.badge.plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .padding()
+            }
+        }
+        .sheet(isPresented: $model.isAddingMember) {
+            NCTeamAddMemberView(model: NCTeamAddMemberModel(teamId: model.team.id, account: model.session.account, members: loadedMembers),
+                                onAdded: model.loadMembers)
+        }
+    }
+
+    private var loadedMembers: [NKTeamMember] {
+        guard case .loaded(let members) = model.members else { return [] }
+
+        return members
     }
 }

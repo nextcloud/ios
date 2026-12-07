@@ -14,6 +14,7 @@ final class NCTeamDetailModel {
     private(set) var isOpeningResource = false
     var memberQuery = ""
     var memberAccessFilter: NCTeamAccess?
+    var isAddingMember = false
 
     @ObservationIgnored let team: NKTeam
     @ObservationIgnored let session: NCSession.Session

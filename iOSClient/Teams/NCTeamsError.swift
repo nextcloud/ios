@@ -28,6 +28,13 @@ enum NCTeamsError {
         message(for: error, statusKeys: [404: "_team_error_not_found_"], fallbackKey: "_team_load_failed_")
     }
 
+    static func addMember(_ error: NKError) -> String {
+        message(for: error,
+                statusKeys: [403: "_team_error_add_member_not_allowed_",
+                             400: "_team_error_add_member_invalid_"],
+                fallbackKey: "_team_add_member_failed_")
+    }
+
     private static let connectionKinds: Set<NKError.Kind> = [.offline, .timeout, .serverUnreachable, .secureConnection, .unavailable]
 
     /// Connection problems and maintenance keep the app's generic text; HTTP failures get the Teams-specific one.
