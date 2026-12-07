@@ -11,6 +11,10 @@ enum NCTeamsError {
         message(for: error, statusKeys: [404: "_teams_error_not_available_"], fallbackKey: "_teams_load_failed_")
     }
 
+    static func invitation(_ error: NKError, accept: Bool) -> String {
+        message(for: error, statusKeys: [:], fallbackKey: accept ? "_teams_invitation_accept_failed_" : "_teams_invitation_decline_failed_")
+    }
+
     private static let connectionKinds: Set<NKError.Kind> = [.offline, .timeout, .serverUnreachable, .secureConnection, .unavailable]
 
     /// Connection problems and maintenance keep the app's generic text; HTTP failures get the Teams-specific one.

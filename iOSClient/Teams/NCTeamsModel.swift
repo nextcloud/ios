@@ -10,6 +10,7 @@ import NextcloudKit
 final class NCTeamsModel {
     private(set) var state: NCTeamLoadState<NKTeam> = .loading
     var searchText = ""
+    private(set) var respondingTeamIds: Set<String> = []
 
     @ObservationIgnored let session: NCSession.Session
     @ObservationIgnored private let sceneIdentifier: String
@@ -38,6 +39,22 @@ final class NCTeamsModel {
         }
 
         state = .loaded(result.teams ?? [])
+    }
+
+    func respond(to team: NKTeam, accept: Bool) async {
+        guard !respondingTeamIds.contains(team.id) else { return }
+
+        respondingTeamIds.insert(team.id)
+
+        let result = await NextcloudKit.shared.respondToTeamInvitation(teamId: team.id, accept: accept, account: session.account)
+
+        if result.error == .success {
+            await load()
+        } else {
+            await showErrorBanner(windowScene: windowScene, text: NCTeamsError.invitation(result.error, accept: accept))
+        }
+
+        respondingTeamIds.remove(team.id)
     }
 
     func retry() async {

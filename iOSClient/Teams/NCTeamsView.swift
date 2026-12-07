@@ -33,7 +33,11 @@ struct NCTeamsView: View {
             if !sections.invitations.isEmpty {
                 Section("_teams_invitations_") {
                     ForEach(sections.invitations) { team in
-                        NCTeamRow(team: team)
+                        NCTeamInvitationRow(team: team, isResponding: model.respondingTeamIds.contains(team.id)) { accept in
+                            Task {
+                                await model.respond(to: team, accept: accept)
+                            }
+                        }
                     }
                 }
             }
