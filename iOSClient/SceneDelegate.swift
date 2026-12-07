@@ -567,8 +567,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 && candidate.userId == user
                 && URL(string: candidate.urlBase + "/f/" + fileId) == fileURL
         }) else {
-            let message = String(format: NSLocalizedString("_account_not_available_", comment: ""), user, fileURL.host ?? "")
-            let alert = UIAlertController(title: NSLocalizedString("_info_", comment: ""), message: message, preferredStyle: .alert)
+            let alert = UIAlertController(title: NSLocalizedString("_info_", comment: ""), message: NSLocalizedString("_account_not_available_", comment: ""), preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: NSLocalizedString("_ok_", comment: ""), style: .default))
             controller.present(alert, animated: true)
             return
