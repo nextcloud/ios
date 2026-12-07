@@ -6,6 +6,43 @@ import UniformTypeIdentifiers
 import NextcloudKit
 
 enum NCDocumentEditorSupport {
+    static func exportDownloadURL(for sourceFileName: String) -> URL {
+        let leaf = (sourceFileName as NSString).lastPathComponent
+        let stem = (leaf as NSString).deletingPathExtension
+        let name = ["", ".", "..", "/"].contains(stem) ? "Document" : stem
+        return FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            .appendingPathComponent(name, isDirectory: false)
+    }
+
+    static func prepareExport(at downloadURL: URL, response: HTTPURLResponse?, editorFileName: String?) throws -> URL {
+        // Collabora's download URL ends in an opaque ID. Give Foundation the document stem
+        // as its fallback when parsing a missing or incomplete Content-Disposition.
+        var headers = ["Content-Type": "application/octet-stream"]
+        headers["Content-Disposition"] = response?.value(forHTTPHeaderField: "Content-Disposition")
+        let name = HTTPURLResponse(url: downloadURL, statusCode: 200, httpVersion: nil, headerFields: headers)?
+            .suggestedFilename ?? downloadURL.lastPathComponent
+        var destination = downloadURL.deletingLastPathComponent().appendingPathComponent(name, isDirectory: false)
+
+        // A dot in a document title (e.g. "Budget.v2") need not identify a format.
+        let namedType = UTType(filenameExtension: destination.pathExtension)
+        if destination == downloadURL || namedType?.isDeclared != true {
+            // The editor may anonymize the base name but preserves the requested export format.
+            var ext = ((editorFileName ?? "") as NSString).pathExtension
+            if ext.isEmpty, let mimeType = response?.mimeType, mimeType != "application/octet-stream" {
+                ext = UTType(mimeType: mimeType)?.preferredFilenameExtension ?? ""
+            }
+            if !ext.isEmpty, destination.pathExtension.caseInsensitiveCompare(ext) != .orderedSame {
+                destination.appendPathExtension(ext)
+            }
+        }
+
+        if destination != downloadURL {
+            try FileManager.default.moveItem(at: downloadURL, to: destination)
+        }
+        return destination
+    }
+
     static func isFileSupportedByRichdocuments(_ metadata: tableMetadata) -> Bool {
         guard let capabilities = NCNetworking.shared.capabilities[metadata.account],
               capabilities.richDocumentsEnabled else {
