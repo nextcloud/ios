@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9C65FFB61F75DE187E97A72F /* NCTeamAccessFilterBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E03AC5E7A798F8BA375E1D /* NCTeamAccessFilterBar.swift */; };
 		54D8705B84E8D5FF11ACFE9D /* NCTeamResourceTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 152CC6B3A16B90F70E7A1A0B /* NCTeamResourceTarget.swift */; };
 		DCC44849219A7D46083560A8 /* NCTalkLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A932636DF04DCEE5F3BF6AF4 /* NCTalkLink.swift */; };
 		92536A634DB1D7DC44F7DB26 /* NCTeamDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4571D0D95DE0970693BCB763 /* NCTeamDetailView.swift */; };
@@ -1380,6 +1381,7 @@
 
 /* Begin PBXFileReference section */
 		0F28C68021674D2CA04F63A7 /* NCMediaDateSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDateSortTests.swift; sourceTree = "<group>"; };
+		F4E03AC5E7A798F8BA375E1D /* NCTeamAccessFilterBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamAccessFilterBar.swift; sourceTree = "<group>"; };
 		152CC6B3A16B90F70E7A1A0B /* NCTeamResourceTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamResourceTarget.swift; sourceTree = "<group>"; };
 		A932636DF04DCEE5F3BF6AF4 /* NCTalkLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTalkLink.swift; sourceTree = "<group>"; };
 		4571D0D95DE0970693BCB763 /* NCTeamDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTeamDetailView.swift; sourceTree = "<group>"; };
@@ -2466,6 +2468,7 @@
 				4571D0D95DE0970693BCB763 /* NCTeamDetailView.swift */,
 				58B068CD74760C95872EAB18 /* NCTeamDetailTab.swift */,
 				152CC6B3A16B90F70E7A1A0B /* NCTeamResourceTarget.swift */,
+				F4E03AC5E7A798F8BA375E1D /* NCTeamAccessFilterBar.swift */,
 			);
 			path = Teams;
 			sourceTree = "<group>";
@@ -5884,6 +5887,7 @@
 				F74914A93B8725207BF2DA2C /* NCTeamDetailTab.swift in Sources */,
 				DCC44849219A7D46083560A8 /* NCTalkLink.swift in Sources */,
 				54D8705B84E8D5FF11ACFE9D /* NCTeamResourceTarget.swift in Sources */,
+				9C65FFB61F75DE187E97A72F /* NCTeamAccessFilterBar.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

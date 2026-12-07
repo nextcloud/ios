@@ -12,6 +12,8 @@ final class NCTeamDetailModel {
     private(set) var resources: NCTeamLoadState<NKTeamResource> = .loading
     private(set) var members: NCTeamLoadState<NKTeamMember> = .loading
     private(set) var isOpeningResource = false
+    var memberQuery = ""
+    var memberAccessFilter: NCTeamAccess?
 
     @ObservationIgnored let team: NKTeam
     @ObservationIgnored let session: NCSession.Session
