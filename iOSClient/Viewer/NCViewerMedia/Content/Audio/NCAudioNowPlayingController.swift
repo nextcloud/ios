@@ -133,7 +133,7 @@ final class NCAudioNowPlayingController {
     /// changes (play, pause, seek, new duration), not on every tick.
     nonisolated static func playbackInfo(duration: Double, elapsedTime: Double, isPlaying: Bool) -> [String: Any] {
         var info: [String: Any] = [
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsedTime.isFinite ? max(0, elapsedTime) : 0,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsedTime.isFinite ? max(0, elapsedTime) : 0.0,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0
         ]

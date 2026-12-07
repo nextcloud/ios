@@ -36,6 +36,8 @@ On iPhone and iPad, check light/dark appearance and portrait/landscape:
   Control Center player (title/artist/artwork, Play/Pause, −10/+10, scrubbing);
   the controls disappear after closing the viewer or swiping to a non-audio page.
   Stream to an AirPlay receiver from the AirPlay button and from Control Center.
+  Interrupt playback (phone call, Siri, disconnected headphones): the app and the
+  Lock Screen both show it paused, and one press on Play resumes it.
 - Video: both AVPlayer and VLC, local/remote cover and loading/cancel states,
   Play/Pause, seeking, repeat, automatic advance, VLC tracks and subtitle import.
   Check PiP/AirPlay on a device where they are supported.

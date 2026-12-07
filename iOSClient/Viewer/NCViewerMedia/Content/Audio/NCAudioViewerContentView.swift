@@ -437,9 +437,11 @@ final class NCAudioViewerModel: ObservableObject {
     // MARK: - Private State
 
     private var player: AVPlayer?
+    /// Set only while `play()` waits for the audio session.
     private var playbackTask: Task<Void, Never>?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    private var timeControlStatusObservation: NSKeyValueObservation?
     private var currentURL: URL?
     private var loadedURL: URL?
     private weak var playbackOptions: NCMediaPlaybackOptions?
@@ -517,6 +519,7 @@ final class NCAudioViewerModel: ObservableObject {
 
         addTimeObserver(to: player)
         addEndObserver(for: item, player: player)
+        addTimeControlStatusObserver(to: player)
 
         _ = await configureAudioSession()
         guard self.player === player else {
@@ -533,6 +536,18 @@ final class NCAudioViewerModel: ObservableObject {
                 loadedDuration = 0
             }
 
+            // Published before the tags: reading those can be slow when the file is streamed.
+            await MainActor.run {
+                guard let self,
+                      self.currentURL == url,
+                      self.player === player else {
+                    return
+                }
+
+                self.duration = loadedDuration
+                self.publishNowPlayingPlayback()
+            }
+
             let embeddedMetadata = await Self.embeddedNowPlayingMetadata(of: asset)
 
             await MainActor.run {
@@ -542,10 +557,8 @@ final class NCAudioViewerModel: ObservableObject {
                     return
                 }
 
-                self.duration = loadedDuration
                 self.embeddedNowPlayingMetadata = embeddedMetadata
                 self.publishNowPlayingMetadata()
-                self.publishNowPlayingPlayback()
             }
         }
     }
@@ -579,6 +592,8 @@ final class NCAudioViewerModel: ObservableObject {
             guard !Task.isCancelled, self.player === player, isPlaying else {
                 return
             }
+
+            playbackTask = nil
 
             guard activated else {
                 isPlaying = false
@@ -671,8 +686,11 @@ final class NCAudioViewerModel: ObservableObject {
             NotificationCenter.default.removeObserver(endObserver)
         }
 
+        timeControlStatusObservation?.invalidate()
+
         timeObserver = nil
         endObserver = nil
+        timeControlStatusObservation = nil
         player = nil
         currentURL = nil
 
@@ -761,6 +779,48 @@ final class NCAudioViewerModel: ObservableObject {
                 self.currentTime = time.seconds.isFinite ? time.seconds : 0
             }
         }
+    }
+
+    /// Keeps `isPlaying` in sync when iOS pauses the player itself, for example for a
+    /// phone call or Siri, or when headphones are disconnected.
+    private func addTimeControlStatusObserver(to player: AVPlayer) {
+        timeControlStatusObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
+            Task { @MainActor in
+                guard let self, self.player === player else {
+                    return
+                }
+
+                self.handleTimeControlStatusChange(of: player)
+            }
+        }
+    }
+
+    private func handleTimeControlStatusChange(of player: AVPlayer) {
+        switch player.timeControlStatus {
+        case .playing:
+            isPlaying = true
+
+        case .paused:
+            // While `play()` waits for the audio session, the player is still paused.
+            guard playbackTask == nil else {
+                return
+            }
+
+            // At the end of the file, the end observer decides: repeat, next or stop.
+            if let item = player.currentItem,
+               item.duration.isNumeric,
+               item.currentTime() >= item.duration {
+                return
+            }
+
+            isPlaying = false
+
+        default:
+            // Buffering: playback was requested and continues by itself.
+            return
+        }
+
+        publishNowPlayingPlayback()
     }
 
     private func addEndObserver(for item: AVPlayerItem, player: AVPlayer) {
