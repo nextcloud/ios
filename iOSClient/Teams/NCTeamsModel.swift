@@ -15,6 +15,7 @@ final class NCTeamsModel {
 
     @ObservationIgnored let session: NCSession.Session
     @ObservationIgnored private let sceneIdentifier: String
+    @ObservationIgnored var openTeam: (@MainActor (NKTeam) -> Void)?
 
     var visibleSections: NCTeamsSections {
         guard case .loaded(let teams) = state else { return NCTeamsSections(teams: []) }

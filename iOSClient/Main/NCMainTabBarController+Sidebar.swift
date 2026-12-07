@@ -392,6 +392,10 @@ extension NCMainTabBarController {
 
         let navigationController = NCTeamsNavigationController(rootViewController: hostingController)
 
+        model.openTeam = { [weak navigationController] team in
+            navigationController?.showTeam(team)
+        }
+
         selectSidebarDestination(navigationController)
     }
 

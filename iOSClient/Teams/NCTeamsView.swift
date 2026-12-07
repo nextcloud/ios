@@ -48,7 +48,12 @@ struct NCTeamsView: View {
             if !sections.myTeams.isEmpty {
                 Section("_teams_my_teams_") {
                     ForEach(sections.myTeams) { team in
-                        NCTeamRow(team: team)
+                        Button {
+                            model.openTeam?(team)
+                        } label: {
+                            NCTeamRow(team: team)
+                        }
+                        .foregroundStyle(.primary)
                     }
                 }
             }
