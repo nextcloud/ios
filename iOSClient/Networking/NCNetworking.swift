@@ -126,7 +126,22 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
 #endif
     }
 
-    func request<Value>(_ request: DataRequest, didParseResponse response: AFDataResponse<Value>) { }
+    func request<Value>(_ request: DataRequest, didParseResponse response: AFDataResponse<Value>) {
+#if !EXTENSION
+        // Only a new connection proves the certificate is accepted; cached responses and older connections don't.
+        guard let statusCode = response.response?.statusCode,
+              (200..<300).contains(statusCode),
+              let metrics = response.metrics,
+              let transaction = metrics.transactionMetrics.last,
+              transaction.resourceFetchType == .networkLoad,
+              !transaction.isReusedConnection,
+              let account = request.request?.value(forHTTPHeaderField: NextcloudKit.shared.nkCommonInstance.headerAccount) else {
+            return
+        }
+
+        dismissClientCertificateBanner(account: account, requestStartedAt: metrics.taskInterval.start)
+#endif
+    }
 
     func certificateTrustStatus(for host: String) -> NCServerCertificateTrustStatus? {
         guard !host.isEmpty else {

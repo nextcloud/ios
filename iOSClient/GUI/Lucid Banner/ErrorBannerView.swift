@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import os
 import LucidBanner
 import NextcloudKit
 #if !EXTENSION
@@ -100,6 +101,9 @@ func showErrorBanner(windowScene: UIWindowScene?,
 
 /// The client certificate banner shown in each scene and its account, so repeated errors don't show it again.
 @MainActor private var clientCertificateBanners: [ObjectIdentifier: (token: Int, account: String)] = [:]
+
+/// When each account's banner came up; read off the main actor for every response.
+private let clientCertificateBannerDates = OSAllocatedUnfairLock<[String: Date]>(initialState: [:])
 
 /// Scenes where the user is on the certificate page or adding an account; the banner waits until they are done.
 @MainActor private var clientCertificateFixScenes: Set<ObjectIdentifier> = []
@@ -216,6 +220,12 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
     }
 
     clientCertificateBanners[sceneID] = (token, tblAccount.account)
+
+    let account = tblAccount.account
+
+    clientCertificateBannerDates.withLock {
+        $0[account] = Date()
+    }
 }
 
 /// A 403 isn't proof of a certificate problem, so its text only suggests one.
@@ -365,11 +375,37 @@ func dismissClientCertificateBanner(windowScene: UIWindowScene?, onlyAccount: St
 
     clientCertificateBanners.removeValue(forKey: ObjectIdentifier(windowScene))
 
+    if !clientCertificateBanners.values.contains(where: { $0.account == shown.account }) {
+        clientCertificateBannerDates.withLock {
+            $0[shown.account] = nil
+        }
+    }
+
     let banner = LucidBannerRegistry.shared.banner(for: windowScene)
 
     if banner.currentHostView(for: shown.token) != nil {
         banner.dismiss()
     }
+}
+
+/// Removes the account's banner once a request started after it succeeds, since the certificate is accepted again.
+func dismissClientCertificateBanner(account: String, requestStartedAt: Date) {
+    guard isClientCertificateBanner(account: account, olderThan: requestStartedAt) else { return }
+
+    Task { @MainActor in
+        // The banner may have come back while this hopped to the main actor.
+        guard isClientCertificateBanner(account: account, olderThan: requestStartedAt) else { return }
+
+        for case let windowScene as UIWindowScene in UIApplication.shared.connectedScenes {
+            dismissClientCertificateBanner(windowScene: windowScene, onlyAccount: account)
+        }
+    }
+}
+
+private func isClientCertificateBanner(account: String, olderThan date: Date) -> Bool {
+    guard let shownAt = clientCertificateBannerDates.withLock({ $0[account] }) else { return false }
+
+    return shownAt < date
 }
 
 /// Hides the banner while the user fixes the certificate or adds an account.
