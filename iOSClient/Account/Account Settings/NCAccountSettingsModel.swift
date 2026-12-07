@@ -110,6 +110,8 @@ class NCAccountSettingsModel: ObservableObject, ViewOnAppearHandling {
         guard let tblAccount else { return }
         Task {
             await database.setAccountAliasAsync(tblAccount.account, alias: alias)
+            // The alias is the name shown in the Files app, when set
+            try? await FileProviderDomain().ensureDomainRegistered(account: tblAccount.account)
         }
     }
 
