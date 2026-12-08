@@ -85,6 +85,7 @@ final class NCAutoUploadCounter {
     @ObservationIgnored private var account: String?
     @ObservationIgnored private var autoUploadServerUrlBase: String?
     @ObservationIgnored private var urlBase: String?
+    @ObservationIgnored private var checkedIdentityGeneration: Int?
     private var allowsPhotoKitUpload = true
 
     func start(account: String,
@@ -121,6 +122,7 @@ final class NCAutoUploadCounter {
             self.account = account
             self.autoUploadServerUrlBase = base
             self.urlBase = urlBase
+            self.checkedIdentityGeneration = nil
 
             // PhotoKit can replace completed jobs without changing the queue count.
             // Refresh while the view is subscribed so the incremental date stays current too.
@@ -148,6 +150,7 @@ final class NCAutoUploadCounter {
         autoUploadServerUrlBase = nil
         urlBase = nil
         allowsPhotoKitUpload = true
+        checkedIdentityGeneration = nil
         sinceDate = nil
         count = 0
         failedCount = 0
@@ -167,8 +170,14 @@ final class NCAutoUploadCounter {
         let currentSinceDate = await NCManageDatabase.shared.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account))?.autoUploadSinceDate
         guard self.account == account, self.autoUploadServerUrlBase == autoUploadServerUrlBase else { return }
         let currentIsSuspended = NCPreferences().isBackgroundUploadSuspended(account: account)
-        // A certificate can be added or removed while the counter runs.
-        let currentAllowsPhotoKitUpload = urlBase.map { NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: $0) } ?? true
+        // A certificate can be added or removed while the counter runs; the keychain is read only after a store change.
+        let identityGeneration = NCClientIdentity.store.generation
+        var currentAllowsPhotoKitUpload = allowsPhotoKitUpload
+
+        if identityGeneration != checkedIdentityGeneration {
+            currentAllowsPhotoKitUpload = urlBase.map { NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: $0) } ?? true
+        }
+
         var currentSuspensionError: String?
 
         if currentIsSuspended {
@@ -201,6 +210,7 @@ final class NCAutoUploadCounter {
         if isSuspended != currentIsSuspended { isSuspended = currentIsSuspended }
         if suspensionError != currentSuspensionError { suspensionError = currentSuspensionError }
         if allowsPhotoKitUpload != currentAllowsPhotoKitUpload { allowsPhotoKitUpload = currentAllowsPhotoKitUpload }
+        checkedIdentityGeneration = identityGeneration
         if !isLoaded { isLoaded = true }
     }
 }
