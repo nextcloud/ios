@@ -45,12 +45,12 @@ final class NCConfigServer: NSObject, UIActionSheetDelegate, URLSessionDelegate 
     }
 
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate else {
+        guard challenge.protectionSpace.authenticationMethod != NSURLAuthenticationMethodServerTrust else {
             NCNetworking.shared.checkTrustedChallenge(session, didReceive: challenge, completionHandler: completionHandler)
             return
         }
 
-        let answer = NCClientIdentity.store.resolve(challenge, account: account)
+        let answer = NCClientIdentity.store.answer(challenge, account: account)
 
         completionHandler(answer.disposition, answer.credential)
     }

@@ -110,15 +110,10 @@ class NCViewerRichWorkspaceWebView: UIViewController, WKNavigationDelegate, WKSc
         let account = self.account
 
         DispatchQueue.global().async {
-            if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate {
-                let answer = NCClientIdentity.store.resolve(challenge, account: account)
+            // Editors trust every server certificate, including self-signed document servers.
+            let answer = NCClientIdentity.store.answer(challenge, account: account) { _, _ in true }
 
-                completionHandler(answer.disposition, answer.credential)
-            } else if let serverTrust = challenge.protectionSpace.serverTrust {
-                completionHandler(Foundation.URLSession.AuthChallengeDisposition.useCredential, URLCredential(trust: serverTrust))
-            } else {
-                completionHandler(URLSession.AuthChallengeDisposition.useCredential, nil)
-            }
+            completionHandler(answer.disposition, answer.credential)
         }
     }
 
