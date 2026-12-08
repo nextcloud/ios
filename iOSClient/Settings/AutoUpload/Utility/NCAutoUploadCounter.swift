@@ -84,7 +84,8 @@ final class NCAutoUploadCounter {
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var account: String?
     @ObservationIgnored private var autoUploadServerUrlBase: String?
-    @ObservationIgnored private var allowsPhotoKitUpload = true
+    @ObservationIgnored private var urlBase: String?
+    private var allowsPhotoKitUpload = true
 
     func start(account: String,
                urlBase: String,
@@ -119,7 +120,7 @@ final class NCAutoUploadCounter {
 
             self.account = account
             self.autoUploadServerUrlBase = base
-            self.allowsPhotoKitUpload = NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: urlBase)
+            self.urlBase = urlBase
 
             // PhotoKit can replace completed jobs without changing the queue count.
             // Refresh while the view is subscribed so the incremental date stays current too.
@@ -145,6 +146,7 @@ final class NCAutoUploadCounter {
 
         account = nil
         autoUploadServerUrlBase = nil
+        urlBase = nil
         allowsPhotoKitUpload = true
         sinceDate = nil
         count = 0
@@ -165,6 +167,8 @@ final class NCAutoUploadCounter {
         let currentSinceDate = await NCManageDatabase.shared.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account))?.autoUploadSinceDate
         guard self.account == account, self.autoUploadServerUrlBase == autoUploadServerUrlBase else { return }
         let currentIsSuspended = NCPreferences().isBackgroundUploadSuspended(account: account)
+        // A certificate can be added or removed while the counter runs.
+        let currentAllowsPhotoKitUpload = urlBase.map { NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: $0) } ?? true
         var currentSuspensionError: String?
 
         if currentIsSuspended {
@@ -196,6 +200,7 @@ final class NCAutoUploadCounter {
         if failedCount != counts.failed { failedCount = counts.failed }
         if isSuspended != currentIsSuspended { isSuspended = currentIsSuspended }
         if suspensionError != currentSuspensionError { suspensionError = currentSuspensionError }
+        if allowsPhotoKitUpload != currentAllowsPhotoKitUpload { allowsPhotoKitUpload = currentAllowsPhotoKitUpload }
         if !isLoaded { isLoaded = true }
     }
 }
