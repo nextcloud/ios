@@ -197,6 +197,7 @@
 		E925C584C938F7C4B3625D20 /* NCAccountClientIdentityRemovalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DFF69492F55D06E0BA03D8E /* NCAccountClientIdentityRemovalTests.swift */; };
 		B4E53A6C802E7B5B1017FFC5 /* AuthenticationChallengeSenderStub.swift in Sources */ = {isa = PBXBuildFile; fileRef = C958548C4F28DA6EFFA2A582 /* AuthenticationChallengeSenderStub.swift */; };
 		CB3666201AF7550816B5CD6A /* NCContextMenuComment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8932E90EC4278026D86CCCC9 /* NCContextMenuComment.swift */; };
+		D3E4CC9954AAD433A5E9A6BC /* NCMediaDownloadBeforePlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11C7265A97B9D408A0CA032 /* NCMediaDownloadBeforePlaybackTests.swift */; };
 		D56DFFE5D5014F66A7C9FED0 /* PasscodeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6C501EF1104A6A8569D9C1 /* PasscodeUITests.swift */; };
 		D5B6AA7827200C7200D49C24 /* NCActivityTableViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B6AA7727200C7200D49C24 /* NCActivityTableViewCell.swift */; };
 		DE4831E27DECD1D32A381E00 /* NCLoginServerErrorClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E0AE8A484BEB1B166E78D2A /* NCLoginServerErrorClassifier.swift */; };
@@ -1511,6 +1512,7 @@
 		AFCE353427E4ED5900FEA6C2 /* DateFormatter+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DateFormatter+Extension.swift"; sourceTree = "<group>"; };
 		AFCE353627E4ED7B00FEA6C2 /* NCShareCells.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCShareCells.swift; sourceTree = "<group>"; };
 		AFCE353827E5DE0400FEA6C2 /* Shareable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shareable.swift; sourceTree = "<group>"; };
+		B11C7265A97B9D408A0CA032 /* NCMediaDownloadBeforePlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDownloadBeforePlaybackTests.swift; sourceTree = "<group>"; };
 		B601AA002F10000100C0D3E5 /* NCLogFilesView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NCLogFilesView.swift; sourceTree = "<group>"; };
 		BB7697C94BA14450A0867940 /* NCContextMenuProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCContextMenuProfile.swift; sourceTree = "<group>"; };
 		BC6C501EF1104A6A8569D9C1 /* PasscodeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasscodeUITests.swift; sourceTree = "<group>"; };
@@ -2437,6 +2439,7 @@
 				4B74B947E07444CC9CFE0A6C /* NCDocumentEditorSupportTests.swift */,
 				2D1640051B21237CFE279A45 /* NCClientCertificateBannerTests.swift */,
 				7D2F0ACB44D2AA6C9661FB3E /* NCClientIdentityPhotoKitTests.swift */,
+				B11C7265A97B9D408A0CA032 /* NCMediaDownloadBeforePlaybackTests.swift */,
 			);
 			path = NextcloudUnitTests;
 			sourceTree = "<group>";
@@ -4853,6 +4856,7 @@
 				E925C584C938F7C4B3625D20 /* NCAccountClientIdentityRemovalTests.swift in Sources */,
 				B8D231C88251BE61A7B265DD /* NCClientCertificateBannerTests.swift in Sources */,
 				9BD57E72FC8821BADFAA0184 /* NCClientIdentityPhotoKitTests.swift in Sources */,
+				D3E4CC9954AAD433A5E9A6BC /* NCMediaDownloadBeforePlaybackTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

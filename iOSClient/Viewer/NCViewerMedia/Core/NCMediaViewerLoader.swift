@@ -160,10 +160,11 @@ final class NCMediaViewerLoader: NCMediaViewerLoading, Sendable {
         let result = await NCVideoURLResolver().getVideoURL(metadata: metadata, isLocal: false)
         guard result.error == .success, let url = result.url else { return nil }
 
-        let hosts = [url.host, URL(string: metadata.urlBase)?.host].compactMap { $0 }
-        guard !hosts.contains(where: { NCNetworking.shared.requiresUserTrustedCertificate(for: $0) }) else { return nil }
-
-        guard NCClientIdentity.store.identity(for: url, account: metadata.account) == nil else { return nil }
+        guard !NCVideoURLResolver.requiresDownloadBeforePlayback(url: url,
+                                                                 urlBase: metadata.urlBase,
+                                                                 presentsClientCertificate: NCClientIdentity.store.identity(for: url, account: metadata.account) != nil) else {
+            return nil
+        }
 
         return url
     }

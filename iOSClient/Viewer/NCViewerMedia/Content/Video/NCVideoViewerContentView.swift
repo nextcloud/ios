@@ -605,18 +605,8 @@ private extension NCVideoViewerContentView {
             return true
         }
 
-        let hosts = [
-            url.host,
-            URL(string: metadata.urlBase)?.host
-        ]
-        .compactMap { $0 }
-
-        if hosts.contains(where: { NCNetworking.shared.requiresUserTrustedCertificate(for: $0) }) {
-            return true
-        }
-
-        // AVPlayer and VLC can't present a client certificate; checked once the URL resolves, as it reads the keychain.
-        return presentsClientCertificate
+        // The client certificate is checked once the URL resolves, as it reads the keychain.
+        return NCVideoURLResolver.requiresDownloadBeforePlayback(url: url, urlBase: metadata.urlBase, presentsClientCertificate: presentsClientCertificate)
     }
 
     @MainActor
