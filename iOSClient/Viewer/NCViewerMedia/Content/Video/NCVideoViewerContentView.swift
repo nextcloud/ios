@@ -558,6 +558,7 @@ private extension NCVideoViewerContentView {
 
         hasRequestedPlayback = false
         resolvedPlaybackURL = url
+        // Checked once per resolved URL, as it reads the keychain.
         presentsClientCertificate = NCClientIdentity.store.identity(for: url, account: metadata.account) != nil
 
         if requiresDownloadBeforePlayback(for: url) {
@@ -605,7 +606,6 @@ private extension NCVideoViewerContentView {
             return true
         }
 
-        // The client certificate is checked once the URL resolves, as it reads the keychain.
         return NCVideoURLResolver.requiresDownloadBeforePlayback(url: url, urlBase: metadata.urlBase, presentsClientCertificate: presentsClientCertificate)
     }
 
