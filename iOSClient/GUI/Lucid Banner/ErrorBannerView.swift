@@ -110,7 +110,11 @@ func showErrorBanner(windowScene: UIWindowScene?,
 /// Scenes waiting to become active before they can show the banner.
 @MainActor private var clientCertificatePendingScenes: Set<ObjectIdentifier> = []
 
+/// Accounts that already got the banner for a 403 in this launch.
+@MainActor private var clientCertificateRefusalAccounts: Set<String> = []
+
 /// Shows a banner that blocks the app until the user adds a certificate or moves to another account.
+/// A 403 alone may come from a firewall rather than a certificate check, so its banner can be dismissed and shows once per launch.
 /// - Parameters:
 ///   - account: The account whose request failed; nil means the scene's active account.
 ///   - error: A client certificate error, or a 403 that may hide one.
@@ -126,8 +130,13 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
     }
 
     let sceneID = ObjectIdentifier(windowScene)
+    let isBlocking = error.isClientCertificateError
 
     if clientCertificateFixScenes.contains(sceneID) {
+        return
+    }
+
+    if !isBlocking, clientCertificateRefusalAccounts.contains(tblAccount.account) {
         return
     }
 
@@ -178,12 +187,16 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
         verticalMargin: 10,
         horizontalLayout: horizontalLayout,
         autoDismissAfter: 0,
-        swipeToDismiss: false,
-        blocksTouches: true
+        swipeToDismiss: !isBlocking,
+        blocksTouches: isBlocking
     )
 
     let certificateTitle = NSLocalizedString(hasCertificate ? "_client_certificate_replace_" : "_client_certificate_add_", comment: "")
     let otherAccounts = NCManageDatabase.shared.getAllAccountOrderAlias().filter { $0.account != tblAccount.account }
+    if !isBlocking {
+        clientCertificateRefusalAccounts.insert(tblAccount.account)
+    }
+
     // Presents right away, so the banner counts as shown at once and no other banner's .replace can drop it from the queue.
     banner.dismissAll(animated: false)
 
@@ -207,6 +220,16 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
                     VStack(spacing: 8) {
                         clientCertificateAccountButtons(otherAccounts: otherAccounts, account: tblAccount.account, accountLabel: accountLabel, windowScene: windowScene, controller: controller, isSideBySide: false)
                     }
+                }
+
+                if !isBlocking {
+                    Button {
+                        dismissClientCertificateBanner(windowScene: windowScene)
+                    } label: {
+                        Text(NSLocalizedString("_close_", comment: ""))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
         }
