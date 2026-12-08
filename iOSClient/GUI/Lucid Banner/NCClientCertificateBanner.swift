@@ -269,8 +269,10 @@ final class NCClientCertificateBanner {
         }
     }
 
-    /// Drops the scene's state; SceneDelegate dismisses the banner before LucidBanner forgets the scene.
+    /// Dismisses the banner and drops the scene's state, whether this runs before or after SceneDelegate's own dismiss.
     private func sceneDidDisconnect(_ windowScene: UIWindowScene) {
+        dismiss(windowScene: windowScene)
+
         let state = scenes.removeValue(forKey: ObjectIdentifier(windowScene))
 
         state?.pending?.cancel()
