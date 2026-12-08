@@ -18,7 +18,7 @@ enum NCClientIdentity {
     }
 
     /// Whether NextcloudKit presents a client certificate to the account's server.
-    static func presentsCertificate(account: String, urlBase: String) -> Bool {
+    static func presentsCertificate(account: String, urlBase: String, store: NKClientIdentityStore = NCClientIdentity.store) -> Bool {
         guard let url = URL(string: urlBase) else { return false }
 
         return store.identity(for: url, account: account) != nil
