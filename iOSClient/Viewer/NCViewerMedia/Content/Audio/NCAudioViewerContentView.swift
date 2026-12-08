@@ -29,6 +29,7 @@ struct NCAudioViewerContentView: View {
 
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.mediaViewerIsFoldedLayout) private var isFoldedLayout
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @StateObject private var model: NCAudioViewerModel
 
     init(
@@ -132,7 +133,7 @@ struct NCAudioViewerContentView: View {
             let leadingSafeArea = max(proxy.safeAreaInsets.leading, layoutDirection == .leftToRight ? windowInsets.left : windowInsets.right)
             let trailingSafeArea = max(proxy.safeAreaInsets.trailing, layoutDirection == .leftToRight ? windowInsets.right : windowInsets.left)
             let navigationBarBottom = self.navigationBarBottom(in: proxy) ?? (safeAreaTop + 44)
-            let thumbnailReservedHeight = NCMediaViewerThumbnail.preferredHeight + 40
+            let thumbnailReservedHeight = NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular) + 40
 
             ZStack {
                 Color.ncViewerBackground(backgroundStyle)

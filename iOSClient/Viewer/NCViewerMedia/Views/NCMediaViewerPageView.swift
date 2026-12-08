@@ -354,7 +354,6 @@ struct NCMediaViewerPageView: View {
                 fullURL: localURL,
                 videoURL: livePhotoURL,
                 backgroundStyle: backgroundStyle,
-                topOverlayInset: livePhotoTopOverlayInset,
                 initialZoomState: page.imageZoomState,
                 onZoomChanged: onZoomChanged,
                 onZoomStateChanged: { page.imageZoomState = $0 },
@@ -438,18 +437,5 @@ struct NCMediaViewerPageView: View {
              .custom:
             return .secondary
         }
-    }
-
-    // MARK: - Helpers
-
-    private var livePhotoTopOverlayInset: CGFloat {
-        let windowScene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
-
-        let window = windowScene?.windows.first { $0.isKeyWindow }
-        let safeTop = window?.safeAreaInsets.top ?? 0
-
-        return safeTop + 44 + 8
     }
 }

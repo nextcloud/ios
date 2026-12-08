@@ -9,14 +9,18 @@ import NextcloudKit
 /// Model bindings shared by normal and adaptive layouts for every media type.
 /// The caller owns visibility and spacing; this view never hides with the media controls.
 struct NCMediaViewerThumbnailStrip: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject var model: NCMediaViewerModel
     var onSelectPage: ((_ index: Int) -> Void)?
 
     var body: some View {
+        let isRegularWidth = horizontalSizeClass == .regular
+
         NCMediaViewerThumbnail(
             selectedIndex: model.selectedIndex,
             numberOfPages: model.numberOfPages,
             reloadRevision: model.thumbnailReloadRevision,
+            isRegularWidth: isRegularWidth,
             metadataProvider: { index in
                 model.metadataForThumbnail(at: index)
             },
@@ -47,7 +51,7 @@ struct NCMediaViewerThumbnailStrip: View {
             }
         )
         .equatable()
-        .frame(height: NCMediaViewerThumbnail.preferredHeight)
+        .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: isRegularWidth))
     }
 }
 
@@ -66,24 +70,33 @@ extension View {
 // MARK: - Layout
 
 private enum NCMediaViewerThumbnailLayout {
+    // Sizes follow the horizontal size class, not the device, so the strip grows
+    // when the scene has room (iPad, unfolded iPhone Duo) and shrinks when it does not.
+
     /// Real square thumbnail image size for non-selected items.
-    static let thumbnailSize: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 45 : 30
+    static func thumbnailSize(isRegularWidth: Bool) -> CGFloat {
+        isRegularWidth ? 45 : 30
+    }
 
     /// Total vertical lane height for each collection view cell.
     /// The selected thumbnail uses this value as its square image size.
-    static let itemContainerHeight: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 60 : 45
+    static func itemContainerHeight(isRegularWidth: Bool) -> CGFloat {
+        isRegularWidth ? 60 : 45
+    }
 
     /// Preferred SwiftUI container height for the thumbnail strip.
-    static var preferredHeight: CGFloat {
-        itemContainerHeight + 10
+    static func preferredHeight(isRegularWidth: Bool) -> CGFloat {
+        itemContainerHeight(isRegularWidth: isRegularWidth) + 10
     }
 
     /// Horizontal spacing between thumbnail cells.
-    static let itemSpacing: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 6 : 3
+    static func itemSpacing(isRegularWidth: Bool) -> CGFloat {
+        isRegularWidth ? 6 : 3
+    }
 
     /// Square thumbnail image size used by the currently selected item.
-    static var selectedThumbnailSize: CGFloat {
-        itemContainerHeight
+    static func selectedThumbnailSize(isRegularWidth: Bool) -> CGFloat {
+        itemContainerHeight(isRegularWidth: isRegularWidth)
     }
 
     /// Extra horizontal width assigned to the selected item.
@@ -96,7 +109,9 @@ private enum NCMediaViewerThumbnailLayout {
     static let thumbnailCacheLimit: Int = 80
 
     /// Number of thumbnails prefetched before and after the current centered item.
-    static let prefetchRadius: Int = UIDevice.current.userInterfaceIdiom == .pad ? 80 : 20
+    static func prefetchRadius(isRegularWidth: Bool) -> Int {
+        isRegularWidth ? 80 : 20
+    }
 }
 
 // MARK: - Thumbnail
@@ -105,6 +120,7 @@ struct NCMediaViewerThumbnail: UIViewRepresentable, Equatable {
     let selectedIndex: Int
     let numberOfPages: Int
     let reloadRevision: Int
+    let isRegularWidth: Bool
     let metadataProvider: (_ index: Int) -> NCMediaViewerItem?
     let metadataResolver: (_ index: Int) async -> NCMediaViewerItem?
     let previewURLProvider: (_ metadata: NCMediaViewerItem) async -> URL?
@@ -112,21 +128,23 @@ struct NCMediaViewerThumbnail: UIViewRepresentable, Equatable {
     var onScrollStateChanged: (_ isScrolling: Bool, _ index: Int) -> Void = { _, _ in }
     let onSelect: (_ index: Int) -> Void
 
-    static var preferredHeight: CGFloat {
-        NCMediaViewerThumbnailLayout.preferredHeight
+    static func preferredHeight(isRegularWidth: Bool) -> CGFloat {
+        NCMediaViewerThumbnailLayout.preferredHeight(isRegularWidth: isRegularWidth)
     }
 
     static func == (lhs: NCMediaViewerThumbnail, rhs: NCMediaViewerThumbnail) -> Bool {
         lhs.selectedIndex == rhs.selectedIndex &&
         lhs.numberOfPages == rhs.numberOfPages &&
-        lhs.reloadRevision == rhs.reloadRevision
+        lhs.reloadRevision == rhs.reloadRevision &&
+        lhs.isRegularWidth == rhs.isRegularWidth
     }
 
     func makeUIView(context: Context) -> UICollectionView {
         let layout = UICollectionViewFlowLayout()
         layout.scrollDirection = .horizontal
-        layout.minimumLineSpacing = NCMediaViewerThumbnailLayout.itemSpacing
-        layout.minimumInteritemSpacing = NCMediaViewerThumbnailLayout.itemSpacing
+        let itemSpacing = NCMediaViewerThumbnailLayout.itemSpacing(isRegularWidth: isRegularWidth)
+        layout.minimumLineSpacing = itemSpacing
+        layout.minimumInteritemSpacing = itemSpacing
         layout.sectionInset = .zero
 
         let collectionView = NCMediaViewerThumbnailCollectionView(frame: .zero, collectionViewLayout: layout)
@@ -143,6 +161,7 @@ struct NCMediaViewerThumbnail: UIViewRepresentable, Equatable {
         collectionView.register(NCMediaViewerThumbnailUICollectionCell.self, forCellWithReuseIdentifier: NCMediaViewerThumbnailUICollectionCell.reuseIdentifier)
 
         context.coordinator.collectionView = collectionView
+        context.coordinator.isRegularWidth = isRegularWidth
         collectionView.onBoundsSizeChanged = { [weak coordinator = context.coordinator] size in
             coordinator?.collectionViewBoundsDidChange(size)
         }
@@ -161,6 +180,7 @@ struct NCMediaViewerThumbnail: UIViewRepresentable, Equatable {
         context.coordinator.onScrollStateChanged = onScrollStateChanged
         context.coordinator.onSelect = onSelect
         context.coordinator.syncDisplayedSelectedIndexFromInput()
+        context.coordinator.updateSizeClassIfNeeded(isRegularWidth: isRegularWidth)
 
         context.coordinator.reloadCollectionViewIfNeeded()
         context.coordinator.scrollToSelectedIndexIfNeeded(animated: false)
@@ -198,6 +218,7 @@ extension NCMediaViewerThumbnail {
         var selectedIndex: Int
         var numberOfPages: Int
         var reloadRevision: Int
+        var isRegularWidth = false
         var metadataProvider: (_ index: Int) -> NCMediaViewerItem?
         var metadataResolver: (_ index: Int) async -> NCMediaViewerItem?
         var previewURLProvider: (_ metadata: NCMediaViewerItem) async -> URL?
@@ -319,12 +340,12 @@ extension NCMediaViewerThumbnail {
         // MARK: - UICollectionViewDelegateFlowLayout
 
         func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
-            let baseWidth = NCMediaViewerThumbnailLayout.thumbnailSize
+            let baseWidth = NCMediaViewerThumbnailLayout.thumbnailSize(isRegularWidth: isRegularWidth)
             let extraWidth = shouldEmphasizeSelectedThumbnail && isDisplayedCurrentThumbnail(at: indexPath.item)
                 ? NCMediaViewerThumbnailLayout.selectedExtraWidth
                 : 0
 
-            return CGSize(width: baseWidth + extraWidth, height: NCMediaViewerThumbnailLayout.itemContainerHeight)
+            return CGSize(width: baseWidth + extraWidth, height: NCMediaViewerThumbnailLayout.itemContainerHeight(isRegularWidth: isRegularWidth))
         }
 
         // MARK: - UICollectionViewDataSourcePrefetching
@@ -349,6 +370,29 @@ extension NCMediaViewerThumbnail {
 
             displayedSelectedIndex = selectedIndex
             lastSentSelectedIndex = selectedIndex
+        }
+
+        /// Applies new thumbnail sizes after the scene moves between compact and regular width.
+        func updateSizeClassIfNeeded(isRegularWidth: Bool) {
+            guard self.isRegularWidth != isRegularWidth else {
+                return
+            }
+
+            self.isRegularWidth = isRegularWidth
+
+            guard let collectionView else {
+                return
+            }
+
+            if let layout = collectionView.collectionViewLayout as? UICollectionViewFlowLayout {
+                let itemSpacing = NCMediaViewerThumbnailLayout.itemSpacing(isRegularWidth: isRegularWidth)
+                layout.minimumLineSpacing = itemSpacing
+                layout.minimumInteritemSpacing = itemSpacing
+            }
+
+            // Reloading reconfigures visible cells with the new sizes.
+            collectionView.reloadData()
+            updateContentInsetsIfNeeded()
         }
 
         func reloadCollectionViewIfNeeded() {
@@ -574,7 +618,7 @@ extension NCMediaViewerThumbnail {
                 return
             }
 
-            let selectedItemWidth = NCMediaViewerThumbnailLayout.thumbnailSize + NCMediaViewerThumbnailLayout.selectedExtraWidth
+            let selectedItemWidth = NCMediaViewerThumbnailLayout.thumbnailSize(isRegularWidth: isRegularWidth) + NCMediaViewerThumbnailLayout.selectedExtraWidth
 
             let horizontalInset = max(0, (collectionView.bounds.width - selectedItemWidth) / 2)
 
@@ -644,6 +688,7 @@ extension NCMediaViewerThumbnail {
             cell.configure(
                 image: image,
                 isCurrent: isCurrent,
+                isRegularWidth: isRegularWidth,
                 isVideo: isVideo,
                 isAudio: isAudio,
                 isMetadataResolved: isMetadataResolved,
@@ -676,7 +721,7 @@ extension NCMediaViewerThumbnail {
                 return
             }
 
-            let radius = NCMediaViewerThumbnailLayout.prefetchRadius
+            let radius = NCMediaViewerThumbnailLayout.prefetchRadius(isRegularWidth: isRegularWidth)
             let lowerBound = max(0, index - radius)
             let upperBound = min(numberOfPages - 1, index + radius)
 
@@ -804,6 +849,7 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
     private let playIconView = UIImageView(image: UIImage(systemName: "play.fill"))
 
     private var isCurrentThumbnail = false
+    private var isRegularWidth = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -844,8 +890,8 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
         super.layoutSubviews()
 
         let thumbnailSize = isCurrentThumbnail
-            ? NCMediaViewerThumbnailLayout.selectedThumbnailSize
-            : NCMediaViewerThumbnailLayout.thumbnailSize
+            ? NCMediaViewerThumbnailLayout.selectedThumbnailSize(isRegularWidth: isRegularWidth)
+            : NCMediaViewerThumbnailLayout.thumbnailSize(isRegularWidth: isRegularWidth)
 
         let thumbnailFrame = CGRect(
             x: (contentView.bounds.width - thumbnailSize) / 2,
@@ -862,8 +908,9 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
         playIconView.center = CGPoint(x: thumbnailFrame.midX, y: thumbnailFrame.midY)
     }
 
-    func configure(image: UIImage?, isCurrent: Bool, isVideo: Bool, isAudio: Bool, isMetadataResolved: Bool, shouldShowPlaceholder: Bool, isDeleted: Bool) {
+    func configure(image: UIImage?, isCurrent: Bool, isRegularWidth: Bool, isVideo: Bool, isAudio: Bool, isMetadataResolved: Bool, shouldShowPlaceholder: Bool, isDeleted: Bool) {
         isCurrentThumbnail = isCurrent
+        self.isRegularWidth = isRegularWidth
         imageView.image = isDeleted ? nil : image
         placeholderView.isHidden = !shouldShowPlaceholder
 
@@ -881,8 +928,8 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
             placeholderSymbol = "photo"
         }
         let placeholderPointSize = isCurrent
-            ? NCMediaViewerThumbnailLayout.selectedThumbnailSize * 0.32
-            : NCMediaViewerThumbnailLayout.thumbnailSize * 0.38
+            ? NCMediaViewerThumbnailLayout.selectedThumbnailSize(isRegularWidth: isRegularWidth) * 0.32
+            : NCMediaViewerThumbnailLayout.thumbnailSize(isRegularWidth: isRegularWidth) * 0.38
 
         placeholderView.backgroundColor = UIColor.secondarySystemFill
         placeholderIconView.tintColor = .label

@@ -7,6 +7,7 @@ import SwiftUI
 /// Persistent footer for presented adaptive video. Shares the viewer's thumbnail
 /// model; selection is owned by the presenter so playback stops before changing pages.
 struct NCMediaAdaptivePagingFooterView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject var model: NCMediaViewerModel
     let navigationHeight: CGFloat
     let onSelectPage: (_ index: Int) -> Void
@@ -21,7 +22,7 @@ struct NCMediaAdaptivePagingFooterView: View {
                     NCMediaViewerThumbnailStrip(model: model, onSelectPage: onSelectPage)
                 }
             }
-            .frame(height: NCMediaViewerThumbnail.preferredHeight)
+            .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular))
             .ncAdaptiveThumbnailIsland()
         }
         .padding(NCMediaAdaptiveControlsLayout.spacing)
