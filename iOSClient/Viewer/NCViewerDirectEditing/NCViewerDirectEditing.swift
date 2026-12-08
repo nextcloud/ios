@@ -27,8 +27,32 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
     }
 
     private final class AdaptiveEditorWebView: WKWebView {
+        /// Hide the form accessory bar only while the editor sits above the fold.
+        var hidesInputAccessory = false {
+            didSet {
+                guard hidesInputAccessory != oldValue else { return }
+                reloadInputViewsOfFirstResponder()
+            }
+        }
+
         override var inputAccessoryView: UIView? {
-            nil
+            hidesInputAccessory ? nil : super.inputAccessoryView
+        }
+
+        private func reloadInputViewsOfFirstResponder() {
+            if isFirstResponder {
+                reloadInputViews()
+            } else if let responder = firstResponderInSubviews(of: self) {
+                responder.reloadInputViews()
+            }
+        }
+
+        private func firstResponderInSubviews(of view: UIView) -> UIView? {
+            for subview in view.subviews {
+                if subview.isFirstResponder { return subview }
+                if let found = firstResponderInSubviews(of: subview) { return found }
+            }
+            return nil
         }
     }
 
@@ -160,7 +184,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         webView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 0).isActive = true
         webView.rightAnchor.constraint(equalTo: view.safeAreaLayoutGuide.rightAnchor, constant: 0).isActive = true
         webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor).isActive = true
-        bottomConstraint = webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        bottomConstraint = webView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
         bottomConstraint?.isActive = true
 
         if #available(iOS 27.1, *), usesAdaptiveLayout {
@@ -246,6 +270,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             }
         }
         foldSeparatorView?.isHidden = !(isFolded && didFinishEditorNavigation)
+        (webView as? AdaptiveEditorWebView)?.hidesInputAccessory = isFolded
         requestFoldedTextFocus()
     }
 
@@ -286,8 +311,6 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
 
         tabBarController?.hide()
 
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardDidShow), name: UIResponder.keyboardDidShowNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
         if editor == global.editorCollabora {
             NotificationCenter.default.addObserver(
                 self,
@@ -338,8 +361,6 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             await NCNetworking.shared.transferDispatcher.removeDelegate(self)
         }
 
-        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardDidShowNotification, object: nil)
-        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
         NotificationCenter.default.removeObserver(
             self,
             name: NSNotification.Name(rawValue: global.notificationCenterRichdocumentGrabFocus),
@@ -420,18 +441,6 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
     }
 
     // MARK: - NotificationCenter
-
-    @objc func keyboardDidShow(notification: Notification) {
-        guard let info = notification.userInfo else { return }
-        guard let frameInfo = info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue else { return }
-        let keyboardFrame = frameInfo.cgRectValue
-        let height = keyboardFrame.size.height
-        bottomConstraint?.constant = -height
-    }
-
-    @objc func keyboardWillHide(notification: Notification) {
-        bottomConstraint?.constant = 0
-    }
 
     @objc private func grabRichDocumentsFocus() {
         guard editor == global.editorCollabora else {
