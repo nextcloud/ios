@@ -119,7 +119,7 @@ class NCAccountSettingsModel: ObservableObject, ViewOnAppearHandling {
     func getUserStatus() -> (statusImage: UIImage?, statusImageColor: UIColor, statusMessage: String, descriptionMessage: String) {
         guard let tblAccount,
               let capabilities = NCNetworking.shared.capabilities[tblAccount.account] else {
-            return (UIImage(), .black, "", "")
+            return (nil, .black, "", "")
         }
         if capabilities.userStatusEnabled,
            let tableAccount = database.getTableAccount(predicate: NSPredicate(format: "account == %@", tblAccount.account)) {
@@ -137,28 +137,6 @@ class NCAccountSettingsModel: ObservableObject, ViewOnAppearHandling {
         let groups = database.getAccountGroups(account: tblAccount.account)
         return groups.contains(NCGlobal.shared.groupAdmin)
 #endif
-    }
-
-    /// Function to know the height of "account" data
-    func getTableViewHeight() -> CGFloat {
-        guard let tblAccount,
-              let capabilities = NCNetworking.shared.capabilities[tblAccount.account] else {
-            return 0
-        }
-        var height: CGFloat = capabilities.userStatusEnabled ? 190 : 220
-        if capabilities.userStatusEnabled,
-           let tableAccount = database.getTableAccount(predicate: NSPredicate(format: "account == %@", tblAccount.account)) {
-            if !tableAccount.email.isEmpty { height += 30 }
-            if !tableAccount.phone.isEmpty { height += 30 }
-            if !tableAccount.address.isEmpty { height += 30 }
-        }
-        if height == 190 { height = 170 }
-
-        if tblAccount.urlBase.isInsecureHTTPURL {
-            height += 30
-        }
-
-        return height
     }
 
     /// Function to change account after 1.5 sec of change
