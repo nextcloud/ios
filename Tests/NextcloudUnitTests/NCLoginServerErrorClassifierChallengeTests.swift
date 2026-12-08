@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
-import NextcloudKit
+@testable import NextcloudKit
 import Testing
 @testable import Nextcloud
 
@@ -50,12 +50,27 @@ extension NCClientIdentityKeychainTests {
             #expect(NCLoginServerErrorClassifier.classify(error, serverURL: failingURL) == .clientCertificate)
         }
 
-        @Test("A failed handshake after a certificate was presented is shown without offering http, also after a redirect", arguments: [
+        @Test("A failed handshake after a certificate was presented is a rejection left to the import, also after a redirect", arguments: [
             NSURLErrorSecureConnectionFailed,
             NSURLErrorNetworkConnectionLost
         ])
         func failureAfterCertificate(errorCode: Int) throws {
             let failingURL = try presentCertificate()
+            let error = urlError(errorCode, failingURL: failingURL)
+
+            #expect(error.kind == .clientCertificateRejected)
+            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: serverURL) == .clientCertificate)
+        }
+
+        @Test("A failed handshake with a host that accepted the certificate is shown without offering http, also after a redirect", arguments: [
+            NSURLErrorSecureConnectionFailed,
+            NSURLErrorNetworkConnectionLost
+        ])
+        func failureAfterAcceptedCertificate(errorCode: Int) throws {
+            let failingURL = try presentCertificate()
+
+            NKClientCertificateChallengeLog.shared.recordResponse(url: failingURL, statusCode: 200)
+
             let error = urlError(errorCode, failingURL: failingURL)
 
             #expect(!error.isClientCertificateError)

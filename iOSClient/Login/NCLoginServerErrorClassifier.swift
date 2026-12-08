@@ -57,7 +57,7 @@ enum NCLoginServerErrorClassifier {
             return .generic
         }
 
-        // A TLS 1.3 server rejects a presented certificate after the handshake, which NextcloudKit can't tell from a network failure.
+        // NextcloudKit reports a failed connection to a host that once accepted the presented certificate as a network failure, which http can't fix.
         guard !presentsCertificate((error.error as? URLError)?.failingURL ?? serverURL) else {
             return .generic
         }
