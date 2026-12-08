@@ -20,6 +20,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var widgetOpenTask: Task<Void, Never>?
     private let global = NCGlobal.shared
     private let alreadyMigratedMultiDomains = UserDefaults.standard.bool(forKey: NCGlobal.shared.udMigrationMultiDomains)
+    private static var hasFinishedClientIdentityRemovals = false
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = (scene as? UIWindowScene) else {
@@ -60,6 +61,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         print("-----------------------------------------")
         #endif
 
+        let isFirstLaunch = lastVersion == nil
+
         if lastVersion != versionApp {
             // Suspending Database for blocked the realm access (better be sure 100%)
             isSuspendingDatabaseOperation = true
@@ -68,15 +71,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 isSuspendingDatabaseOperation = false
                 maintenanceMode = false
                 // Start App
-                self.startNextcloud(scene: scene, withActivateSceneForAccount: true)
+                self.startNextcloud(scene: scene, withActivateSceneForAccount: true, isFirstLaunch: isFirstLaunch)
             }))
             window?.makeKeyAndVisible()
         } else {
-            self.startNextcloud(scene: scene, withActivateSceneForAccount: false)
+            self.startNextcloud(scene: scene, withActivateSceneForAccount: false, isFirstLaunch: isFirstLaunch)
         }
     }
 
-    private func startNextcloud(scene: UIScene, withActivateSceneForAccount activateSceneForAccount: Bool) {
+    /// - Parameter isFirstLaunch: Whether the app group has no data yet, as after a new install.
+    private func startNextcloud(scene: UIScene, withActivateSceneForAccount activateSceneForAccount: Bool, isFirstLaunch: Bool) {
         // iOS also connects scenes when it launches the app in the background (background
         // tasks, URLSession events, location). The app stays in background mode then, so
         // upload results are written to the database directly instead of waiting for a flush
@@ -93,6 +97,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if activeTblAccount == nil {
             NCManageDatabase.shared.restoreTableAccountFromFile()
             activeTblAccount = NCManageDatabase.shared.getActiveTableAccount()
+        }
+
+        // Once per launch, as another window may be in the middle of a remote wipe.
+        if !Self.hasFinishedClientIdentityRemovals {
+            Self.hasFinishedClientIdentityRemovals = true
+
+            NCAccount.finishClientIdentityRemovals(accounts: NCManageDatabase.shared.getAllTableAccount().map(\.account))
         }
 
         // Activation singleton
@@ -123,6 +134,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             // NO account found, start with the Login
             //
             NCPreferences().removeAll()
+
+            // Keychain items outlive an uninstall; certificates kept for a signed-out account's server stay.
+            if isFirstLaunch {
+                do {
+                    try NCClientIdentity.store.removeAll()
+                } catch {
+                    nkLog(error: "Removing the client certificates failed: \(error)")
+                }
+            }
+
             passcodeWindow?.hide()
             passcodeWindow = nil
 
@@ -140,9 +161,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                                      withActivateSceneForAccount activateSceneForAccount: Bool) {
         nkLog(debug: "Account active \(activeTblAccount.account)")
 
-        // Networking Certificate
-        NCNetworking.shared.activeAccountCertificate(account: activeTblAccount.account)
-
         Task {
             if let capabilities = await NCManageDatabase.shared.getCapabilities(account: activeTblAccount.account) {
                 // set theming color
@@ -158,16 +176,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Set up networking session for all configured accounts
         for tblAccount in NCManageDatabase.shared.getAllTableAccount() {
             // Append account to NextcloudKit shared session
-            NextcloudKit.shared.appendSession(account: tblAccount.account,
-                                              urlBase: tblAccount.urlBase,
-                                              user: tblAccount.user,
-                                              userId: tblAccount.userId,
-                                              password: NCPreferences().getPassword(account: tblAccount.account),
-                                              userAgent: userAgent,
-                                              httpMaximumConnectionsPerHost: NCBrandOptions.shared.httpMaximumConnectionsPerHost,
-                                              httpMaximumConnectionsPerHostInDownload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInDownload,
-                                              httpMaximumConnectionsPerHostInUpload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInUpload,
-                                              groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
+            NCAccount.appendNextcloudKitSession(for: tblAccount)
 
             // Perform async setup: restore capabilities and ensure file provider domain
             Task {
@@ -211,6 +220,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         passcodeWindow?.hide()
         passcodeWindow = nil
         hidePrivacyProtectionWindow()
+        NCClientCertificateBanner.shared.dismiss(windowScene: windowScene)
         LucidBannerRegistry.shared.remove(for: windowScene)
         lucidBanner = nil
 

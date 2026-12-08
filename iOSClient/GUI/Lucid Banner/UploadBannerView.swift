@@ -14,6 +14,13 @@ func showUploadBanner(windowScene: UIWindowScene?,
           let window = windowScene.resolvedWindow else {
         return (nil, nil)
     }
+
+#if !EXTENSION
+    if NCClientCertificateBanner.shared.isShown(windowScene: windowScene) {
+        return (nil, nil)
+    }
+#endif
+
     let horizontalLayout = horizontalLayoutBanner(bounds: window.bounds,
                                                   safeAreaInsets: window.safeAreaInsets,
                                                   idiom: window.traitCollection.userInterfaceIdiom)

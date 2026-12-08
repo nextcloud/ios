@@ -19,6 +19,10 @@ func showInfoBanner(windowScene: UIWindowScene?,
     }
 
 #if !EXTENSION
+    if NCClientCertificateBanner.shared.isShown(windowScene: windowScene) {
+        return
+    }
+
     if let errorCode,
        let controller = SceneManager.shared.getController(scene: windowScene) {
         if await !ErrorBannerGate.shared.shouldShow(errorCode: errorCode, account: controller.account) {

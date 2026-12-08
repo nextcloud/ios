@@ -25,6 +25,12 @@ extension BackgroundUploadExtension {
             return nil
         }
 
+        // The app uploads for accounts with a client certificate.
+        guard NCClientIdentity.allowsPhotoKitUpload(account: account.account, urlBase: account.urlBase) else {
+            logInfo("Background upload account setup skipped: account \(account.account) uses a client certificate")
+            return nil
+        }
+
         // The extension runs in its own process, so rebuild the in-memory session from shared account data.
         NextcloudKit.shared.appendSession(
             account: account.account,

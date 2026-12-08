@@ -670,24 +670,21 @@ final class NCPreferences: NSObject {
         setPushNotificationDeviceIdentifierSignature(account: account, deviceIdentifierSignature: nil)
     }
 
-    // MARK: - Certificates
+    // MARK: - Client certificate removals
 
-    func setClientCertificate(account: String, p12Data: Data?, p12Password: String?) {
-        var key = "ClientCertificateData" + account
-        keychain[data: key] = p12Data
+    private static let pendingClientIdentityRemovalsKey = "Preferences_PendingClientIdentityRemovals"
 
-        key = "ClientCertificatePassword" + account
-        keychain[key] = p12Password
+    /// Removed accounts whose client certificate binding is still to be removed, with whether to delete the certificate.
+    var pendingClientIdentityRemovals: [String: Bool] {
+        userDefaults.dictionary(forKey: Self.pendingClientIdentityRemovalsKey) as? [String: Bool] ?? [:]
     }
 
-    func getClientCertificate(account: String) -> (p12Data: Data?, p12Password: String?) {
-        var key = "ClientCertificateData" + account
-        let data = try? keychain.getData(key)
+    /// Records a removal to finish at the next launch, or clears it with `nil`.
+    func setPendingClientIdentityRemoval(account: String, deleteIdentity: Bool?) {
+        var removals = pendingClientIdentityRemovals
 
-        key = "ClientCertificatePassword" + account
-        let password = keychain[key]
-
-        return (data, password)
+        removals[account] = deleteIdentity
+        userDefaults.set(removals, forKey: Self.pendingClientIdentityRemovalsKey)
     }
 
     // MARK: - Albums

@@ -12,6 +12,7 @@ import NextcloudKit
 
 final class NCConfigServer: NSObject, UIActionSheetDelegate, URLSessionDelegate {
     let controller: NCMainTabBarController?
+    private var account: String?
     var windowScene: UIWindowScene? {
         SceneManager.shared.getWindowScene(controller: controller)
     }
@@ -22,6 +23,8 @@ final class NCConfigServer: NSObject, UIActionSheetDelegate, URLSessionDelegate 
 
     // Start service
     func startService(url: URL, account: String) {
+        self.account = account
+
         let defaultSessionConfiguration = URLSessionConfiguration.default
         let defaultSession = URLSession(configuration: defaultSessionConfiguration, delegate: self, delegateQueue: .main)
         var urlRequest = URLRequest(url: url)
@@ -42,7 +45,14 @@ final class NCConfigServer: NSObject, UIActionSheetDelegate, URLSessionDelegate 
     }
 
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        NCNetworking.shared.checkTrustedChallenge(session, didReceive: challenge, completionHandler: completionHandler)
+        guard challenge.protectionSpace.authenticationMethod != NSURLAuthenticationMethodServerTrust else {
+            NCNetworking.shared.checkTrustedChallenge(session, didReceive: challenge, completionHandler: completionHandler)
+            return
+        }
+
+        let answer = NCClientIdentity.store.answer(challenge, account: account)
+
+        completionHandler(answer.disposition, answer.credential)
     }
 
     // swiftlint:disable identifier_name

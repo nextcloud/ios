@@ -67,8 +67,6 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
 
     var lastReachability: Bool = true
     var networkReachability: NKTypeReachability?
-    var p12Data: Data?
-    var p12Password: String?
 
     internal var sceneIdentifier: String = ""
     internal var controller: UIViewController?
@@ -113,20 +111,8 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
             completionHandler(.performDefaultHandling, nil)
         }
 #else
-        if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate {
-            if let p12Data = self.p12Data,
-               let cert = (p12Data, self.p12Password) as? UserCertificate,
-               let pkcs12 = try? PKCS12(pkcs12Data: cert.data, password: cert.password, onIncorrectPassword: {
-                   nkLog(error: "The client certificate password is incorrect.")
-               }) {
-                let creds = PKCS12.urlCredential(for: pkcs12)
-                completionHandler(URLSession.AuthChallengeDisposition.useCredential, creds)
-            } else {
-                completionHandler(URLSession.AuthChallengeDisposition.cancelAuthenticationChallenge, nil)
-            }
-        } else {
-            self.checkTrustedChallenge(session, didReceive: challenge, completionHandler: completionHandler)
-        }
+        // Client certificate challenges are answered by NextcloudKit from NCClientIdentity.store.
+        self.checkTrustedChallenge(session, didReceive: challenge, completionHandler: completionHandler)
 #endif
     }
 
@@ -200,7 +186,6 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
 
         let directoryCertificate = utilityFileSystem.directoryCertificates
         let host = protectionSpace.host
-        let certificateSavedPath = (directoryCertificate as NSString).appendingPathComponent("\(host).der")
 
         guard let trust = protectionSpace.serverTrust,
               let certificates = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
@@ -213,25 +198,11 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
         DispatchQueue.global(qos: .utility).async {
             self.saveX509Certificate(certificate, host: host, directoryCertificate: directoryCertificate)
 
-            let isServerTrusted = SecTrustEvaluateWithError(trust, nil)
-            let certificateCopyData = SecCertificateCopyData(certificate)
-            let data = CFDataGetBytePtr(certificateCopyData)
-            let size = CFDataGetLength(certificateCopyData)
-            let certificateData = Data(bytes: data!, count: size)
-
+            // Kept for the trust prompt, which saves it as the host's trusted certificate.
             let tmpPath = (directoryCertificate as NSString).appendingPathComponent("\(host).tmp")
-            try? certificateData.write(to: URL(fileURLWithPath: tmpPath), options: .atomic)
+            try? (SecCertificateCopyData(certificate) as Data).write(to: URL(fileURLWithPath: tmpPath), options: .atomic)
 
-            let trustStatus: NCServerCertificateTrustStatus
-
-            if isServerTrusted {
-                trustStatus = .systemTrusted
-            } else if let savedData = try? Data(contentsOf: URL(fileURLWithPath: certificateSavedPath)),
-                      savedData == certificateData {
-                trustStatus = .userTrusted
-            } else {
-                trustStatus = .untrusted
-            }
+            let trustStatus = NCServerTrust.status(of: trust, host: host, directory: directoryCertificate)
 
             self.setCertificateTrustStatus(trustStatus, for: host)
 
@@ -286,10 +257,6 @@ class NCNetworking: @unchecked Sendable, NextcloudKitDelegate {
         }
 
         BIO_free(mem)
-    }
-
-    func activeAccountCertificate(account: String) {
-        (self.p12Data, self.p12Password) = NCPreferences().getClientCertificate(account: account)
     }
 #endif
 

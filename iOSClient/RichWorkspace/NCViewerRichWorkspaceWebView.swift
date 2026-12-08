@@ -14,6 +14,10 @@ class NCViewerRichWorkspaceWebView: UIViewController, WKNavigationDelegate, WKSc
     var controller: NCMainTabBarController?
     var url: String = ""
 
+    private var account: String? {
+        metadata?.account ?? controller?.account
+    }
+
     // MARK: - View Life Cycle
 
     override func viewDidLoad() {
@@ -22,7 +26,13 @@ class NCViewerRichWorkspaceWebView: UIViewController, WKNavigationDelegate, WKSc
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardDidShow), name: UIResponder.keyboardDidShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
 
-        var request = URLRequest(url: URL(string: url)!)
+        let link = URL(string: url)!
+
+        if let account {
+            NCClientIdentity.store.allowEditorHosts(of: link, capabilities: NCNetworking.shared.capabilities[account], forAccount: account)
+        }
+
+        var request = URLRequest(url: link)
         request.addValue("true", forHTTPHeaderField: "OCS-APIRequest")
         let language = NSLocale.preferredLanguages[0] as String
         request.addValue(language, forHTTPHeaderField: "Accept-Language")
@@ -94,12 +104,13 @@ class NCViewerRichWorkspaceWebView: UIViewController, WKNavigationDelegate, WKSc
     // MARK: -
 
     public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let account = self.account
+
         DispatchQueue.global().async {
-            if let serverTrust = challenge.protectionSpace.serverTrust {
-                completionHandler(Foundation.URLSession.AuthChallengeDisposition.useCredential, URLCredential(trust: serverTrust))
-            } else {
-                completionHandler(URLSession.AuthChallengeDisposition.useCredential, nil)
-            }
+            // Editors trust every server certificate, including self-signed document servers.
+            let answer = NCClientIdentity.store.answer(challenge, account: account) { _, _ in true }
+
+            completionHandler(answer.disposition, answer.credential)
         }
     }
 

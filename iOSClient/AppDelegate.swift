@@ -62,8 +62,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
         // Setup Networking
         //
-        NextcloudKit.shared.setup(groupIdentifier: NCBrandOptions.shared.capabilitiesGroup,
-                                  delegate: NCNetworking.shared)
+        NCClientIdentity.setupNextcloudKit(delegate: NCNetworking.shared)
         NCNetworking.shared.setupTransferDelegate()
 
         NextcloudKit.configureLogger(
@@ -157,6 +156,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         nkLog(debug: "Handle events For background URLSession: \(identifier)")
 
         NCManageDatabase.shared.openRealmBackground()
+
+        // On a launch for transfers alone the scene connects late or never, so create the session that receives their events here.
+        let tblAccounts = NCManageDatabase.shared.getAllTableAccount()
+
+        if let account = NCAccount.account(forBackgroundSessionIdentifier: identifier, among: tblAccounts.map(\.account)),
+           let tblAccount = tblAccounts.first(where: { $0.account == account }) {
+            NCAccount.appendNextcloudKitSession(for: tblAccount)
+        }
 
         backgroundSessionCompletionHandler = completionHandler
     }
@@ -304,6 +311,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         utilityFileSystem.removeTemporaryDirectory()
 
         NCPreferences().removeAll()
+
+        do {
+            try NCClientIdentity.store.removeAll()
+        } catch {
+            nkLog(error: "Removing the client certificates failed: \(error)")
+        }
 
 #if DEBUG
         // Let UI tests observe the completed reset before terminating the process themselves.

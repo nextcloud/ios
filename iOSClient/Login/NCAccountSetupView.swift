@@ -26,8 +26,8 @@ struct NCAccountSetupView: View {
                                   brandImage: Image("logo"),
                                   sharedAccounts: model.sharedAccounts,
                                   userAgent: userAgent,
-                                  configuration: model.configuration) { host, name, password in
-                    try await model.addAccount(host: host, user: name, password: password)
+                                  configuration: model.configuration) { host, name, password, context in
+                    try await model.addAccount(host: host, user: name, password: password, clientIdentityFingerprint: context.clientIdentityFingerprint)
                 }
                 .onAppear {
                     model.loginDidAppear()
@@ -67,6 +67,13 @@ struct NCAccountSetupView: View {
                 model.certificateDetailsDidClose()
             }
         }
+        .sheet(isPresented: $model.isPresentingClientCertificateImport) {
+            model.clientCertificateImportDidClose()
+        } content: {
+            ClientCertificateImportView(store: NCClientIdentity.store, serverURL: model.clientCertificateServerURL, reason: model.clientCertificateImportReason) { identity in
+                model.clientCertificateImported(identity)
+            }
+        }
         .onAppear {
             // Turns to portrait right away when shown over the files in landscape.
             model.presenter?.setNeedsUpdateOfSupportedInterfaceOrientations()
@@ -74,6 +81,12 @@ struct NCAccountSetupView: View {
         .onDisappear {
             // A login must not wait for a prompt of a setup that is gone.
             model.answer(false)
+            model.clientCertificateImportDidClose()
+
+            // The login page covers the setup full screen, which also ends up here.
+            if model.presenter?.isBeingDismissed == true || model.presenter?.presentingViewController == nil {
+                model.onClose?()
+            }
         }
     }
 
@@ -102,9 +115,13 @@ struct NCAccountSetupView: View {
     }
 
     /// The setup in a full screen controller, for the root of a window or to present on the tab bar.
-    /// - Parameter controller: The tab bar to present the setup on.
-    static func viewController(controller: NCMainTabBarController? = nil) -> UIViewController {
+    /// - Parameters:
+    ///   - controller: The tab bar to present the setup on.
+    ///   - onClose: Runs when the setup goes away, whether or not it added an account.
+    static func viewController(controller: NCMainTabBarController? = nil, onClose: (() -> Void)? = nil) -> UIViewController {
         let model = NCAccountSetupModel(controller: controller)
+
+        model.onClose = onClose
         let viewController = UIHostingController(rootView: NCAccountSetupView(model: model))
 
         viewController.modalPresentationStyle = .fullScreen

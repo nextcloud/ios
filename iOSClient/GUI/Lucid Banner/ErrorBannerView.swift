@@ -14,6 +14,14 @@ func showErrorBanner(windowScene: UIWindowScene?,
 
     nkLog(error: "Error shown for \(context): \(error.logDescription)")
 
+#if !EXTENSION
+    // Login offers the import itself; elsewhere the error repeats with every request until a certificate is fixed.
+    if error.isClientCertificateError, context != .login {
+        NCClientCertificateBanner.shared.show(windowScene: windowScene, error: error)
+        return
+    }
+#endif
+
     await showErrorBanner(windowScene: windowScene,
                           title: context.failureTitle ?? "_error_",
                           text: text,
@@ -32,6 +40,10 @@ func showErrorBanner(windowScene: UIWindowScene?,
     }
 
 #if !EXTENSION
+    if NCClientCertificateBanner.shared.isShown(windowScene: windowScene) {
+        return
+    }
+
     if let errorCode,
        let controller = SceneManager.shared.getController(scene: windowScene) {
         if await !ErrorBannerGate.shared.shouldShow(errorCode: errorCode, account: controller.account) {
@@ -46,6 +58,12 @@ func showErrorBanner(windowScene: UIWindowScene?,
                                                   idiom: window.traitCollection.userInterfaceIdiom)
 
     try? await Task.sleep(for: .seconds(0.5))
+
+#if !EXTENSION
+    if NCClientCertificateBanner.shared.isShown(windowScene: windowScene) {
+        return
+    }
+#endif
 
     let payload = LucidBannerPayload(
         title: NSLocalizedString(title, comment: ""),
@@ -75,8 +93,9 @@ func showErrorBanner(windowScene: UIWindowScene?,
 
 // MARK: - SwiftUI
 
-struct ErrorBannerView: View {
+struct ErrorBannerView<Actions: View>: View {
     @ObservedObject var state: LucidBannerState
+    @ViewBuilder var actions: Actions
 
     var body: some View {
         let showTitle = !(state.payload.title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
@@ -117,11 +136,21 @@ struct ErrorBannerView: View {
                         }
                     }
                 }
+
+                if Actions.self != EmptyView.self {
+                    actions
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+extension ErrorBannerView where Actions == EmptyView {
+    init(state: LucidBannerState) {
+        self.init(state: state) { EmptyView() }
     }
 }
 

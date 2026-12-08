@@ -82,7 +82,7 @@ class FileProviderData: NSObject {
         nkLog(start: "Start File Provider session " + version + " (File Provider Extension) with account: \(matchAccount.account)")
 
         // NextcloudKit Session
-        NextcloudKit.shared.setup(groupIdentifier: NCBrandOptions.shared.capabilitiesGroup, delegate: NCNetworking.shared)
+        NCClientIdentity.setupNextcloudKit(delegate: NCNetworking.shared)
         NextcloudKit.shared.appendSession(account: matchAccount.account,
                                           urlBase: matchAccount.urlBase,
                                           user: matchAccount.user,

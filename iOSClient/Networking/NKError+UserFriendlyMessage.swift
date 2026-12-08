@@ -49,6 +49,13 @@ extension NKError {
         case (.login, .notFound):
             return NSLocalizedString("_error_login_server_not_found_", comment: "")
 
+        // The login offers the import itself; elsewhere the certificate is managed in the account settings.
+        case (_, .clientCertificateRequired) where context != .login:
+            return NSLocalizedString("_error_client_certificate_required_", comment: "")
+
+        case (_, .clientCertificateRejected) where context != .login:
+            return NSLocalizedString("_error_client_certificate_rejected_", comment: "")
+
         default:
             return nil
         }

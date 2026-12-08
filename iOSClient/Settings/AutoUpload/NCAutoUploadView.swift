@@ -450,7 +450,10 @@ struct NCAutoUploadView: View {
                let capabilities = NCNetworking.shared.capabilities[model.session.account],
                NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v35) {
                 Section(content: {
-                    Toggle(isOn: $model.backgroundUploadExtensionEnabled) {
+                    Toggle(isOn: Binding(
+                        get: { model.backgroundUploadExtensionEnabled && model.allowsPhotoKitUpload },
+                        set: { model.backgroundUploadExtensionEnabled = $0 }
+                    )) {
                         HStack(spacing: 12) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.icon())
@@ -472,13 +475,22 @@ struct NCAutoUploadView: View {
                     .onChange(of: model.backgroundUploadExtensionEnabled) { _, newValue in
                         model.handleBackgroundUploadExtensionChange(newValue: newValue)
                     }
-                    .disabled(areSettingsDisabled)
-                    .opacity(areSettingsDisabled ? 0.5 : 1)
+                    .disabled(areSettingsDisabled || !model.allowsPhotoKitUpload)
+                    .opacity(areSettingsDisabled || !model.allowsPhotoKitUpload ? 0.5 : 1)
                 }, header: {
                     Text(NSLocalizedString("_experimental_", comment: ""))
                         .font(.headline)
                 }, footer: {
                     VStack(alignment: .leading, spacing: 12) {
+                        if !model.allowsPhotoKitUpload {
+                            Label(
+                                NSLocalizedString("_background_upload_extension_client_certificate_", comment: ""),
+                                systemImage: "lock.trianglebadge.exclamationmark"
+                            )
+                            .font(.footnote.bold())
+                            .foregroundStyle(.orange)
+                        }
+
                         Text(NSLocalizedString("_background_upload_extension_footer_", comment: ""))
                             .font(.footnote)
 

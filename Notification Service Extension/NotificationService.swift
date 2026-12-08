@@ -82,7 +82,7 @@ class NotificationService: UNNotificationServiceExtension {
         }
 
         // NextcloudKit Session
-        NextcloudKit.shared.setup(groupIdentifier: NCBrandOptions.shared.capabilitiesGroup, delegate: NCNetworking.shared)
+        NCClientIdentity.setupNextcloudKit(delegate: NCNetworking.shared)
         NextcloudKit.shared.appendSession(account: tblAccount.account,
                                           urlBase: tblAccount.urlBase,
                                           user: tblAccount.user,

@@ -81,4 +81,18 @@ struct NCAccountSetupModelTests {
         #expect(model.isPresentingCertificatePrompt == false)
         #expect(model.isPresentingInsecureConnectionPrompt == false)
     }
+
+    @Test("A client certificate error is shown, never retried over http", arguments: [NKError.Kind.clientCertificateRequired, .clientCertificateRejected])
+    func clientCertificateErrorsAreShown(kind: NKError.Kind) async {
+        let model = NCAccountSetupModel(controller: nil)
+        let error = NKError(errorCode: NSURLErrorSecureConnectionFailed, kind: kind)
+
+        guard case .presentError = await model.recover(from: error, serverURL: serverURL) else {
+            Issue.record("The error must be shown.")
+            return
+        }
+
+        #expect(model.isPresentingCertificatePrompt == false)
+        #expect(model.isPresentingInsecureConnectionPrompt == false)
+    }
 }
