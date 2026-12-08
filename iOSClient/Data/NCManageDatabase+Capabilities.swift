@@ -58,13 +58,6 @@ extension NCManageDatabase {
         }
     }
 
-    /// The raw JSON capabilities stored for the account, for values NextcloudKit doesn't parse.
-    func getDataCapabilities(account: String) -> Data? {
-        core.performRealmRead { realm in
-            realm.object(ofType: tableCapabilities.self, forPrimaryKey: account)?.capabilities
-        }
-    }
-
     /// Applies cached server and Direct Editing capabilities for an account.
     ///
     /// The standard capabilities response includes Richdocuments legacy capabilities. The separately

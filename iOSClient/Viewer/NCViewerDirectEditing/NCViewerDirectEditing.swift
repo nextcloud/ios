@@ -193,7 +193,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         }
 
         if let url = URL(string: link) {
-            NCClientIdentity.allowEditorHosts(of: url, capabilities: database.getDataCapabilities(account: metadata.account), account: metadata.account, urlBase: session.urlBase)
+            NCClientIdentity.store.allowEditorHosts(of: url, capabilities: NCNetworking.shared.capabilities[metadata.account], forAccount: metadata.account)
 
             var request = URLRequest(url: url)
             request.addValue("true", forHTTPHeaderField: "OCS-APIRequest")

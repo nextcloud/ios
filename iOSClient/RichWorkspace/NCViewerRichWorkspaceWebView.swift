@@ -29,10 +29,7 @@ class NCViewerRichWorkspaceWebView: UIViewController, WKNavigationDelegate, WKSc
         let link = URL(string: url)!
 
         if let account {
-            NCClientIdentity.allowEditorHosts(of: link,
-                                              capabilities: NCManageDatabase.shared.getDataCapabilities(account: account),
-                                              account: account,
-                                              urlBase: NCSession.shared.getSession(account: account).urlBase)
+            NCClientIdentity.store.allowEditorHosts(of: link, capabilities: NCNetworking.shared.capabilities[account], forAccount: account)
         }
 
         var request = URLRequest(url: link)
