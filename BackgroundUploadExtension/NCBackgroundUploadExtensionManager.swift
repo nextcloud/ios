@@ -33,10 +33,9 @@ final class NCBackgroundUploadExtensionManager {
         case ineligible
     }
 
-    /// Checks whether app settings, account state, device authorization and server version allow delegation, without changing the PhotoKit extension state.
+    /// Checks whether account state, device authorization and server version allow delegation, without changing the PhotoKit extension state.
     private func eligibility() async -> Eligibility {
-        guard NCPreferences().shouldUseBackgroundUploadExtension,
-              let account = await database.getTableAccountAsync(predicate: NSPredicate(format: "autoUploadStart == true")) else {
+        guard let account = await database.getTableAccountAsync(predicate: NSPredicate(format: "autoUploadStart == true")) else {
             return .ineligible
         }
 
