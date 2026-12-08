@@ -58,7 +58,7 @@ enum NCLoginServerErrorClassifier {
         }
 
         // NextcloudKit reports a failed connection to a host that once accepted the presented certificate as a network failure, which http can't fix.
-        guard !presentsCertificate((error.error as? URLError)?.failingURL ?? serverURL) else {
+        guard !presentsCertificate(error.failingURL ?? serverURL) else {
             return .generic
         }
 
