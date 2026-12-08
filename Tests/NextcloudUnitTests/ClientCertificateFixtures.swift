@@ -35,6 +35,11 @@ enum ClientCertificateFixtures {
         data(renewedBase64)
     }
 
+    /// ``legacy`` without a password, as older versions stored it when the user entered none.
+    static var passwordless: Data {
+        data(passwordlessBase64)
+    }
+
     static var readsModernFormat: Bool {
         if #available(iOS 18, *) {
             return true
@@ -168,5 +173,44 @@ enum ClientCertificateFixtures {
         FHDS2OLWWGD8xvxaMQ1quZxzxX8DMCUGCSqGSIb3DQEJFDEYHhYAVABlAHMAdAAgAEMAbABpAGUA
         bgB0MDkwITAJBgUrDgMCGgUABBRvLlMh+Md50ejMSCDNrRfh04XeIAQQkZsXyybREFjwo7jyKiZX
         dAICCAA=
+        """
+
+    private static let passwordlessBase64 = """
+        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
         """
 }

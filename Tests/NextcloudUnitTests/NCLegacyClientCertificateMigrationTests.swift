@@ -36,6 +36,16 @@ extension NCClientIdentityKeychainTests {
             #expect(try legacyItemsAreGone(for: account))
         }
 
+        @Test("A certificate stored without a password opens with an empty one")
+        func migratesCertificateWithoutPassword() throws {
+            let account = try legacyAccount(data: ClientCertificateFixtures.passwordless, password: nil)
+
+            NCLegacyClientCertificateMigration.migrate([account], store: store, preferences: preferences)
+
+            #expect(store.identity(forAccount: account.account)?.fingerprint == ClientCertificateFixtures.fingerprint)
+            #expect(try legacyItemsAreGone(for: account))
+        }
+
         @Test("A certificate that can't be opened is kept for the next launch", arguments: ["wrong", nil] as [String?])
         func keepsUnreadableCertificate(password: String?) throws {
             let account = try legacyAccount(password: password)
@@ -99,19 +109,19 @@ extension NCClientIdentityKeychainTests {
         }
 
         /// An account on its own host, with a subpath, and the legacy items older versions stored for it.
-        private func legacyAccount(password: String?) throws -> NCLegacyClientCertificateMigration.Account {
+        private func legacyAccount(data: Data = ClientCertificateFixtures.legacy, password: String?) throws -> NCLegacyClientCertificateMigration.Account {
             let urlBase = "https://\(UUID().uuidString.lowercased()).example.com/nextcloud"
             let account = NCLegacyClientCertificateMigration.Account(account: "admin \(urlBase)", urlBase: urlBase)
 
-            try seedLegacyCertificate(for: account, password: password)
+            try seedLegacyCertificate(for: account, data: data, password: password)
 
             return account
         }
 
-        private func seedLegacyCertificate(for account: NCLegacyClientCertificateMigration.Account, password: String?) throws {
+        private func seedLegacyCertificate(for account: NCLegacyClientCertificateMigration.Account, data: Data = ClientCertificateFixtures.legacy, password: String?) throws {
             accounts.append(account)
 
-            try preferences.keychain.set(ClientCertificateFixtures.legacy, key: "ClientCertificateData" + account.account)
+            try preferences.keychain.set(data, key: "ClientCertificateData" + account.account)
 
             if let password {
                 try preferences.keychain.set(password, key: "ClientCertificatePassword" + account.account)
