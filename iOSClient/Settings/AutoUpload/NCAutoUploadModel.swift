@@ -49,7 +49,8 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
     private let locationExplanationShownKey = "locationExplanationShown"
     /// Whether the experimental PhotoKit background upload extension is enabled.
     @Published var backgroundUploadExtensionEnabled: Bool = false
-    private var presentsClientCertificate = false
+    /// PhotoKit upload jobs can't present a client certificate.
+    @Published private(set) var presentsClientCertificate = false
 
     /// Legacy controls remain available when PhotoKit is disabled or unsupported for this account.
     var usesPhotoKitAutoUpload: Bool {

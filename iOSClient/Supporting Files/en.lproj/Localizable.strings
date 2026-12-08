@@ -484,6 +484,7 @@
 "_client_certificate_access_refused_" = "Access refused";
 "_client_certificate_access_refused_add_message_" = "This server may need a client certificate. If your administrator gave you one, import it.";
 "_client_certificate_access_refused_replace_message_" = "This server may need a different client certificate. If your administrator gave you a new one, replace it.";
+"_background_upload_extension_client_certificate_" = "Not available for this account: its server requires a client certificate, which PhotoKit background uploads can't present. Auto Upload uses the app instead.";
 "_save_as_scan_"            = "Save as scan";
 "_save_changes_"            = "Save changes?";
 "_modify_"                  = "Modify";
