@@ -154,14 +154,17 @@ final class NCMediaViewerLoader: NCMediaViewerLoading, Sendable {
         try await downloadOriginal(for: metadata, isLivePhoto: false, onDownloadStarted: onDownloadStarted)
     }
 
-    /// Uses the same direct download link as video playback. AVPlayer cannot use a certificate
-    /// the user trusted manually, so those servers keep downloading the file first.
+    /// Uses the same direct download link as video playback. AVPlayer can't use a certificate
+    /// the user trusted manually or a client certificate, so those servers keep downloading the file first.
     func streamingURL(for metadata: NCMediaViewerItem) async -> URL? {
         let result = await NCVideoURLResolver().getVideoURL(metadata: metadata, isLocal: false)
         guard result.error == .success, let url = result.url else { return nil }
 
         let hosts = [url.host, URL(string: metadata.urlBase)?.host].compactMap { $0 }
         guard !hosts.contains(where: { NCNetworking.shared.requiresUserTrustedCertificate(for: $0) }) else { return nil }
+
+        guard NCClientIdentity.store.identity(for: url, account: metadata.account) == nil else { return nil }
+
         return url
     }
 
