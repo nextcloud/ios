@@ -16,7 +16,7 @@ func showUploadBanner(windowScene: UIWindowScene?,
     }
 
 #if !EXTENSION
-    if isClientCertificateBannerShown(windowScene: windowScene) {
+    if NCClientCertificateBanner.shared.isShown(windowScene: windowScene) {
         return (nil, nil)
     }
 #endif

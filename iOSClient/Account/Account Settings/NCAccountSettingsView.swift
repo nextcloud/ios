@@ -295,13 +295,13 @@ struct NCAccountSettingsView: View {
                 presentationMode.wrappedValue.dismiss()
             }
         }
-        // The certificate banner blocks touches, so it waits until these settings close.
+        // The certificate banner would cover these settings, so it waits until they close.
         .onAppear {
-            beginClientCertificateFix(windowScene: SceneManager.shared.getWindowScene(controller: model.controller))
+            NCClientCertificateBanner.shared.beginFix(windowScene: SceneManager.shared.getWindowScene(controller: model.controller))
         }
         .onDisappear {
             if let account = model.controller?.account {
-                endClientCertificateFix(windowScene: SceneManager.shared.getWindowScene(controller: model.controller), account: account)
+                NCClientCertificateBanner.shared.endFix(windowScene: SceneManager.shared.getWindowScene(controller: model.controller), account: account)
             }
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {

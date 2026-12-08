@@ -33,26 +33,44 @@ struct NCClientCertificateBannerTests {
     }
 
     @Test("A certificate error blocks the app every time")
+    @MainActor
     func certificateErrorBlocks() {
+        let banner = NCClientCertificateBanner()
         let account = "admin https://cloud.example.com"
 
-        #expect(clientCertificateBannerBlocks(for: Self.required, account: account, refusedAccounts: []) == true)
-        #expect(clientCertificateBannerBlocks(for: Self.rejected, account: account, refusedAccounts: [account]) == true)
+        #expect(banner.willShow(for: Self.required, account: account) == true)
+        #expect(banner.willShow(for: Self.rejected, account: account) == true)
+        #expect(banner.willShow(for: Self.required, account: account) == true)
     }
 
     @Test("A 403 can be dismissed and shows once per account in a launch")
+    @MainActor
     func forbiddenShowsOncePerAccount() {
+        let banner = NCClientCertificateBanner()
         let account = "admin https://cloud.example.com"
 
-        #expect(clientCertificateBannerBlocks(for: Self.forbidden, account: account, refusedAccounts: []) == false)
-        #expect(clientCertificateBannerBlocks(for: Self.forbidden, account: account, refusedAccounts: [account]) == nil)
-        #expect(clientCertificateBannerBlocks(for: Self.forbidden, account: account, refusedAccounts: ["admin https://other.example.com"]) == false)
+        #expect(banner.blocks(for: Self.forbidden, account: account) == false)
+        #expect(banner.willShow(for: Self.forbidden, account: account) == false)
+        #expect(banner.blocks(for: Self.forbidden, account: account) == nil)
+        #expect(banner.willShow(for: Self.forbidden, account: account) == nil)
+        #expect(banner.willShow(for: Self.forbidden, account: "admin https://other.example.com") == false)
+    }
+
+    @Test("A refused account still gets the blocking banner for a certificate error")
+    @MainActor
+    func certificateErrorAfterRefusal() {
+        let banner = NCClientCertificateBanner()
+        let account = "admin https://cloud.example.com"
+
+        _ = banner.willShow(for: Self.forbidden, account: account)
+
+        #expect(banner.willShow(for: Self.required, account: account) == true)
     }
 
     @Test("A missing or rejected certificate says so, whether or not the account has one", arguments: [true, false])
     func certificateErrorText(hasCertificate: Bool) {
-        let requiredText = clientCertificateBannerText(for: Self.required, hasCertificate: hasCertificate)
-        let rejectedText = clientCertificateBannerText(for: Self.rejected, hasCertificate: hasCertificate)
+        let requiredText = NCClientCertificateBanner.text(for: Self.required, hasCertificate: hasCertificate)
+        let rejectedText = NCClientCertificateBanner.text(for: Self.rejected, hasCertificate: hasCertificate)
 
         #expect(requiredText.title == "_client_certificate_required_")
         #expect(requiredText.message == "_client_certificate_required_message_")
@@ -62,8 +80,8 @@ struct NCClientCertificateBannerTests {
 
     @Test("A 403 only suggests a certificate, to replace or to add")
     func forbiddenText() {
-        let withCertificate = clientCertificateBannerText(for: Self.forbidden, hasCertificate: true)
-        let withoutCertificate = clientCertificateBannerText(for: Self.forbidden, hasCertificate: false)
+        let withCertificate = NCClientCertificateBanner.text(for: Self.forbidden, hasCertificate: true)
+        let withoutCertificate = NCClientCertificateBanner.text(for: Self.forbidden, hasCertificate: false)
 
         #expect(withCertificate.title == "_client_certificate_access_refused_")
         #expect(withCertificate.message == "_client_certificate_access_refused_replace_message_")

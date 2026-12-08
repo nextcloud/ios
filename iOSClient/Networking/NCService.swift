@@ -59,7 +59,7 @@ class NCService: NSObject {
         }
 
         // A banner left by the previously active account doesn't apply to this one.
-        await dismissClientCertificateBanner(windowScene: windowScene, keepingAccount: account)
+        await NCClientCertificateBanner.shared.dismiss(windowScene: windowScene, keepingAccount: account)
 
         let resultServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl)
 
@@ -94,7 +94,7 @@ class NCService: NSObject {
             // Keep the name shown in the Files app in step with the profile (display name, e-mail)
             try? await FileProviderDomain().ensureDomainRegistered(account: resultUserProfile.account)
 
-            await dismissClientCertificateBanner(windowScene: windowScene, onlyAccount: account)
+            await NCClientCertificateBanner.shared.dismiss(windowScene: windowScene, onlyAccount: account)
 
             return true
         } else {
@@ -111,7 +111,7 @@ class NCService: NSObject {
 
         nkLog(error: "Client certificate error for \(account): \(error.logDescription)")
 
-        showClientCertificateBanner(windowScene: windowScene, account: account, error: error)
+        NCClientCertificateBanner.shared.show(windowScene: windowScene, account: account, error: error)
     }
 
     /// - Parameter isServerStatus: Nextcloud never answers `status.php` with 403, so there it comes from a proxy that may want a certificate, e.g. Cloudflare.
