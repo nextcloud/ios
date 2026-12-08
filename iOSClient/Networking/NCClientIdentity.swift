@@ -17,11 +17,11 @@ enum NCClientIdentity {
                                   clientIdentityStore: store)
     }
 
-    /// Whether NextcloudKit presents a client certificate to the account's server.
-    static func presentsCertificate(account: String, urlBase: String, store: NKClientIdentityStore = NCClientIdentity.store) -> Bool {
-        guard let url = URL(string: urlBase) else { return false }
+    /// Whether the account may upload through PhotoKit jobs, which can't present a client certificate.
+    static func allowsPhotoKitUpload(account: String, urlBase: String, store: NKClientIdentityStore = NCClientIdentity.store) -> Bool {
+        guard let url = URL(string: urlBase) else { return true }
 
-        return store.identity(for: url, account: account) != nil
+        return store.identity(for: url, account: account) == nil
     }
 
     /// Also presents the account's identity to the editor at `link` and to the document servers in the raw `capabilities`, when hosted elsewhere.

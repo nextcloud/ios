@@ -451,7 +451,7 @@ struct NCAutoUploadView: View {
                NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v35) {
                 Section(content: {
                     Toggle(isOn: Binding(
-                        get: { model.backgroundUploadExtensionEnabled && !model.presentsClientCertificate },
+                        get: { model.backgroundUploadExtensionEnabled && model.allowsPhotoKitUpload },
                         set: { model.backgroundUploadExtensionEnabled = $0 }
                     )) {
                         HStack(spacing: 12) {
@@ -475,14 +475,14 @@ struct NCAutoUploadView: View {
                     .onChange(of: model.backgroundUploadExtensionEnabled) { _, newValue in
                         model.handleBackgroundUploadExtensionChange(newValue: newValue)
                     }
-                    .disabled(areSettingsDisabled || model.presentsClientCertificate)
-                    .opacity(areSettingsDisabled || model.presentsClientCertificate ? 0.5 : 1)
+                    .disabled(areSettingsDisabled || !model.allowsPhotoKitUpload)
+                    .opacity(areSettingsDisabled || !model.allowsPhotoKitUpload ? 0.5 : 1)
                 }, header: {
                     Text(NSLocalizedString("_experimental_", comment: ""))
                         .font(.headline)
                 }, footer: {
                     VStack(alignment: .leading, spacing: 12) {
-                        if model.presentsClientCertificate {
+                        if !model.allowsPhotoKitUpload {
                             Label(
                                 NSLocalizedString("_background_upload_extension_client_certificate_", comment: ""),
                                 systemImage: "lock.trianglebadge.exclamationmark"
