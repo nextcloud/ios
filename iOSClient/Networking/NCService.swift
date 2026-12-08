@@ -105,14 +105,18 @@ class NCService: NSObject {
     }
 
     /// These are the first requests when the app opens or the account changes, so a missing or refused certificate shows here before any transfer fails.
-    /// - Parameter isServerStatus: Nextcloud never answers `status.php` with 403, so there it comes from a proxy that may want a certificate, e.g. Cloudflare.
     @MainActor
     private func showClientCertificateBannerIfNeeded(for error: NKError, account: String, windowScene: UIWindowScene?, isServerStatus: Bool) {
-        guard error.isClientCertificateError || (isServerStatus && error.kind == .forbidden) else { return }
+        guard Self.showsClientCertificateBanner(for: error, isServerStatus: isServerStatus) else { return }
 
         nkLog(error: "Client certificate error for \(account): \(error.logDescription)")
 
         showClientCertificateBanner(windowScene: windowScene, account: account, error: error)
+    }
+
+    /// - Parameter isServerStatus: Nextcloud never answers `status.php` with 403, so there it comes from a proxy that may want a certificate, e.g. Cloudflare.
+    static func showsClientCertificateBanner(for error: NKError, isServerStatus: Bool) -> Bool {
+        error.isClientCertificateError || (isServerStatus && error.kind == .forbidden)
     }
 
     private func getAvatar(account: String) async {

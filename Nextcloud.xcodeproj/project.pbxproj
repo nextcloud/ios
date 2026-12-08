@@ -1083,6 +1083,7 @@
 		AC67D431711D7BE48CB1F798 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
 		ADB881ACC6D0CDCA04252EA9 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
 		B7C9EAFDE1AE7222586E98DA /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
+		B8D231C88251BE61A7B265DD /* NCClientCertificateBannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1640051B21237CFE279A45 /* NCClientCertificateBannerTests.swift */; };
 		7A6A742C93132F9C3AEDFB62 /* NCLegacyClientCertificateMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A1E01050494E38F8C9BF583 /* NCLegacyClientCertificateMigration.swift */; };
 		971544FBB31C5AFB027DD93D /* NCServerTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F6029196B8BEE54B7B59259 /* NCServerTrust.swift */; };
 		DD70F4191C8AEAC7EB72399F /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
@@ -1328,6 +1329,7 @@
 		2C33C47F23E2C475005F963B /* Notification Service Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Notification Service Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2C33C48123E2C475005F963B /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		2C33C48A23E2CC26005F963B /* Notification_Service_Extension-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Notification_Service_Extension-Bridging-Header.h"; sourceTree = "<group>"; };
+		2D1640051B21237CFE279A45 /* NCClientCertificateBannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientCertificateBannerTests.swift; sourceTree = "<group>"; };
 		320C20803A58DAF7575440A8 /* NKErrorUserFriendlyMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NKErrorUserFriendlyMessageTests.swift; sourceTree = "<group>"; };
 		3610416FBB7D97FE5EC43092 /* NCAudioNowPlayingMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAudioNowPlayingMetadata.swift; sourceTree = "<group>"; };
 		370D26AE248A3D7A00121797 /* NCCellMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCCellMain.swift; sourceTree = "<group>"; };
@@ -2431,6 +2433,7 @@
 				AC7C5A1F74EE459A910325A3 /* NCUnifiedSearchResultTests.swift */,
 				AB1028260000000000040000 /* NCShareLoaderItemProviderTests.swift */,
 				4B74B947E07444CC9CFE0A6C /* NCDocumentEditorSupportTests.swift */,
+				2D1640051B21237CFE279A45 /* NCClientCertificateBannerTests.swift */,
 			);
 			path = NextcloudUnitTests;
 			sourceTree = "<group>";
@@ -4845,6 +4848,7 @@
 				B618482415F2FD6B2A6D194B /* NCClientIdentityEditorHostTests.swift in Sources */,
 				B729F4B779B02547D6161D43 /* NCAccountClientIdentityBindingTests.swift in Sources */,
 				E925C584C938F7C4B3625D20 /* NCAccountClientIdentityRemovalTests.swift in Sources */,
+				B8D231C88251BE61A7B265DD /* NCClientCertificateBannerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

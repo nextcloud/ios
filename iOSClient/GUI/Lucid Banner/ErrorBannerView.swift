@@ -130,15 +130,12 @@ func showClientCertificateBanner(windowScene: UIWindowScene?, account: String? =
     }
 
     let sceneID = ObjectIdentifier(windowScene)
-    let isBlocking = error.isClientCertificateError
 
     if clientCertificateFixScenes.contains(sceneID) {
         return
     }
 
-    if !isBlocking, clientCertificateRefusalAccounts.contains(tblAccount.account) {
-        return
-    }
+    guard let isBlocking = clientCertificateBannerBlocks(for: error, account: tblAccount.account, refusedAccounts: clientCertificateRefusalAccounts) else { return }
 
     // LucidBanner drops banners of an inactive scene, e.g. behind Face ID or Control Center.
     if windowScene.activationState != .foregroundActive {
@@ -274,8 +271,19 @@ private func recheckClientCertificate(account: String, windowScene: UIWindowScen
     }
 }
 
+/// Whether the banner for the error blocks the app, or nil when the account already got the dismissable banner of a 403 in this launch.
+func clientCertificateBannerBlocks(for error: NKError, account: String, refusedAccounts: Set<String>) -> Bool? {
+    let isBlocking = error.isClientCertificateError
+
+    if !isBlocking, refusedAccounts.contains(account) {
+        return nil
+    }
+
+    return isBlocking
+}
+
 /// A 403 isn't proof of a certificate problem, so its text only suggests one.
-private func clientCertificateBannerText(for error: NKError, hasCertificate: Bool) -> (title: String, message: String) {
+func clientCertificateBannerText(for error: NKError, hasCertificate: Bool) -> (title: String, message: String) {
     switch error.kind {
     case .clientCertificateRequired:
         return ("_client_certificate_required_", "_client_certificate_required_message_")
