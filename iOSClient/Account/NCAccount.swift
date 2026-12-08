@@ -226,7 +226,6 @@ class NCAccount: NSObject {
         NCPreferences().setPassword(account: account, password: nil)
         NCPreferences().clearAllKeysEndToEnd(account: account)
         NCPreferences().clearAllKeysPushNotification(account: account)
-        try? NCPreferences().removeLegacyClientCertificate(account: account)
 
         switch clientIdentity {
         case .delete:

@@ -103,18 +103,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if !Self.hasFinishedClientIdentityRemovals {
             Self.hasFinishedClientIdentityRemovals = true
 
-            let accounts = NCManageDatabase.shared.getAllTableAccount().map(\.account)
-
-            NCAccount.finishClientIdentityRemovals(accounts: accounts)
-
-            // Older versions stored a PKCS #12 file and its password per account; they are no longer read.
-            Task.detached(priority: .utility) {
-                let preferences = NCPreferences()
-
-                for account in accounts {
-                    try? preferences.removeLegacyClientCertificate(account: account)
-                }
-            }
+            NCAccount.finishClientIdentityRemovals(accounts: NCManageDatabase.shared.getAllTableAccount().map(\.account))
         }
 
         // Activation singleton

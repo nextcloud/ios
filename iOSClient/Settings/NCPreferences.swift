@@ -670,15 +670,6 @@ final class NCPreferences: NSObject {
         setPushNotificationDeviceIdentifierSignature(account: account, deviceIdentifierSignature: nil)
     }
 
-    // MARK: - Legacy client certificates
-
-    /// Deletes the PKCS #12 file and password older versions stored for the account; they are no longer used.
-    func removeLegacyClientCertificate(account: String) throws {
-        // The file first, as a password left alone is never read.
-        try keychain.remove("ClientCertificateData" + account)
-        try keychain.remove("ClientCertificatePassword" + account)
-    }
-
     // MARK: - Client certificate removals
 
     private static let pendingClientIdentityRemovalsKey = "Preferences_PendingClientIdentityRemovals"
