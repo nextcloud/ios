@@ -9,22 +9,14 @@ import Testing
 
 extension NCClientIdentityKeychainTests {
     @Suite("Client certificate of a new account")
-    final class NewAccountBinding {
+    struct NewAccountBinding {
         private let store = NKClientIdentityStore.inMemory()
-        private let preferences = NCPreferences()
-        private var accounts: [String] = []
-
-        deinit {
-            for account in accounts {
-                try? preferences.removeLegacyClientCertificate(account: account)
-            }
-        }
 
         @Test("A stored account gets the certificate its login presented, which moves from the login to the account's server")
         func bindsStoredAccount() throws {
             let login = try loginAttempt()
 
-            NCAccount.adoptClientIdentity(ClientCertificateFixtures.fingerprint, account: login.account, urlBase: login.urlBase, isAccountStored: true, store: store, preferences: preferences)
+            NCAccount.adoptClientIdentity(ClientCertificateFixtures.fingerprint, account: login.account, urlBase: login.urlBase, isAccountStored: true, store: store)
 
             #expect(store.identity(forAccount: login.account)?.fingerprint == ClientCertificateFixtures.fingerprint)
             #expect(store.identity(for: login.serverURL, account: login.account)?.fingerprint == ClientCertificateFixtures.fingerprint)
@@ -35,7 +27,7 @@ extension NCClientIdentityKeychainTests {
         func skipsUnstoredAccount() throws {
             let login = try loginAttempt()
 
-            NCAccount.adoptClientIdentity(ClientCertificateFixtures.fingerprint, account: login.account, urlBase: login.urlBase, isAccountStored: false, store: store, preferences: preferences)
+            NCAccount.adoptClientIdentity(ClientCertificateFixtures.fingerprint, account: login.account, urlBase: login.urlBase, isAccountStored: false, store: store)
 
             #expect(store.identity(forAccount: login.account) == nil)
             #expect(store.identity(for: login.serverURL)?.fingerprint == ClientCertificateFixtures.fingerprint)
@@ -46,7 +38,7 @@ extension NCClientIdentityKeychainTests {
         func skipsLoginWithoutCertificate() throws {
             let login = try loginAttempt()
 
-            NCAccount.adoptClientIdentity(nil, account: login.account, urlBase: login.urlBase, isAccountStored: true, store: store, preferences: preferences)
+            NCAccount.adoptClientIdentity(nil, account: login.account, urlBase: login.urlBase, isAccountStored: true, store: store)
 
             #expect(store.identity(forAccount: login.account) == nil)
         }
@@ -56,22 +48,10 @@ extension NCClientIdentityKeychainTests {
             let login = try loginAttempt()
 
             // A server address without a host can't be bound.
-            NCAccount.adoptClientIdentity(ClientCertificateFixtures.fingerprint, account: login.account, urlBase: "cloud", isAccountStored: true, store: store, preferences: preferences)
+            NCAccount.adoptClientIdentity(ClientCertificateFixtures.fingerprint, account: login.account, urlBase: "cloud", isAccountStored: true, store: store)
 
             #expect(store.identity(forAccount: login.account) == nil)
             #expect(store.identity(for: login.loginURL)?.fingerprint == ClientCertificateFixtures.fingerprint)
-        }
-
-        @Test("A legacy certificate of a removed account with the same name is dropped, so it's never migrated into the new one", arguments: [true, false])
-        func dropsLegacyCertificate(isAccountStored: Bool) throws {
-            let login = try loginAttempt()
-
-            try preferences.keychain.set(ClientCertificateFixtures.legacy, key: "ClientCertificateData" + login.account)
-            try preferences.keychain.set(ClientCertificateFixtures.password, key: "ClientCertificatePassword" + login.account)
-
-            NCAccount.adoptClientIdentity(ClientCertificateFixtures.fingerprint, account: login.account, urlBase: login.urlBase, isAccountStored: isAccountStored, store: store, preferences: preferences)
-
-            #expect(try preferences.legacyClientCertificate(account: login.account) == nil)
         }
 
         /// An imported certificate presented to a new server and to its login page on another host.
@@ -83,7 +63,6 @@ extension NCClientIdentityKeychainTests {
             let identity = try store.importPKCS12(ClientCertificateFixtures.legacy, password: ClientCertificateFixtures.password)
             let account = "admin \(urlBase)"
 
-            accounts.append(account)
             try store.setLoginAttempt(identity.fingerprint, hosts: [serverURL, loginURL])
 
             return (account, urlBase, serverURL, loginURL)

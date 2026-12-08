@@ -188,7 +188,6 @@
 		13DC5009FA6E86F163B7B439 /* NCLoginServerErrorClassifierChallengeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11DD38F4246A95217D61692 /* NCLoginServerErrorClassifierChallengeTests.swift */; };
 		71D6D660629F05AC1C125A86 /* NCNetworkingClientCertificateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A511E84E9861F01BD19F6D /* NCNetworkingClientCertificateTests.swift */; };
 		2BEBBA54E5C941FB9F3A3033 /* NCAccountBackgroundSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF4177C8DAE7ED73B894D089 /* NCAccountBackgroundSessionTests.swift */; };
-		8AA85D3E33FD8AA0C853857D /* NCLegacyClientCertificateMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C217D385AD72150EB9456F8 /* NCLegacyClientCertificateMigrationTests.swift */; };
 		D691158BD18BCD451200FEAE /* ClientCertificateFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29B846E6CBD644692B9E9148 /* ClientCertificateFixtures.swift */; };
 		16A6642E8FFDA5DBF964473B /* NCClientIdentityKeychainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9800E3C5EAB2F1A462FE5154 /* NCClientIdentityKeychainTests.swift */; };
 		F9A104C44C7F73812C29CBCB /* NCClientIdentityStoreKeychainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78E8E10EADDFD347CF12D57 /* NCClientIdentityStoreKeychainTests.swift */; };
@@ -1085,7 +1084,6 @@
 		ADB881ACC6D0CDCA04252EA9 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
 		B7C9EAFDE1AE7222586E98DA /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
 		B8D231C88251BE61A7B265DD /* NCClientCertificateBannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1640051B21237CFE279A45 /* NCClientCertificateBannerTests.swift */; };
-		7A6A742C93132F9C3AEDFB62 /* NCLegacyClientCertificateMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A1E01050494E38F8C9BF583 /* NCLegacyClientCertificateMigration.swift */; };
 		971544FBB31C5AFB027DD93D /* NCServerTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F6029196B8BEE54B7B59259 /* NCServerTrust.swift */; };
 		9BD57E72FC8821BADFAA0184 /* NCClientIdentityPhotoKitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D2F0ACB44D2AA6C9661FB3E /* NCClientIdentityPhotoKitTests.swift */; };
 		DD70F4191C8AEAC7EB72399F /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
@@ -1531,7 +1529,6 @@
 		F11DD38F4246A95217D61692 /* NCLoginServerErrorClassifierChallengeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCLoginServerErrorClassifierChallengeTests.swift; sourceTree = "<group>"; };
 		31A511E84E9861F01BD19F6D /* NCNetworkingClientCertificateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCNetworkingClientCertificateTests.swift; sourceTree = "<group>"; };
 		CF4177C8DAE7ED73B894D089 /* NCAccountBackgroundSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccountBackgroundSessionTests.swift; sourceTree = "<group>"; };
-		7C217D385AD72150EB9456F8 /* NCLegacyClientCertificateMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCLegacyClientCertificateMigrationTests.swift; sourceTree = "<group>"; };
 		7D2F0ACB44D2AA6C9661FB3E /* NCClientIdentityPhotoKitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientIdentityPhotoKitTests.swift; sourceTree = "<group>"; };
 		29B846E6CBD644692B9E9148 /* ClientCertificateFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientCertificateFixtures.swift; sourceTree = "<group>"; };
 		9800E3C5EAB2F1A462FE5154 /* NCClientIdentityKeychainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientIdentityKeychainTests.swift; sourceTree = "<group>"; };
@@ -1797,7 +1794,6 @@
 		F75A64AD307DFC490059B78E /* NCTrashNavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTrashNavigationController.swift; sourceTree = "<group>"; };
 		F75A9EE523796C6F0044CFCE /* NCNetworking.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NCNetworking.swift; sourceTree = "<group>"; };
 		CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientIdentity.swift; sourceTree = "<group>"; };
-		4A1E01050494E38F8C9BF583 /* NCLegacyClientCertificateMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCLegacyClientCertificateMigration.swift; sourceTree = "<group>"; };
 		4A35A9C575AB28799C698141 /* NCClientCertificateBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientCertificateBanner.swift; sourceTree = "<group>"; };
 		5F6029196B8BEE54B7B59259 /* NCServerTrust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCServerTrust.swift; sourceTree = "<group>"; };
 		F75B91E21ECAE17800199C96 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -2395,7 +2391,6 @@
 				F11DD38F4246A95217D61692 /* NCLoginServerErrorClassifierChallengeTests.swift */,
 				31A511E84E9861F01BD19F6D /* NCNetworkingClientCertificateTests.swift */,
 				CF4177C8DAE7ED73B894D089 /* NCAccountBackgroundSessionTests.swift */,
-				7C217D385AD72150EB9456F8 /* NCLegacyClientCertificateMigrationTests.swift */,
 				29B846E6CBD644692B9E9148 /* ClientCertificateFixtures.swift */,
 				9800E3C5EAB2F1A462FE5154 /* NCClientIdentityKeychainTests.swift */,
 				D78E8E10EADDFD347CF12D57 /* NCClientIdentityStoreKeychainTests.swift */,
@@ -2886,7 +2881,6 @@
 				F77BC3EC293E528A005F2B08 /* NCConfigServer.swift */,
 				F75A9EE523796C6F0044CFCE /* NCNetworking.swift */,
 				CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */,
-				4A1E01050494E38F8C9BF583 /* NCLegacyClientCertificateMigration.swift */,
 				5F6029196B8BEE54B7B59259 /* NCServerTrust.swift */,
 				F70898662EDDB39300EF85BD /* NCNetworking+TransferDelegate.swift */,
 				F76341172EBE0BB80056F538 /* NCNetworking+NextcloudKitDelegate.swift */,
@@ -4846,7 +4840,6 @@
 				F372087D2BAB4C0F006B5430 /* TestConstants.swift in Sources */,
 				F78E2D6C29AF02DB0024D4F3 /* Database.swift in Sources */,
 				2BEBBA54E5C941FB9F3A3033 /* NCAccountBackgroundSessionTests.swift in Sources */,
-				8AA85D3E33FD8AA0C853857D /* NCLegacyClientCertificateMigrationTests.swift in Sources */,
 				D691158BD18BCD451200FEAE /* ClientCertificateFixtures.swift in Sources */,
 				16A6642E8FFDA5DBF964473B /* NCClientIdentityKeychainTests.swift in Sources */,
 				F9A104C44C7F73812C29CBCB /* NCClientIdentityStoreKeychainTests.swift in Sources */,
@@ -5625,7 +5618,6 @@
 				F7BDC1D5300F440A00C5D9FA /* NCManageDatabase+MediaPreviewBackfill.swift in Sources */,
 				AF4BF61E27562B3F0081CEEF /* NCManageDatabase+Activity.swift in Sources */,
 				B7C9EAFDE1AE7222586E98DA /* NCClientIdentity.swift in Sources */,
-				7A6A742C93132F9C3AEDFB62 /* NCLegacyClientCertificateMigration.swift in Sources */,
 				971544FBB31C5AFB027DD93D /* NCServerTrust.swift in Sources */,
 				8920C9E6B069CEA79E97021F /* NCClientCertificateBanner.swift in Sources */,
 			);

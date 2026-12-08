@@ -39,15 +39,12 @@ class NCAccount: NSObject {
         }
     }
 
-    /// Binds the client certificate the login presented to the new account once it is stored, and drops a legacy one left by a removed account of the same name.
+    /// Binds the client certificate the login presented to the new account once it is stored.
     nonisolated static func adoptClientIdentity(_ fingerprint: String?,
                                                 account: String,
                                                 urlBase: String,
                                                 isAccountStored: Bool,
-                                                store: NKClientIdentityStore = NCClientIdentity.store,
-                                                preferences: NCPreferences = NCPreferences()) {
-        try? preferences.removeLegacyClientCertificate(account: account)
-
+                                                store: NKClientIdentityStore = NCClientIdentity.store) {
         guard isAccountStored, let fingerprint else { return }
 
         do {

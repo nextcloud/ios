@@ -672,15 +672,7 @@ final class NCPreferences: NSObject {
 
     // MARK: - Legacy client certificates
 
-    /// The PKCS #12 file and password older versions stored for the account; throws when the keychain can't be read, e.g. before the first unlock.
-    func legacyClientCertificate(account: String) throws -> (data: Data, password: String?)? {
-        guard let data = try keychain.getData("ClientCertificateData" + account) else { return nil }
-
-        let password = try keychain.get("ClientCertificatePassword" + account)
-
-        return (data, password)
-    }
-
+    /// Deletes the PKCS #12 file and password older versions stored for the account; they are no longer used.
     func removeLegacyClientCertificate(account: String) throws {
         // The file first, as a password left alone is never read.
         try keychain.remove("ClientCertificateData" + account)

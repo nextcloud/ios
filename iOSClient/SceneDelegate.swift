@@ -22,15 +22,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private let alreadyMigratedMultiDomains = UserDefaults.standard.bool(forKey: NCGlobal.shared.udMigrationMultiDomains)
     private static var hasFinishedClientIdentityRemovals = false
 
-    /// Unit tests run in the app and share its keychain, so the launch must not clear it under them.
-    private var isHostingUnitTests: Bool {
-#if DEBUG
-        return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-#else
-        return false
-#endif
-    }
-
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = (scene as? UIWindowScene) else {
             return
@@ -111,7 +102,19 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Once per launch, as another window may be in the middle of a remote wipe.
         if !Self.hasFinishedClientIdentityRemovals {
             Self.hasFinishedClientIdentityRemovals = true
-            NCAccount.finishClientIdentityRemovals(accounts: NCManageDatabase.shared.getAllTableAccount().map(\.account))
+
+            let accounts = NCManageDatabase.shared.getAllTableAccount().map(\.account)
+
+            NCAccount.finishClientIdentityRemovals(accounts: accounts)
+
+            // Older versions stored a PKCS #12 file and its password per account; they are no longer read.
+            Task.detached(priority: .utility) {
+                let preferences = NCPreferences()
+
+                for account in accounts {
+                    try? preferences.removeLegacyClientCertificate(account: account)
+                }
+            }
         }
 
         // Activation singleton
@@ -141,16 +144,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             //
             // NO account found, start with the Login
             //
-            if !isHostingUnitTests {
-                NCPreferences().removeAll()
+            NCPreferences().removeAll()
 
-                // Keychain items outlive an uninstall; certificates kept for a signed-out account's server stay.
-                if isFirstLaunch {
-                    do {
-                        try NCClientIdentity.store.removeAll()
-                    } catch {
-                        nkLog(error: "Removing the client certificates failed: \(error)")
-                    }
+            // Keychain items outlive an uninstall; certificates kept for a signed-out account's server stay.
+            if isFirstLaunch {
+                do {
+                    try NCClientIdentity.store.removeAll()
+                } catch {
+                    nkLog(error: "Removing the client certificates failed: \(error)")
                 }
             }
 
@@ -170,8 +171,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                                      activeTblAccount: tableAccount,
                                      withActivateSceneForAccount activateSceneForAccount: Bool) {
         nkLog(debug: "Account active \(activeTblAccount.account)")
-
-        NCLegacyClientCertificateMigration.start(accounts: NCManageDatabase.shared.getAllTableAccount())
 
         Task {
             if let capabilities = await NCManageDatabase.shared.getCapabilities(account: activeTblAccount.account) {
