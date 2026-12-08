@@ -96,12 +96,13 @@ struct NCMediaAdaptiveLayoutViewTests {
             container.setNeedsLayout()
             container.layoutIfNeeded()
             #expect(controls.bounds.size == CGSize(width: 430, height: height))
+            let thumbnailHeight = NCMediaViewerThumbnail.preferredHeight(isRegularWidth: controls.traitCollection.horizontalSizeClass == .regular)
             let middleHeight = max(
-                0, height - NCMediaAdaptiveActionsView.preferredHeight - NCMediaViewerThumbnail.preferredHeight - 20 - NCMediaAdaptiveControlsLayout.thumbnailBottomInset
+                0, height - NCMediaAdaptiveActionsView.preferredHeight - thumbnailHeight - 20 - NCMediaAdaptiveControlsLayout.thumbnailBottomInset
             )
             let navigationHeight = min(max(0, middleHeight - 5), NCMediaAdaptiveControlsLayout.actionsHeight)
             #expect(controls.pagingFooterView.frame.maxY == height)
-            #expect(controls.pagingFooterView.frame.height == navigationHeight + NCMediaViewerThumbnail.preferredHeight + 15 + NCMediaAdaptiveControlsLayout.thumbnailBottomInset)
+            #expect(controls.pagingFooterView.frame.height == navigationHeight + thumbnailHeight + 15 + NCMediaAdaptiveControlsLayout.thumbnailBottomInset)
             #expect(controls.pagingFooterView.subviews.first === host)
             #expect(controls.bottomControlsView.frame.maxY <= controls.pagingFooterView.frame.minY)
         }
