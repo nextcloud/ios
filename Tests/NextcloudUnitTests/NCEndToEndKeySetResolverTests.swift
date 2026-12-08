@@ -96,6 +96,15 @@ struct NCEndToEndKeySetResolverTests {
         #expect(access.writeAccessError.errorCode == NCGlobal.shared.errorE2EENoUserFound)
     }
 
+    @Test("Only archived access shows a navigation subtitle")
+    func navigationSubtitleOnlyForArchivedAccess() throws {
+        let keySet = try #require(makeKeySet(identifier: "subtitle"))
+
+        #expect(NCEndToEndKeySetAccess.archived(keySet).navigationSubtitle == NSLocalizedString("_read_only_", comment: ""))
+        #expect(NCEndToEndKeySetAccess.active(keySet).navigationSubtitle == nil)
+        #expect(NCEndToEndKeySetAccess.unavailable.navigationSubtitle == nil)
+    }
+
     @Test("A V2 child folder inherits its encrypted root metadata key")
     func childFolderUsesRootEncryptedMetadataKey() {
         let encryptedMetadataKey = NCEndToEndKeySetResolver().encryptedMetadataKey(
