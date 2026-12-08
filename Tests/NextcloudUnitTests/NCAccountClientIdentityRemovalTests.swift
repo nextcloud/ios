@@ -10,20 +10,14 @@ import Testing
 extension NCClientIdentityKeychainTests {
     @Suite("Client certificate of a removed account")
     final class RemovedAccountIdentity {
-        private let store = NCClientIdentity.store
+        private let store = NKClientIdentityStore.inMemory()
         private let preferences = NCPreferences()
         private var accounts: [String] = []
-
-        init() {
-            NCClientIdentityKeychainTests.removeFixtures()
-        }
 
         deinit {
             for account in accounts {
                 preferences.setPendingClientIdentityRemoval(account: account, deleteIdentity: nil)
             }
-
-            NCClientIdentityKeychainTests.removeFixtures()
         }
 
         @MainActor

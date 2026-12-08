@@ -11,18 +11,10 @@ extension NCClientIdentityKeychainTests {
     /// NextcloudKit tells client certificate failures apart by how this process answered the host's challenge.
     @Suite("Login errors after a client certificate challenge")
     final class ChallengedLoginErrors {
-        private let store = NCClientIdentity.store
+        private let store = NKClientIdentityStore.inMemory()
 
         /// The login's server, on another host than the one that fails, as after a redirect.
         private let serverURL = URL(string: "https://cloud.example.com/nextcloud/")!
-
-        init() {
-            NCClientIdentityKeychainTests.removeFixtures()
-        }
-
-        deinit {
-            NCClientIdentityKeychainTests.removeFixtures()
-        }
 
         @Test("A failure after the challenge got no certificate is left to the import, also after a redirect", arguments: [
             NSURLErrorSecureConnectionFailed,
@@ -38,7 +30,7 @@ extension NCClientIdentityKeychainTests {
 
             #expect(answer.disposition == .performDefaultHandling)
             #expect(error.kind == .clientCertificateRequired)
-            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: serverURL) == .clientCertificate)
+            #expect(classify(error, serverURL: serverURL) == .clientCertificate)
         }
 
         @Test("A rejected certificate is left to the import")
@@ -47,7 +39,7 @@ extension NCClientIdentityKeychainTests {
             let error = urlError(NSURLErrorClientCertificateRejected, failingURL: failingURL)
 
             #expect(error.kind == .clientCertificateRejected)
-            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: failingURL) == .clientCertificate)
+            #expect(classify(error, serverURL: failingURL) == .clientCertificate)
         }
 
         @Test("A failed handshake after a certificate was presented is a rejection left to the import, also after a redirect", arguments: [
@@ -59,7 +51,7 @@ extension NCClientIdentityKeychainTests {
             let error = urlError(errorCode, failingURL: failingURL)
 
             #expect(error.kind == .clientCertificateRejected)
-            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: serverURL) == .clientCertificate)
+            #expect(classify(error, serverURL: serverURL) == .clientCertificate)
         }
 
         @Test("A failed handshake with a host that accepted the certificate is shown without offering http, also after a redirect", arguments: [
@@ -74,7 +66,7 @@ extension NCClientIdentityKeychainTests {
             let error = urlError(errorCode, failingURL: failingURL)
 
             #expect(!error.isClientCertificateError)
-            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: serverURL) == .generic)
+            #expect(classify(error, serverURL: serverURL) == .generic)
         }
 
         @Test("A 403 that CFNetwork reports as a missing certificate after one was sent is shown, without offering http")
@@ -83,7 +75,7 @@ extension NCClientIdentityKeychainTests {
             let error = urlError(NSURLErrorClientCertificateRequired, failingURL: failingURL)
 
             #expect(error.kind == .forbidden)
-            #expect(NCLoginServerErrorClassifier.classify(error, serverURL: failingURL) == .generic)
+            #expect(classify(error, serverURL: failingURL) == .generic)
         }
 
         private func uniqueServerURL() throws -> URL {
@@ -107,6 +99,10 @@ extension NCClientIdentityKeychainTests {
             #expect(store.resolve(urlChallenge, account: nil).disposition == .useCredential)
 
             return url
+        }
+
+        private func classify(_ error: NKError, serverURL: URL) -> NCLoginServerErrorClassifier.Resolution {
+            NCLoginServerErrorClassifier.classify(error, serverURL: serverURL, presentsCertificate: { self.store.identity(for: $0) != nil })
         }
 
         private func urlError(_ code: Int, failingURL: URL) -> NKError {

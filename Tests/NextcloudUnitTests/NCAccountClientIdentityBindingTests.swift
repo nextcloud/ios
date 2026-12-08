@@ -10,20 +10,14 @@ import Testing
 extension NCClientIdentityKeychainTests {
     @Suite("Client certificate of a new account")
     final class NewAccountBinding {
-        private let store = NCClientIdentity.store
+        private let store = NKClientIdentityStore.inMemory()
         private let preferences = NCPreferences()
         private var accounts: [String] = []
-
-        init() {
-            NCClientIdentityKeychainTests.removeFixtures()
-        }
 
         deinit {
             for account in accounts {
                 try? preferences.removeLegacyClientCertificate(account: account)
             }
-
-            NCClientIdentityKeychainTests.removeFixtures()
         }
 
         @Test("A stored account gets the certificate its login presented, which moves from the login to the account's server")

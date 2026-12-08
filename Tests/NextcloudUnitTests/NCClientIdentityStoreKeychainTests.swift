@@ -11,7 +11,7 @@ import Testing
 extension NCClientIdentityKeychainTests {
     @Suite("Identity store")
     final class Store {
-        private let store = NCClientIdentity.store
+        private let store = NCClientIdentityKeychainTests.store
 
         init() {
             NCClientIdentityKeychainTests.removeFixtures()

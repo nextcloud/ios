@@ -10,20 +10,14 @@ import Testing
 extension NCClientIdentityKeychainTests {
     @Suite("Legacy client certificate migration")
     final class LegacyMigration {
-        private let store = NCClientIdentity.store
+        private let store = NKClientIdentityStore.inMemory()
         private let preferences = NCPreferences()
         private var accounts: [NCLegacyClientCertificateMigration.Account] = []
-
-        init() {
-            NCClientIdentityKeychainTests.removeFixtures()
-        }
 
         deinit {
             for account in accounts {
                 try? preferences.removeLegacyClientCertificate(account: account.account)
             }
-
-            NCClientIdentityKeychainTests.removeFixtures()
         }
 
         @Test("A stored certificate moves into the identity store for its account's server, and the legacy copy is removed")
