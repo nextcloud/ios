@@ -146,6 +146,7 @@
 "_remove_local_account_"    = "Remove local account";
 "_want_delete_account_"     = "Do you want to remove local account?";
 "_http_account_insecure_"   = "This account uses an insecure HTTP server address. Data is transmitted unencrypted.";
+"_http_connection_unencrypted_" = "Unencrypted connection (HTTP)";
 "_https_failed_try_http_"   = "A secure connection could not be established. Do you want to try insecure HTTP instead? Your data will be transmitted unencrypted.";
 "_single_file_conflict_title_" = "File conflict";
 "_multi_file_conflict_title_" = "%@ File conflicts";

@@ -152,7 +152,12 @@ class NCAccountSettingsModel: ObservableObject, ViewOnAppearHandling {
             if !tableAccount.phone.isEmpty { height += 30 }
             if !tableAccount.address.isEmpty { height += 30 }
         }
-        if height == 190 { return 170 }
+        if height == 190 { height = 170 }
+
+        if tblAccount.urlBase.isInsecureHTTPURL {
+            height += 30
+        }
+
         return height
     }
 

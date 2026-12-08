@@ -101,6 +101,19 @@ struct NCAccountSettingsView: View {
                                         }
                                         .frame(maxWidth: .infinity, maxHeight: 30)
                                     }
+                                    if tblAccount.urlBase.isInsecureHTTPURL {
+                                        HStack {
+                                            Image(systemName: "lock.slash")
+                                                .font(.icon())
+                                                .foregroundStyle(.orange)
+                                            Text(NSLocalizedString("_http_connection_unencrypted_", comment: ""))
+                                                .cappedFont(.body, maxDynamicType: .xxxLarge)
+                                                .lineLimit(1)
+                                                .truncationMode(.tail)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                        }
+                                        .frame(maxWidth: .infinity, maxHeight: 30)
+                                    }
                                 }
                             }
                         }
