@@ -103,17 +103,22 @@ struct NCAccountSettingsView: View {
                                         .frame(maxWidth: .infinity, maxHeight: 30)
                                     }
                                     if tblAccount.urlBase.isInsecureHTTPURL {
-                                        HStack {
-                                            Image(systemName: "lock.slash")
-                                                .font(.icon())
-                                                .foregroundStyle(.orange)
-                                            Text(NSLocalizedString("_http_connection_unencrypted_", comment: ""))
-                                                .cappedFont(.body, maxDynamicType: .xxxLarge)
-                                                .lineLimit(1)
-                                                .truncationMode(.tail)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                        VStack(spacing: 4) {
+                                            HStack {
+                                                Image(systemName: "lock.slash")
+                                                    .font(.icon())
+                                                    .foregroundStyle(.orange)
+                                                Text(NSLocalizedString("_http_connection_unencrypted_", comment: ""))
+                                                    .cappedFont(.body, maxDynamicType: .xxxLarge)
+                                            }
+
+                                            Text(NSLocalizedString("_http_connection_unencrypted_footer_", comment: ""))
+                                                .cappedFont(.footnote, maxDynamicType: .xxxLarge)
+                                                .foregroundStyle(.secondary)
                                         }
-                                        .frame(maxWidth: .infinity, maxHeight: 30)
+                                        .multilineTextAlignment(.center)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.top, 10)
                                     }
                                 }
                             }
