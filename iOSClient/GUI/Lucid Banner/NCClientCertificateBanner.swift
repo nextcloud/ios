@@ -161,12 +161,6 @@ final class NCClientCertificateBanner {
                     }
                 }
             }
-            .onAppear {
-                // LucidBanner makes its view one opaque element; VoiceOver needs the buttons in this modal banner.
-                Task { @MainActor in
-                    banner.currentHostView()?.isAccessibilityElement = false
-                }
-            }
         }
 
         let account = tblAccount.account
