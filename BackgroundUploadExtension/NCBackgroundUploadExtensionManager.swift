@@ -115,6 +115,8 @@ final class NCBackgroundUploadExtensionManager {
         await cancelUploads(account: account)
         await discardCancelledTransfers(account: account)
         _ = await disable(force: true)
+        // PhotoKit's failures before the certificate was imported no longer apply.
+        NCPreferences().setBackgroundUploadSuspended(false, account: account)
     }
 
     /// Reads PhotoKit's actionable jobs without changing their state or requesting another upload.
