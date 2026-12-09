@@ -43,19 +43,17 @@ final class NCClientCertificateBanner {
             return
         }
 
+        let account = tblAccount.account
         let sceneID = ObjectIdentifier(windowScene)
 
-        if scenes[sceneID]?.isFixing == true {
+        guard scenes[sceneID]?.isFixing != true,
+              blocks(for: error, account: account) != nil else {
             return
         }
 
-        guard blocks(for: error, account: tblAccount.account) != nil else { return }
-
-        // LucidBanner drops banners of an inactive scene, e.g. behind Face ID or Control Center.
+        // Waits until the scene is active, not behind Face ID or Control Center; LucidBanner drops banners in the background.
         if windowScene.activationState != .foregroundActive {
             guard scenes[sceneID]?.pending == nil else { return }
-
-            let account = tblAccount.account
 
             scenes[sceneID, default: SceneState()].pending = Task { [weak self] in
                 for await _ in NotificationCenter.default.notifications(named: UIScene.didActivateNotification, object: windowScene) {
@@ -71,20 +69,19 @@ final class NCClientCertificateBanner {
             return
         }
 
-        if scenes[sceneID]?.shown?.account == tblAccount.account, isShown(windowScene: windowScene) {
+        if scenes[sceneID]?.shown?.account == account, isShown(windowScene: windowScene) {
             return
         }
 
-        guard let isBlocking = willShow(for: error, account: tblAccount.account) else { return }
+        guard let isBlocking = willShow(for: error, account: account) else { return }
 
         let horizontalLayout = horizontalLayoutBanner(bounds: window.bounds,
                                                       safeAreaInsets: window.safeAreaInsets,
                                                       idiom: window.traitCollection.userInterfaceIdiom)
 
         let accountName = tblAccount.alias.isEmpty ? tblAccount.displayName : tblAccount.alias
-        let host = serverURL.host ?? tblAccount.urlBase
-        let accountLabel = "\(accountName) · \(host)"
-        let hasCertificate = NCClientIdentity.store.identity(forAccount: tblAccount.account).map { !$0.isMissing } ?? false
+        let accountLabel = "\(accountName) · \(serverURL.host ?? tblAccount.urlBase)"
+        let hasCertificate = NCClientIdentity.store.identity(forAccount: account).map { !$0.isMissing } ?? false
         let text = Self.text(for: error, hasCertificate: hasCertificate)
         let message = NSLocalizedString(text.message, comment: "")
 
@@ -105,9 +102,8 @@ final class NCClientCertificateBanner {
         )
 
         let certificateTitle = NSLocalizedString(hasCertificate ? "_client_certificate_replace_" : "_client_certificate_add_", comment: "")
-        let otherAccounts = NCManageDatabase.shared.getAllAccountOrderAlias().filter { $0.account != tblAccount.account }
+        let otherAccounts = NCManageDatabase.shared.getAllAccountOrderAlias().filter { $0.account != account }
         let banner = LucidBannerRegistry.shared.banner(for: windowScene)
-        let account = tblAccount.account
 
         // Presents right away, so the banner counts as shown at once and no other banner's .replace can drop it from the queue.
         banner.dismissAll(animated: false)
@@ -116,7 +112,7 @@ final class NCClientCertificateBanner {
             ErrorBannerView(state: state) {
                 VStack(spacing: 8) {
                     Button {
-                        self.presentImport(account: tblAccount.account, serverURL: serverURL, reason: message, windowScene: windowScene, controller: controller)
+                        self.presentImport(account: account, serverURL: serverURL, reason: message, windowScene: windowScene, controller: controller)
                     } label: {
                         Text(certificateTitle)
                             .frame(maxWidth: .infinity)
@@ -126,11 +122,11 @@ final class NCClientCertificateBanner {
                     // Side by side at equal width while the longer title fits on one line, stacked otherwise.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) {
-                            self.accountButtons(otherAccounts: otherAccounts, account: tblAccount.account, accountLabel: accountLabel, windowScene: windowScene, controller: controller, isSideBySide: true)
+                            self.accountButtons(otherAccounts: otherAccounts, account: account, accountLabel: accountLabel, windowScene: windowScene, controller: controller, isSideBySide: true)
                         }
 
                         VStack(spacing: 8) {
-                            self.accountButtons(otherAccounts: otherAccounts, account: tblAccount.account, accountLabel: accountLabel, windowScene: windowScene, controller: controller, isSideBySide: false)
+                            self.accountButtons(otherAccounts: otherAccounts, account: account, accountLabel: accountLabel, windowScene: windowScene, controller: controller, isSideBySide: false)
                         }
                     }
 
@@ -356,12 +352,9 @@ final class NCClientCertificateBanner {
 
                 // Removing an account closes other windows, and this one may be among them.
                 for stale in SceneManager.shared.getControllers() where stale.account == account {
-                    let scene = SceneManager.shared.getWindowScene(controller: stale)
-
-                    self.dismiss(windowScene: scene)
-
-                    if let scene {
+                    if let scene = SceneManager.shared.getWindowScene(controller: stale) {
                         self.scenes[ObjectIdentifier(scene)]?.isFixing = false
+                        self.dismiss(windowScene: scene)
                     }
 
                     await NCAccount().switchToFirstAvailableAccount(controller: stale)
