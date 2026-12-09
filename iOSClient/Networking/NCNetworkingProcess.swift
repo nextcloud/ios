@@ -498,9 +498,13 @@ actor NCNetworkingProcess {
             metadata.backgroundUploadJobIdentifier.isEmpty &&
             (metadata.sessionDate ?? .distantFuture) < Date().addingTimeInterval(-300) {
 
+            // A "Wi-Fi only" upload must keep waiting for Wi-Fi when it is retried.
+            let session = metadata.session == networking.sessionUploadBackgroundWWan
+                ? networking.sessionUploadBackgroundWWan
+                : networking.sessionUploadBackground
             await NCManageDatabase.shared.setMetadataSessionAsync(
                 ocId: metadata.ocId,
-                session: networking.sessionUploadBackground,
+                session: session,
                 sessionError: "",
                 status: global.metadataStatusWaitUpload
             )
