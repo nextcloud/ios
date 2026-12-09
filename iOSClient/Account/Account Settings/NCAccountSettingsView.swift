@@ -14,6 +14,7 @@ struct NCAccountSettingsView: View {
     @State private var showDeleteAccountAlert: Bool = false
     @State private var showAddAccount: Bool = false
     @State private var animation: Bool = false
+    @State private var accountCardHeight: CGFloat = 170
 
     var capabilities: NKCapabilities.Capabilities {
         NCNetworking.shared.capabilities[model.controller?.account ?? ""] ?? NKCapabilities.Capabilities()
@@ -101,13 +102,40 @@ struct NCAccountSettingsView: View {
                                         }
                                         .frame(maxWidth: .infinity, maxHeight: 30)
                                     }
+                                    if tblAccount.urlBase.isInsecureHTTPURL {
+                                        VStack(spacing: 4) {
+                                            HStack {
+                                                Image(systemName: "lock.slash")
+                                                    .font(.icon())
+                                                    .foregroundStyle(.orange)
+                                                Text(NSLocalizedString("_http_connection_unencrypted_", comment: ""))
+                                                    .cappedFont(.body, maxDynamicType: .xxxLarge)
+                                            }
+
+                                            Text(NSLocalizedString("_http_connection_unencrypted_footer_", comment: ""))
+                                                .cappedFont(.footnote, maxDynamicType: .xxxLarge)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        .multilineTextAlignment(.center)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.top, 10)
+                                    }
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                proxy.size.height
+                            } action: { height in
+                                withAnimation(.easeIn(duration: 0.3)) {
+                                    accountCardHeight = height
                                 }
                             }
                         }
                     }
                     .cappedFont(.subheadline, maxDynamicType: .accessibility1)
                     .tabViewStyle(PageTabViewStyle(indexDisplayMode: .never))
-                    .frame(height: model.getTableViewHeight())
+                    // A paged TabView doesn't size to its content; it starts non-zero so a page gets laid out and measured.
+                    .frame(height: accountCardHeight)
                     .animation(.easeIn(duration: 0.3), value: animation)
                     .onChange(of: model.indexActiveAccount) { _, index in
                         animation.toggle()
