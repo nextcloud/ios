@@ -28,7 +28,7 @@ struct NCVideoViewerContentView: View {
     let onAutoPlayConsumed: (() -> Void)?
     let onToggleChrome: (() -> Void)?
     let onClose: ((_ ocId: String?) -> Void)?
-    let downloadVideo: (@MainActor () async throws -> URL)?
+    let downloadVideo: (@MainActor (_ onProgress: @escaping @Sendable (Double) -> Void) async throws -> URL)?
     let cancelVideoDownload: (@MainActor () async -> Void)?
 
     @ObservedObject private var playback = NCVideoPlaybackController.shared
@@ -42,6 +42,7 @@ struct NCVideoViewerContentView: View {
     @State private var resolvedPlaybackURL: URL?
     @State private var isDirectLinkUnavailable = false
     @State private var isDownloadingPlayback = false
+    @State private var playbackDownloadProgress: Double?
     @State private var playbackDownloadTask: Task<Void, Never>?
     @State private var loadGeneration = UUID()
 
@@ -71,7 +72,7 @@ struct NCVideoViewerContentView: View {
         onAutoPlayConsumed: (() -> Void)? = nil,
         onToggleChrome: (() -> Void)? = nil,
         onClose: ((_ ocId: String?) -> Void)? = nil,
-        downloadVideo: (@MainActor () async throws -> URL)? = nil,
+        downloadVideo: (@MainActor (_ onProgress: @escaping @Sendable (Double) -> Void) async throws -> URL)? = nil,
         cancelVideoDownload: (@MainActor () async -> Void)? = nil
     ) {
         self.metadata = metadata
@@ -241,9 +242,7 @@ private extension NCVideoViewerContentView {
                     isPlayEnabled: isPlaybackCoverPlayEnabled,
                     isLoading: isPlaybackCoverLoading,
                     isLaunchingPlayback: isLaunchingPlayback,
-                    statusMessage: isDownloadingPlayback
-                        ? NSLocalizedString("_download_in_progress_", comment: "")
-                        : nil,
+                    downloadProgress: isDownloadingPlayback ? playbackDownloadProgress : nil,
                     onCancel: isDownloadingPlayback
                         ? { cancelPlaybackDownload() }
                         : nil,
@@ -269,7 +268,6 @@ private extension NCVideoViewerContentView {
                 isPlayEnabled: false,
                 isLoading: true,
                 isLaunchingPlayback: true,
-                statusMessage: nil,
                 onCancel: nil,
                 onToggleChrome: onToggleChrome,
                 onPlay: { }
@@ -325,7 +323,6 @@ private extension NCVideoViewerContentView {
                 isPlayEnabled: false,
                 isLoading: false,
                 isLaunchingPlayback: false,
-                statusMessage: nil,
                 onCancel: nil,
                 onToggleChrome: onToggleChrome,
                 onPlay: { }
@@ -648,11 +645,20 @@ private extension NCVideoViewerContentView {
 
         playbackDownloadTask?.cancel()
         isDownloadingPlayback = true
+        // Start at 0 so the ring shows at once, not only after the first progress update.
+        playbackDownloadProgress = 0
         errorMessage = nil
 
         playbackDownloadTask = Task { @MainActor in
             do {
-                let downloadedURL = try await downloadVideo()
+                let downloadedURL = try await downloadVideo { fraction in
+                    // Whole percents are enough and keep the view from redrawing on every received packet.
+                    let percent = (fraction * 100).rounded(.down) / 100
+                    Task { @MainActor in
+                        guard isDownloadingPlayback, percent != playbackDownloadProgress else { return }
+                        playbackDownloadProgress = percent
+                    }
+                }
                 try Task.checkCancellation()
 
                 guard isStableSelection(expectedTaskIdentifier: expectedTaskIdentifier, expectedLoadGeneration: expectedLoadGeneration) else {

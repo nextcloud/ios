@@ -12,7 +12,8 @@ struct NCVideoPlaybackCoverView: View {
     let isPlayEnabled: Bool
     let isLoading: Bool
     let isLaunchingPlayback: Bool
-    let statusMessage: String?
+    /// Completed fraction of the download before playback, or nil when it is unknown.
+    var downloadProgress: Double?
     let onCancel: (() -> Void)?
     let onToggleChrome: (() -> Void)?
     let onPlay: () -> Void
@@ -50,14 +51,14 @@ struct NCVideoPlaybackCoverView: View {
             isPlayEnabled: isPlayEnabled,
             isLoading: isLoading,
             isLaunchingPlayback: isLaunchingPlayback,
-            statusMessage: statusMessage,
+            downloadProgress: downloadProgress,
             onCancel: onCancel,
             onPlay: onPlay
         )
     }
 
     private var controlsRevision: String {
-        "\(previewURL?.absoluteString ?? "")|\(isPlayEnabled)|\(isLoading)|\(isLaunchingPlayback)|\(statusMessage ?? "")|\(onCancel != nil)"
+        "\(previewURL?.absoluteString ?? "")|\(isPlayEnabled)|\(isLoading)|\(isLaunchingPlayback)|\(downloadProgress ?? -1)|\(onCancel != nil)"
     }
 }
 
@@ -113,7 +114,7 @@ struct NCVideoPlaybackCoverPresentation {
     let isPlayEnabled: Bool
     let isLoading: Bool
     let isLaunchingPlayback: Bool
-    let statusMessage: String?
+    var downloadProgress: Double?
     let onCancel: (() -> Void)?
     let onPlay: () -> Void
 }
@@ -123,60 +124,99 @@ struct NCVideoPlaybackCoverControlsView: View {
     let presentation: NCVideoPlaybackCoverPresentation
 
     var body: some View {
-        VStack(spacing: 12) {
-            Button {
-                guard presentation.isPlayEnabled else {
-                    return
-                }
+        if let downloadProgress = presentation.downloadProgress, presentation.isLoading, let onCancel = presentation.onCancel {
+            NCVideoDownloadProgressButton(progress: downloadProgress, isAdaptive: false, onCancel: onCancel)
+        } else {
+            playControls
+        }
+    }
 
-                presentation.onPlay()
-            } label: {
-                ZStack {
-                    if presentation.isLoading || presentation.isLaunchingPlayback {
-                        ProgressView()
-                            .controlSize(.large)
-                            .tint(.primary)
-                            .transition(.opacity)
-                    } else {
-                        // Color.primary, not .primary: the default button style resolves .primary against the accent tint.
-                        // The default style stays because .plain fades disabled content, like the loading spinner.
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 36, weight: .regular))
-                            .foregroundStyle(Color.primary.opacity(presentation.isPlayEnabled ? 1 : 0.35))
-                            .transition(.opacity)
-                    }
-                }
-                .frame(width: 62, height: 62)
-                .coverPlayButtonBackground()
+    private var playControls: some View {
+        Button {
+            guard presentation.isPlayEnabled else {
+                return
             }
-            .disabled(!presentation.isPlayEnabled || presentation.isLoading || presentation.isLaunchingPlayback)
-            .scaleEffect(presentation.isLaunchingPlayback ? 1.06 : 1)
-            .animation(.easeInOut(duration: 0.18), value: presentation.isLoading)
-            .animation(.easeInOut(duration: 0.14), value: presentation.isLaunchingPlayback)
-            .accessibilityLabel(Text(NSLocalizedString("_play_", comment: "")))
 
-            if let statusMessage = presentation.statusMessage {
-                VStack(spacing: 10) {
-                    Text(statusMessage)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
-
-                    if let onCancel = presentation.onCancel {
-                        Button(NSLocalizedString("_cancel_", comment: "")) {
-                            onCancel()
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .buttonStyle(.borderedProminent)
-                        .tint(.white)
-                        .foregroundStyle(.black)
-                    }
+            presentation.onPlay()
+        } label: {
+            ZStack {
+                if presentation.isLoading || presentation.isLaunchingPlayback {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(.primary)
+                        .transition(.opacity)
+                } else {
+                    // Color.primary, not .primary: the default button style resolves .primary against the accent tint.
+                    // The default style stays because .plain fades disabled content, like the loading spinner.
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 36, weight: .regular))
+                        .foregroundStyle(Color.primary.opacity(presentation.isPlayEnabled ? 1 : 0.35))
+                        .transition(.opacity)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.black.opacity(0.46), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .frame(width: 62, height: 62)
+            .coverPlayButtonBackground()
+        }
+        .disabled(!presentation.isPlayEnabled || presentation.isLoading || presentation.isLaunchingPlayback)
+        .scaleEffect(presentation.isLaunchingPlayback ? 1.06 : 1)
+        .animation(.easeInOut(duration: 0.18), value: presentation.isLoading)
+        .animation(.easeInOut(duration: 0.14), value: presentation.isLaunchingPlayback)
+        .accessibilityLabel(Text(NSLocalizedString("_play_", comment: "")))
+    }
+}
+
+/// Takes the place of the play button while the video downloads, like a download in the App Store:
+/// a ring that fills up with a stop symbol that cancels, and the percentage below it.
+/// ProgressView draws a determinate circle only on watchOS and in widgets, so a Gauge is used instead.
+struct NCVideoDownloadProgressButton: View {
+    let progress: Double
+    /// Adaptive covers use the adaptive palette and surface instead of the normal glass.
+    let isAdaptive: Bool
+    let onCancel: () -> Void
+
+    var body: some View {
+        Button(action: onCancel) {
+            if isAdaptive {
+                ring.ncAdaptiveControlSurface(shape: Circle())
+            } else {
+                ring.coverPlayButtonBackground()
             }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(NSLocalizedString("_cancel_", comment: "")))
+        .accessibilityValue(Text(percentText))
+        // An overlay keeps the ring exactly where the play button was.
+        .overlay(alignment: .bottom) {
+            Text(percentText)
+                .font(.footnote.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(foreground)
+                .fixedSize()
+                .alignmentGuide(.bottom) { $0[.top] - 8 }
+                .accessibilityHidden(true)
+        }
+        .animation(.linear(duration: 0.2), value: progress)
+    }
+
+    private var foreground: Color {
+        isAdaptive ? Color.ncViewerAdaptiveControlForeground : Color.primary
+    }
+
+    private var ring: some View {
+        Gauge(value: progress) {
+            EmptyView()
+        } currentValueLabel: {
+            Image(systemName: "stop.fill")
+                .font(.system(size: 14, weight: .bold))
+        }
+        .gaugeStyle(.accessoryCircularCapacity)
+        .tint(foreground)
+        .foregroundStyle(foreground)
+        .frame(width: 62, height: 62)
+    }
+
+    private var percentText: String {
+        progress.formatted(.percent.precision(.fractionLength(0)))
     }
 }
 
@@ -228,7 +268,6 @@ private extension View {
         isPlayEnabled: true,
         isLoading: false,
         isLaunchingPlayback: false,
-        statusMessage: nil,
         onCancel: nil,
         onToggleChrome: {},
         onPlay: {}
@@ -241,7 +280,7 @@ private extension View {
         isPlayEnabled: false,
         isLoading: true,
         isLaunchingPlayback: false,
-        statusMessage: NSLocalizedString("_download_in_progress_", comment: ""),
+        downloadProgress: 0.42,
         onCancel: {},
         onToggleChrome: {},
         onPlay: {}
@@ -254,7 +293,6 @@ private extension View {
         isPlayEnabled: true,
         isLoading: false,
         isLaunchingPlayback: false,
-        statusMessage: nil,
         onCancel: nil,
         onToggleChrome: {},
         onPlay: {}

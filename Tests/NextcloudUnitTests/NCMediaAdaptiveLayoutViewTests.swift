@@ -165,7 +165,6 @@ struct NCMediaAdaptiveLayoutViewTests {
             isPlayEnabled: true,
             isLoading: false,
             isLaunchingPlayback: false,
-            statusMessage: nil,
             onCancel: nil,
             onPlay: { played.append("old") }
         )
@@ -173,7 +172,7 @@ struct NCMediaAdaptiveLayoutViewTests {
             isPlayEnabled: false,
             isLoading: true,
             isLaunchingPlayback: false,
-            statusMessage: "Downloading",
+            downloadProgress: 0.5,
             onCancel: { cancelled = true },
             onPlay: { played.append("current") }
         )
@@ -186,7 +185,7 @@ struct NCMediaAdaptiveLayoutViewTests {
         let controls = try #require(state.videoCoverControls(for: "selected"))
         #expect(controls.isLoading)
         #expect(!controls.isPlayEnabled)
-        #expect(controls.statusMessage == "Downloading")
+        #expect(controls.downloadProgress == 0.5)
         controls.onPlay()
         controls.onCancel?()
         #expect(played == ["current"])

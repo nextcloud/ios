@@ -51,7 +51,7 @@ actor NCMediaViewerTestLoader: NCMediaViewerLoading, NCMediaViewerServices {
     func previewURL(for metadata: NCMediaViewerItem, ext: String) async -> URL? {
         URL(fileURLWithPath: "/preview/\(metadata.ocId).jpg")
     }
-    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)?) async throws -> URL {
+    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)?, onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
         downloadCounts[metadata.ocId, default: 0] += 1
         await onDownloadStarted?()
         if pausedOcIds.contains(metadata.ocId) {
@@ -123,7 +123,7 @@ actor NCMediaViewerTestLoader: NCMediaViewerLoading, NCMediaViewerServices {
     nonisolated func livePhotoMetadata(for item: NCMediaViewerItem) -> NCMediaViewerItem? {
         items[item.livePhotoFile]
     }
-    func download(for item: NCMediaViewerItem, isLivePhoto: Bool, taskHandler: @escaping @Sendable (URLSessionTask) -> Void) async throws -> NCMediaViewerItem {
+    func download(for item: NCMediaViewerItem, isLivePhoto: Bool, taskHandler: @escaping @Sendable (URLSessionTask) -> Void, progressHandler: @escaping @Sendable (Double) -> Void) async throws -> NCMediaViewerItem {
         _ = try await downloadMedia(for: item, onDownloadStarted: nil)
         guard let storageDirectory else { throw URLError(.unsupportedURL) }
         try FileManager.default.createDirectory(at: storageDirectory, withIntermediateDirectories: true)
