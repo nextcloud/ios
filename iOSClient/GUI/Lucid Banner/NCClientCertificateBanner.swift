@@ -28,18 +28,6 @@ final class NCClientCertificateBanner {
     /// Accounts that already got the banner for a 403 in this launch.
     private var refusedAccounts: Set<String> = []
 
-    private var disconnectObserver: NSObjectProtocol?
-
-    init() {
-        disconnectObserver = NotificationCenter.default.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) { [weak self] notification in
-            guard let windowScene = notification.object as? UIWindowScene else { return }
-
-            MainActor.assumeIsolated {
-                self?.sceneDidDisconnect(windowScene)
-            }
-        }
-    }
-
     /// Shows a banner that blocks the app until the user adds a certificate or moves to another account.
     /// A 403 alone may come from a firewall rather than a certificate check, so its banner can be dismissed and shows once per launch.
     /// - Parameters:
@@ -248,13 +236,11 @@ final class NCClientCertificateBanner {
         }
     }
 
-    /// Dismisses the banner and drops the scene's state, whether this runs before or after SceneDelegate's own dismiss.
-    private func sceneDidDisconnect(_ windowScene: UIWindowScene) {
+    /// Dismisses the banner and drops the scene's state; call it before LucidBannerRegistry forgets the scene.
+    func sceneDidDisconnect(_ windowScene: UIWindowScene) {
         dismiss(windowScene: windowScene)
 
-        let state = scenes.removeValue(forKey: ObjectIdentifier(windowScene))
-
-        state?.pending?.cancel()
+        scenes.removeValue(forKey: ObjectIdentifier(windowScene))?.pending?.cancel()
     }
 
     /// Checks the account while the banner is up, so it goes away once the server accepts the account again.

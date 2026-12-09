@@ -220,7 +220,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         passcodeWindow?.hide()
         passcodeWindow = nil
         hidePrivacyProtectionWindow()
-        NCClientCertificateBanner.shared.dismiss(windowScene: windowScene)
+        NCClientCertificateBanner.shared.sceneDidDisconnect(windowScene)
         LucidBannerRegistry.shared.remove(for: windowScene)
         lucidBanner = nil
 
