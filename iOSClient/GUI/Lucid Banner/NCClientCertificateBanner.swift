@@ -85,11 +85,7 @@ final class NCClientCertificateBanner {
             return
         }
 
-        let banner = LucidBannerRegistry.shared.banner(for: windowScene)
-
-        if let shown = scenes[sceneID]?.shown,
-           shown.account == tblAccount.account,
-           banner.currentHostView(for: shown.token) != nil {
+        if scenes[sceneID]?.shown?.account == tblAccount.account, isShown(windowScene: windowScene) {
             return
         }
 
@@ -124,6 +120,7 @@ final class NCClientCertificateBanner {
 
         let certificateTitle = NSLocalizedString(hasCertificate ? "_client_certificate_replace_" : "_client_certificate_add_", comment: "")
         let otherAccounts = NCManageDatabase.shared.getAllAccountOrderAlias().filter { $0.account != tblAccount.account }
+        let banner = LucidBannerRegistry.shared.banner(for: windowScene)
 
         // Presents right away, so the banner counts as shown at once and no other banner's .replace can drop it from the queue.
         banner.dismissAll(animated: false)
@@ -210,7 +207,7 @@ final class NCClientCertificateBanner {
     func isShown(windowScene: UIWindowScene) -> Bool {
         guard let shown = scenes[ObjectIdentifier(windowScene)]?.shown else { return false }
 
-        return LucidBannerRegistry.shared.banner(for: windowScene).currentHostView(for: shown.token) != nil
+        return LucidBannerRegistry.shared.banner(for: windowScene).isAlive(shown.token)
     }
 
     /// Removes the scene's banner.
@@ -231,11 +228,7 @@ final class NCClientCertificateBanner {
         scenes[sceneID]?.recheck?.cancel()
         scenes[sceneID]?.recheck = nil
 
-        let banner = LucidBannerRegistry.shared.banner(for: windowScene)
-
-        if banner.currentHostView(for: shown.token) != nil {
-            banner.dismiss()
-        }
+        LucidBannerRegistry.shared.banner(for: windowScene).dismiss(for: shown.token)
     }
 
     /// Hides the banner while the user fixes the certificate or adds an account.
