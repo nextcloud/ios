@@ -40,6 +40,7 @@ struct NCVideoViewerContentView: View {
     @State var hasRequestedPlayback = false
     @State var isLaunchingPlayback = false
     @State private var resolvedPlaybackURL: URL?
+    @State private var isDirectLinkUnavailable = false
     @State private var isDownloadingPlayback = false
     @State private var playbackDownloadTask: Task<Void, Never>?
     @State private var loadGeneration = UUID()
@@ -180,7 +181,7 @@ private extension NCVideoViewerContentView {
             return
         }
 
-        if requiresUserTrustedCertificateDownload {
+        if requiresDownloadBeforePlayback {
             guard downloadVideo != nil,
                   !isDownloadingPlayback else {
                 return
@@ -226,7 +227,7 @@ private extension NCVideoViewerContentView {
             failedView(errorMessage)
         } else if !hasRequestedPlayback {
             if case .failed(let message) = playback.engine,
-               !requiresUserTrustedCertificateDownload {
+               !requiresDownloadBeforePlayback {
                 failedView(message)
             } else if shouldHideCoverDuringAutomaticLocalPlayback {
                 // Local auto-advance should not briefly expose the underlying
@@ -362,7 +363,7 @@ private extension NCVideoViewerContentView {
             return false
         }
 
-        if requiresUserTrustedCertificateDownload {
+        if requiresDownloadBeforePlayback {
             return isDownloadingPlayback
         }
 
@@ -378,7 +379,7 @@ private extension NCVideoViewerContentView {
             return false
         }
 
-        if requiresUserTrustedCertificateDownload {
+        if requiresDownloadBeforePlayback {
             return downloadVideo != nil && !isDownloadingPlayback
         }
 
@@ -406,7 +407,7 @@ private extension NCVideoViewerContentView {
 
         isLaunchingPlayback = true
 
-        if requiresUserTrustedCertificateDownload {
+        if requiresDownloadBeforePlayback {
             downloadAndPlayVideo()
             return
         }
@@ -508,6 +509,7 @@ private extension NCVideoViewerContentView {
     @MainActor
     func resolveAndLoadVideo(expectedTaskIdentifier: String, expectedLoadGeneration: UUID) async {
         errorMessage = nil
+        isDirectLinkUnavailable = false
 
         if let localURL {
             loadResolvedVideo(url: localURL, expectedTaskIdentifier: expectedTaskIdentifier, expectedLoadGeneration: expectedLoadGeneration)
@@ -534,7 +536,16 @@ private extension NCVideoViewerContentView {
 
         guard result.error == .success,
               let url = result.url else {
-            errorMessage = ""
+            // The server can refuse direct links, for example when link sharing is disabled.
+            // The video is then downloaded with the account credentials before it plays.
+            guard downloadVideo != nil else {
+                errorMessage = ""
+                return
+            }
+
+            hasRequestedPlayback = false
+            isDirectLinkUnavailable = true
+            playback.stopIfCurrent(ocId: metadata.ocId)
             return
         }
 
@@ -582,12 +593,21 @@ private extension NCVideoViewerContentView {
     }
 }
 
-// MARK: - User-Trusted Certificate Download
+// MARK: - Download Before Playback
 
 private extension NCVideoViewerContentView {
-    var requiresUserTrustedCertificateDownload: Bool {
-        guard localURL == nil,
-              let resolvedPlaybackURL else {
+    /// True when the video cannot stream from the server: there is no direct link,
+    /// or AVPlayer cannot use a certificate the user trusted manually.
+    var requiresDownloadBeforePlayback: Bool {
+        guard localURL == nil else {
+            return false
+        }
+
+        if isDirectLinkUnavailable {
+            return true
+        }
+
+        guard let resolvedPlaybackURL else {
             return false
         }
 
@@ -641,6 +661,7 @@ private extension NCVideoViewerContentView {
 
                 playbackDownloadTask = nil
                 isDownloadingPlayback = false
+                isDirectLinkUnavailable = false
                 resolvedPlaybackURL = downloadedURL
                 hasRequestedPlayback = true
 
