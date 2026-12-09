@@ -27,7 +27,11 @@ struct NCAutoUploadView: View {
     }
 
     private var areSettingsDisabled: Bool {
-        model.autoUploadStart || model.isChangingAutoUpload || isAutoUploadUnavailable
+        model.autoUploadStart || isWiFiOnlyDisabled
+    }
+
+    private var isWiFiOnlyDisabled: Bool {
+        model.isChangingAutoUpload || isAutoUploadUnavailable
     }
 
     var body: some View {
@@ -265,7 +269,11 @@ struct NCAutoUploadView: View {
                     Text(autoUploadTimespanDescription)
                         .font(.footnote)
                 })
+            }
+            .disabled(areSettingsDisabled)
+            .opacity(areSettingsDisabled ? 0.5 : 1)
 
+            Group {
                 Section(content: {
                     Toggle(
                         NSLocalizedString("_autoupload_photos_", comment: ""),
@@ -286,6 +294,8 @@ struct NCAutoUploadView: View {
 
                         model.handleAutoUploadImageChange(newValue: newValue)
                     }
+                    .disabled(areSettingsDisabled)
+                    .opacity(areSettingsDisabled ? 0.5 : 1)
 
                     if model.autoUploadImage {
                         Toggle(
@@ -305,6 +315,9 @@ struct NCAutoUploadView: View {
                                 newValue: newValue
                             )
                         }
+                        // Only changes the network used, so it stays editable while auto upload is active.
+                        .disabled(isWiFiOnlyDisabled)
+                        .opacity(isWiFiOnlyDisabled ? 0.5 : 1)
                     }
                 })
 
@@ -328,6 +341,8 @@ struct NCAutoUploadView: View {
 
                         model.handleAutoUploadVideoChange(newValue: newValue)
                     }
+                    .disabled(areSettingsDisabled)
+                    .opacity(areSettingsDisabled ? 0.5 : 1)
 
                     if model.autoUploadVideo {
                         Toggle(
@@ -347,9 +362,14 @@ struct NCAutoUploadView: View {
                                 newValue: newValue
                             )
                         }
+                        // Only changes the network used, so it stays editable while auto upload is active.
+                        .disabled(isWiFiOnlyDisabled)
+                        .opacity(isWiFiOnlyDisabled ? 0.5 : 1)
                     }
                 })
+            }
 
+            Group {
                 Section(content: {
                     Toggle(
                         NSLocalizedString(

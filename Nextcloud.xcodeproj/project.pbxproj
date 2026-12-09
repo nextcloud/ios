@@ -25,6 +25,7 @@
 		4E3A0C13000D000100A00012 /* NCReceivedShareRootTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E3A0C13000D000100A00011 /* NCReceivedShareRootTests.swift */; };
 		5765202800F9709DE1CE5061 /* NCAudioNowPlayingMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3610416FBB7D97FE5EC43092 /* NCAudioNowPlayingMetadata.swift */; };
 		63563FE53573412998852DD3 /* NCAlbumsPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439616AAA50F4360A761E5EF /* NCAlbumsPersistenceTests.swift */; };
+		6A0C9FAC76A54DFB9862507F /* NCAutoUploadWiFiOnlyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B5B8F70A15498C834B4601 /* NCAutoUploadWiFiOnlyTests.swift */; };
 		6501DB937E796504A4FD5295 /* NCAudioNowPlayingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D472E7FABA459B16BD5E04 /* NCAudioNowPlayingTests.swift */; };
 		729609D38218F8A21700723C /* NCLoginAppConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCCD8BFC693B6BB556D97C47 /* NCLoginAppConfigTests.swift */; };
 		7670DABED44E4D56AD99E6DC /* NCPasscodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F902B24E44354B6D9F329F12 /* NCPasscodeView.swift */; };
@@ -1309,6 +1310,7 @@
 		3610416FBB7D97FE5EC43092 /* NCAudioNowPlayingMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAudioNowPlayingMetadata.swift; sourceTree = "<group>"; };
 		370D26AE248A3D7A00121797 /* NCCellMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCCellMain.swift; sourceTree = "<group>"; };
 		439616AAA50F4360A761E5EF /* NCAlbumsPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAlbumsPersistenceTests.swift; sourceTree = "<group>"; };
+		E9B5B8F70A15498C834B4601 /* NCAutoUploadWiFiOnlyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAutoUploadWiFiOnlyTests.swift; sourceTree = "<group>"; };
 		4437B0C1300D000100A00001 /* NCBackupExclusionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCBackupExclusionTests.swift; sourceTree = "<group>"; };
 		4463A0C1300D000100A00001 /* NCAutoUploadKnownFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAutoUploadKnownFiles.swift; sourceTree = "<group>"; };
 		4463A0C1300D000100A00003 /* NCAutoUploadKnownFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAutoUploadKnownFilesTests.swift; sourceTree = "<group>"; };
@@ -2372,6 +2374,7 @@
 				AB17B0122F90000100FE2802 /* NCFilenamePartsTests.swift */,
 				3AC9A3B2E80D945AE8E0A57C /* FileProviderDomainDisplayNameTests.swift */,
 				439616AAA50F4360A761E5EF /* NCAlbumsPersistenceTests.swift */,
+				E9B5B8F70A15498C834B4601 /* NCAutoUploadWiFiOnlyTests.swift */,
 				C0DECA012F65000100C0D001 /* NCCameraRollTests.swift */,
 				AB1028260000000000090001 /* NCShareRecentFoldersStoreTests.swift */,
 				AB1028260000000000050300 /* NCShareUploadNamePlannerTests.swift */,
@@ -4766,6 +4769,7 @@
 				AB17B0112F90000100FE2801 /* NCFilenamePartsTests.swift in Sources */,
 				C334C327A7D4B9AC1860DD1F /* FileProviderDomainDisplayNameTests.swift in Sources */,
 				63563FE53573412998852DD3 /* NCAlbumsPersistenceTests.swift in Sources */,
+				6A0C9FAC76A54DFB9862507F /* NCAutoUploadWiFiOnlyTests.swift in Sources */,
 				C0DECA022F65000100C0D001 /* NCCameraRollTests.swift in Sources */,
 				AB1028260000000000050200 /* NCShareUploadNamePlannerTests.swift in Sources */,
 				AB1039770000000000050200 /* NCDirectoryWriteTests.swift in Sources */,
