@@ -669,7 +669,9 @@ private extension NCVideoViewerContentView {
             } catch is CancellationError {
                 return
             } catch {
-                guard expectedTaskIdentifier == taskIdentifier,
+                // Cancel stops the network request, which fails with its own error rather than CancellationError.
+                guard !Task.isCancelled,
+                      expectedTaskIdentifier == taskIdentifier,
                       expectedLoadGeneration == loadGeneration,
                       isSelected else {
                     return
