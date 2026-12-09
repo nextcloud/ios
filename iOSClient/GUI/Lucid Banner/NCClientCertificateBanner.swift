@@ -17,8 +17,6 @@ final class NCClientCertificateBanner {
     private struct SceneState {
         /// The banner shown and its account, so repeated errors don't show it again.
         var shown: (token: Int, account: String)?
-        /// The server check that runs while the banner is up.
-        var recheck: Task<Void, Never>?
         /// The user is on the certificate page or adding an account; the banner waits until they are done.
         var isFixing = false
         /// Waits for the scene to become active before it can show the banner.
@@ -121,6 +119,7 @@ final class NCClientCertificateBanner {
         let certificateTitle = NSLocalizedString(hasCertificate ? "_client_certificate_replace_" : "_client_certificate_add_", comment: "")
         let otherAccounts = NCManageDatabase.shared.getAllAccountOrderAlias().filter { $0.account != tblAccount.account }
         let banner = LucidBannerRegistry.shared.banner(for: windowScene)
+        let account = tblAccount.account
 
         // Presents right away, so the banner counts as shown at once and no other banner's .replace can drop it from the queue.
         banner.dismissAll(animated: false)
@@ -158,15 +157,12 @@ final class NCClientCertificateBanner {
                     }
                 }
             }
+            .task {
+                await self.recheck(account: account, windowScene: windowScene)
+            }
         }
-
-        let account = tblAccount.account
 
         scenes[sceneID, default: SceneState()].shown = (token, account)
-        scenes[sceneID]?.recheck?.cancel()
-        scenes[sceneID]?.recheck = Task { [weak self] in
-            await self?.recheck(account: account, windowScene: windowScene)
-        }
     }
 
     /// Whether the banner for the error blocks the app, or nil when the account already got the dismissable banner of a 403 in this launch.
@@ -222,11 +218,7 @@ final class NCClientCertificateBanner {
             return
         }
 
-        let sceneID = ObjectIdentifier(windowScene)
-
-        scenes[sceneID]?.shown = nil
-        scenes[sceneID]?.recheck?.cancel()
-        scenes[sceneID]?.recheck = nil
+        scenes[ObjectIdentifier(windowScene)]?.shown = nil
 
         LucidBannerRegistry.shared.banner(for: windowScene).dismiss(for: shown.token)
     }
@@ -263,7 +255,6 @@ final class NCClientCertificateBanner {
         let state = scenes.removeValue(forKey: ObjectIdentifier(windowScene))
 
         state?.pending?.cancel()
-        state?.recheck?.cancel()
     }
 
     /// Checks the account while the banner is up, so it goes away once the server accepts the account again.
