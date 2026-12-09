@@ -704,6 +704,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
             try? await Task.sleep(for: .seconds(1.5))
             await NCService().startRequestServicesServer(account: account, controller: controller)
+            await NCAccount().checkRemoteUsers(except: account, controller: controller)
 
             try? await Task.sleep(for: .seconds(2))
             await NCNetworking.shared.verifyZombie()
