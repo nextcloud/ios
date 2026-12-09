@@ -209,6 +209,7 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
                             if let browserWebVC = UIStoryboard(name: "NCBrowserWeb", bundle: nil).instantiateInitialViewController() as? NCBrowserWeb {
 
                                 browserWebVC.urlBase = urlString
+                                browserWebVC.account = metadata.account
                                 browserWebVC.isHiddenButtonExit = false
                                 self.present(browserWebVC, animated: true)
                             }

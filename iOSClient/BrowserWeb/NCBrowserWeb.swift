@@ -12,6 +12,7 @@ import UIKit
 class NCBrowserWeb: UIViewController {
 
     var urlBase = ""
+    var account: String?
     var isHiddenButtonExit = false
     var titleBrowser: String?
     weak var delegate: NCBrowserWebDelegate?
@@ -84,12 +85,13 @@ class NCBrowserWeb: UIViewController {
 extension NCBrowserWeb: WKNavigationDelegate {
 
     public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let account = account
+
         DispatchQueue.global().async {
-            if let serverTrust = challenge.protectionSpace.serverTrust {
-                completionHandler(Foundation.URLSession.AuthChallengeDisposition.useCredential, URLCredential(trust: serverTrust))
-            } else {
-                completionHandler(URLSession.AuthChallengeDisposition.useCredential, nil)
-            }
+            // Trusts every server certificate, as before; only the account's hosts get its client certificate.
+            let answer = NCClientIdentity.store.answer(challenge, account: account) { _, _ in true }
+
+            completionHandler(answer.disposition, answer.credential)
         }
     }
 

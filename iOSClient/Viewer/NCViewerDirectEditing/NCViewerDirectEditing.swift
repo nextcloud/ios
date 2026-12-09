@@ -568,6 +568,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             }
 
             browserWebViewController.urlBase = urlString
+            browserWebViewController.account = metadata.account
             browserWebViewController.isHiddenButtonExit = false
             present(browserWebViewController, animated: true)
             return
