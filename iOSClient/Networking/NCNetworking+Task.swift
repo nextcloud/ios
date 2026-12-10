@@ -57,6 +57,11 @@ extension NCNetworking {
         default:
             // DOWNLOAD
             if metadata.session.contains("download") || global.metadataStatusDownloadingAllMode.contains(metadata.status) {
+                // Downloads of the File Provider extension are owned by the extension: the app cannot cancel
+                // their tasks, and clearing the metadata would hide a download that is still running.
+                if metadata.session == sessionDownloadBackgroundExt {
+                    return
+                }
                 if metadata.session == sessionDownload {
                     cancelDownloadTasks(metadata: metadata)
                 } else if metadata.session == sessionDownloadBackground {
@@ -76,6 +81,11 @@ extension NCNetworking {
                 }
             // UPLOAD
             } else if metadata.session.contains("upload") || global.metadataStatusUploadingAllMode.contains(metadata.status) {
+                // Uploads of the File Provider extension are owned by the extension: the app cannot
+                // cancel their tasks, and removing the local folder would delete the user's edit.
+                if metadata.session == sessionUploadBackgroundExt {
+                    return
+                }
                 if metadata.session == nkComm.identifierSessionUpload {
                     cancelUploadTasks(metadata: metadata)
                 } else {
@@ -196,18 +206,23 @@ extension NCNetworking {
         }
     }
 
+    /// Cancels the app's background uploads and removes their metadata.
+    ///
+    /// Uploads of the File Provider extension (`sessionUploadBackgroundExt`) are left alone on purpose:
+    /// a background URLSession belongs to one process, so the app cannot see the extension's tasks,
+    /// and creating a session with the same identifier here can take it away from a running extension.
+    /// Their metadata often describes a file that exists on the server, so deleting it would hide the file.
     func cancelUploadBackgroundTask(metadata: tableMetadata? = nil) {
-        let predicate = NSPredicate(format: "(status == %d || status == %d || status == %d) AND (session == %@ || session == %@ || session == %@)",
+        let predicate = NSPredicate(format: "(status == %d || status == %d || status == %d) AND (session == %@ || session == %@)",
                                     self.global.metadataStatusWaitUpload,
                                     self.global.metadataStatusUploading,
                                     self.global.metadataStatusUploadError,
                                     sessionUploadBackground,
-                                    sessionUploadBackgroundWWan,
-                                    sessionUploadBackgroundExt)
+                                    sessionUploadBackgroundWWan)
 
         nkComm.nksessions.forEach { nkSession in
             Task {
-                var nkSession = nkSession
+                let nkSession = nkSession
                 let tasksBackground = await nkSession.sessionUploadBackground.tasks
                 for task in tasksBackground.1 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
                     if metadata == nil || (metadata?.account == nkSession.account &&
@@ -221,15 +236,6 @@ extension NCNetworking {
                 for task in tasksBackgroundWWan.1 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
                     if metadata == nil || (metadata?.account == nkSession.account &&
                                            metadata?.session == sessionUploadBackgroundWWan &&
-                                           metadata?.sessionTaskIdentifier == task.taskIdentifier) {
-                        task.cancel()
-                    }
-                }
-
-                let tasksBackgroundExt = await nkSession.sessionUploadBackgroundExt.tasks
-                for task in tasksBackgroundExt.1 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
-                    if metadata == nil || (metadata?.account == nkSession.account &&
-                                           metadata?.session == sessionUploadBackgroundExt &&
                                            metadata?.sessionTaskIdentifier == task.taskIdentifier) {
                         task.cancel()
                     }

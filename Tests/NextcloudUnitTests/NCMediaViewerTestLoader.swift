@@ -43,13 +43,15 @@ actor NCMediaViewerTestLoader: NCMediaViewerLoading, NCMediaViewerServices {
         pendingMetadata.removeValue(forKey: ocId)?.resume(returning: items[ocId])
     }
     func metadataForDetails(for metadata: NCMediaViewerItem) async -> NCMediaViewerItem { metadata }
+    /// Streams nothing, so remote audio pages keep exercising the download path.
+    func streamingURL(for metadata: NCMediaViewerItem) async -> URL? { nil }
     func localMediaURL(for metadata: NCMediaViewerItem) async -> URL? {
         originals.contains(metadata.ocId) ? URL(fileURLWithPath: "/original/\(metadata.ocId).jpg") : nil
     }
     func previewURL(for metadata: NCMediaViewerItem, ext: String) async -> URL? {
         URL(fileURLWithPath: "/preview/\(metadata.ocId).jpg")
     }
-    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)?) async throws -> URL {
+    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)?, onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
         downloadCounts[metadata.ocId, default: 0] += 1
         await onDownloadStarted?()
         if pausedOcIds.contains(metadata.ocId) {
@@ -121,7 +123,7 @@ actor NCMediaViewerTestLoader: NCMediaViewerLoading, NCMediaViewerServices {
     nonisolated func livePhotoMetadata(for item: NCMediaViewerItem) -> NCMediaViewerItem? {
         items[item.livePhotoFile]
     }
-    func download(for item: NCMediaViewerItem, isLivePhoto: Bool, taskHandler: @escaping @Sendable (URLSessionTask) -> Void) async throws -> NCMediaViewerItem {
+    func download(for item: NCMediaViewerItem, isLivePhoto: Bool, taskHandler: @escaping @Sendable (URLSessionTask) -> Void, progressHandler: @escaping @Sendable (Double) -> Void) async throws -> NCMediaViewerItem {
         _ = try await downloadMedia(for: item, onDownloadStarted: nil)
         guard let storageDirectory else { throw URLError(.unsupportedURL) }
         try FileManager.default.createDirectory(at: storageDirectory, withIntermediateDirectories: true)

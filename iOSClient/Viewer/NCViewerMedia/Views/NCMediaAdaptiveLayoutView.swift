@@ -4,12 +4,6 @@
 
 import UIKit
 
-/// Single experimental switch for images, audio and both video engines. See ../README.md.
-enum NCMediaAdaptiveLayoutConfiguration {
-    /// Set to false for TestFlight regression checks of the normal viewer.
-    static let isAdaptiveLayoutEnabled = true
-}
-
 /// Arranges the same media surface above the fold and independent controls below it.
 /// Without an active horizontal division, the normal controls remain visible.
 final class NCMediaAdaptiveLayoutView: UIView {
@@ -20,8 +14,7 @@ final class NCMediaAdaptiveLayoutView: UIView {
     private var foldSeparatorView: UIView?
     private var normalLayoutConstraints: [NSLayoutConstraint] = []
 
-    /// Container eligibility, inherited from the central switch and selected media type.
-    /// Image/video-cover paging disables it for unsupported media types without changing the feature switch.
+    /// Container eligibility. Image/video-cover paging disables it for unsupported media types.
     var isLayoutEnabled: Bool {
         didSet {
             guard isLayoutEnabled != oldValue else {
@@ -47,7 +40,7 @@ final class NCMediaAdaptiveLayoutView: UIView {
     init(
         mediaView: UIView,
         normalControlsView: UIView,
-        isLayoutEnabled: Bool = NCMediaAdaptiveLayoutConfiguration.isAdaptiveLayoutEnabled,
+        isLayoutEnabled: Bool = true,
         adaptiveControlsView: @escaping () -> UIView?
     ) {
         self.mediaView = mediaView

@@ -97,11 +97,7 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
 
-        if #available(iOS 18.0, *) {
-            tabBarController?.setTabBarHidden(true, animated: true)
-        } else {
-            tabBarController?.tabBar.isHidden = true
-        }
+        tabBarController?.hide()
 
         NotificationCenter.default.addObserver(self, selector: #selector(self.grabFocus), name: NSNotification.Name(rawValue: NCGlobal.shared.notificationCenterRichdocumentGrabFocus), object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardDidShow), name: UIResponder.keyboardDidShowNotification, object: nil)
@@ -121,11 +117,7 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
 
-        if #available(iOS 18.0, *) {
-            tabBarController?.setTabBarHidden(false, animated: true)
-        } else {
-            tabBarController?.tabBar.isHidden = false
-        }
+        tabBarController?.show()
 
         Task {
             await NCNetworking.shared.transferDispatcher.removeDelegate(self)
@@ -209,9 +201,6 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
                         guard let type = values["Type"] as? String else { return }
                         guard let urlString = values["URL"] as? String else { return }
                         guard let url = URL(string: urlString) else { return }
-                        var fileName = (metadata.fileName as NSString).deletingPathExtension
-                        let fileNameLocalPath = utilityFileSystem.createServerUrl(serverUrl: utilityFileSystem.directoryUserData, fileName: fileName)
-
                         if type == "slideshow" {
                             if let browserWebVC = UIStoryboard(name: "NCBrowserWeb", bundle: nil).instantiateInitialViewController() as? NCBrowserWeb {
 
@@ -221,9 +210,10 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
                             }
                             return
                         } else {
-                            // TYPE PRINT - DOWNLOAD
+                            let downloadURL = NCDocumentEditorSupport.exportDownloadURL(for: metadata.fileName)
+                            let editorFileName = values["filename"] as? String
                             NCActivityIndicator.shared.start(backgroundView: view)
-                            NextcloudKit.shared.download(serverUrlFileName: url, fileNameLocalPath: fileNameLocalPath, account: self.metadata.account, requestHandler: { _ in
+                            NextcloudKit.shared.download(serverUrlFileName: url, fileNameLocalPath: downloadURL.path, account: self.metadata.account, requestHandler: { _ in
                             }, taskHandler: { task in
                                 Task {
                                     let ocId = self.metadata.ocId
@@ -234,7 +224,6 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
                             }, progressHandler: { _ in
                             }, completionHandler: { account, response, error in
                                 NCActivityIndicator.shared.stop()
-                                let allHeaderFields = response?.response?.allHeaderFields
 
                                 Task {
                                     let nkComm = NextcloudKit.shared.nkCommonInstance
@@ -249,26 +238,10 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
                                                                                 status: self.global.metadataStatusNormal,
                                                                                 etag: etag)
                                 }
-                                if error == .success && account == self.metadata.account {
-                                    var item = fileNameLocalPath
-                                    if let disposition = NextcloudKit.shared.nkCommonInstance.findHeader("Content-Disposition", allHeaderFields: allHeaderFields),
-                                        let filenameContentDisposition = self.filenameFromContentDisposition(disposition) {
-                                         fileName = filenameContentDisposition
-                                         item = self.utilityFileSystem.createServerUrl(serverUrl: self.utilityFileSystem.directoryUserData, fileName: fileName)
-                                         _ = self.utilityFileSystem.moveFile(atPath: fileNameLocalPath, toPath: item)
-                                    }
-
-                                    /*
-                                    if let allHeaderFields {
-                                        if let disposition = headers["Content-Disposition"] as? String,
-                                           let filenameContentDisposition = self.filenameFromContentDisposition(disposition) {
-                                            fileName = filenameContentDisposition
-                                            item = self.utilityFileSystem.createServerUrl(serverUrl: self.utilityFileSystem.directoryUserData, fileName: fileName)
-                                            _ = self.utilityFileSystem.moveFile(atPath: fileNameLocalPath, toPath: item)
-                                        }
-                                    }
-                                    */
-
+                                guard account == self.metadata.account else { return }
+                                do {
+                                    guard error == .success else { throw error }
+                                    let item = try NCDocumentEditorSupport.prepareExport(at: downloadURL, response: response?.response, editorFileName: editorFileName)
                                     if type == "print" {
                                         let pic = UIPrintInteractionController.shared
                                         let printInfo = UIPrintInfo.printInfo()
@@ -276,17 +249,17 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
                                         printInfo.orientation = UIPrintInfo.Orientation.portrait
                                         printInfo.jobName = "Document"
                                         pic.printInfo = printInfo
-                                        pic.printingItem = URL(fileURLWithPath: item)
+                                        pic.printingItem = item
                                         pic.present(from: CGRect.zero, in: self.view, animated: true, completionHandler: { _, _, _ in })
                                     } else {
                                         self.documentController = UIDocumentInteractionController()
-                                        self.documentController?.url = URL(fileURLWithPath: item)
+                                        self.documentController?.url = item
                                         self.documentController?.presentOptionsMenu(from: CGRect.zero, in: self.view, animated: true)
                                     }
-                                } else {
+                                } catch {
                                     Task {
                                         let windowScene = SceneManager.shared.getWindow(sceneIdentifier: self.sceneIdentifier)?.windowScene
-                                        await showErrorBanner(windowScene: windowScene, error: error, context: .download(fileName: self.metadata.fileNameView))
+                                        await showErrorBanner(windowScene: windowScene, error: error as? NKError ?? NKError(error: error), context: .download(fileName: self.metadata.fileNameView))
                                     }
                                 }
                             })
@@ -389,22 +362,6 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
 
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         NCActivityIndicator.shared.stop()
-    }
-
-    // MARK: - Helper
-
-    func filenameFromContentDisposition(_ disposition: String) -> String? {
-        if let range = disposition.range(of: "filename=") {
-            var value = String(disposition[range.upperBound...]).trimmingCharacters(in: .whitespaces)
-            // Cut at next ';' if present
-            if let semi = value.firstIndex(of: ";") {
-                value = String(value[..<semi])
-            }
-            // Remove optional quotes
-            value = value.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-            return value.isEmpty ? nil : value
-        }
-        return nil
     }
 }
 

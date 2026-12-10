@@ -22,7 +22,11 @@ protocol NCMediaViewerLoading: Sendable {
 
     func previewURL(for metadata: NCMediaViewerItem, ext: String) async -> URL?
 
-    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)?) async throws -> URL
+    /// `onProgress` receives the completed fraction of a download, from 0 to 1.
+    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)?, onProgress: (@Sendable (Double) -> Void)?) async throws -> URL
+
+    /// A URL that plays the original from the server without downloading it first, or nil to download instead.
+    func streamingURL(for metadata: NCMediaViewerItem) async -> URL?
 
     func localLivePhotoURL(for metadata: NCMediaViewerItem) async -> URL?
 
@@ -58,7 +62,7 @@ protocol NCMediaViewerServices: Sendable {
     func originalPath(for item: NCMediaViewerItem) -> String
     func previewPath(for item: NCMediaViewerItem, ext: String) -> String
     func storePreview(_ data: Data, for item: NCMediaViewerItem)
-    func download(for item: NCMediaViewerItem, isLivePhoto: Bool, taskHandler: @escaping @Sendable (URLSessionTask) -> Void) async throws -> NCMediaViewerItem
+    func download(for item: NCMediaViewerItem, isLivePhoto: Bool, taskHandler: @escaping @Sendable (URLSessionTask) -> Void, progressHandler: @escaping @Sendable (Double) -> Void) async throws -> NCMediaViewerItem
     func releaseOriginalImage(for item: NCMediaViewerItem) async
     func fileProviderStorageExists(for item: NCMediaViewerItem) -> Bool
     func videoSubtitleTrack(for item: NCMediaViewerItem) -> Int?
@@ -147,11 +151,22 @@ final class NCMediaViewerLoader: NCMediaViewerLoading, Sendable {
         return URL(fileURLWithPath: localPath)
     }
 
-    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)? = nil) async throws -> URL {
-        try await downloadOriginal(for: metadata, isLivePhoto: false, onDownloadStarted: onDownloadStarted)
+    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)? = nil, onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
+        try await downloadOriginal(for: metadata, isLivePhoto: false, onDownloadStarted: onDownloadStarted, onProgress: onProgress)
     }
 
-    private func downloadOriginal(for metadata: NCMediaViewerItem, isLivePhoto: Bool, onDownloadStarted: (@Sendable () async -> Void)? = nil) async throws -> URL {
+    /// Uses the same direct download link as video playback. AVPlayer cannot use a certificate
+    /// the user trusted manually, so those servers keep downloading the file first.
+    func streamingURL(for metadata: NCMediaViewerItem) async -> URL? {
+        let result = await NCVideoURLResolver().getVideoURL(metadata: metadata, isLocal: false)
+        guard result.error == .success, let url = result.url else { return nil }
+
+        let hosts = [url.host, URL(string: metadata.urlBase)?.host].compactMap { $0 }
+        guard !hosts.contains(where: { NCNetworking.shared.requiresUserTrustedCertificate(for: $0) }) else { return nil }
+        return url
+    }
+
+    private func downloadOriginal(for metadata: NCMediaViewerItem, isLivePhoto: Bool, onDownloadStarted: (@Sendable () async -> Void)? = nil, onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
         if let localURL = await localMediaURL(for: metadata) { return localURL }
         try Task.checkCancellation()
         await downloadTaskRegistry.beginDownload(for: metadata.ocId)
@@ -162,6 +177,8 @@ final class NCMediaViewerLoader: NCMediaViewerLoading, Sendable {
         do {
             let downloaded = try await services.download(for: metadata, isLivePhoto: isLivePhoto) { [downloadTaskRegistry] task in
                 Task { await downloadTaskRegistry.setTask(task, for: metadata.ocId) }
+            } progressHandler: { fraction in
+                onProgress?(fraction)
             }
             await downloadTaskRegistry.removeTask(for: metadata.ocId)
             if let url = await localMediaURL(for: downloaded) { return url }

@@ -16,7 +16,8 @@ struct NCMediaViewerPreviewLoader: NCMediaViewerLoading {
     func exif(for metadata: NCMediaViewerItem, completion: @escaping @MainActor @Sendable (NCExifData) -> Void) { completion(NCExifData()) }
     func localMediaURL(for metadata: NCMediaViewerItem) async -> URL? { nil }
     func previewURL(for metadata: NCMediaViewerItem, ext: String) async -> URL? { imageURL }
-    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)?) async throws -> URL { throw URLError(.unsupportedURL) }
+    func downloadMedia(for metadata: NCMediaViewerItem, onDownloadStarted: (@Sendable () async -> Void)?, onProgress: (@Sendable (Double) -> Void)?) async throws -> URL { throw URLError(.unsupportedURL) }
+    func streamingURL(for metadata: NCMediaViewerItem) async -> URL? { nil }
     func localLivePhotoURL(for metadata: NCMediaViewerItem) async -> URL? { nil }
     func downloadLivePhotoMedia(for metadata: NCMediaViewerItem) async -> URL? { nil }
     func cancelDownload(for ocId: String) async { }
@@ -61,7 +62,7 @@ struct NCMediaViewerPreviewLoader: NCMediaViewerLoading {
             let page = model.pageModel(at: index)
             page?.metadata = metadata
             if metadata.classFile == NKTypeClassFile.audio.rawValue {
-                page?.state = .audio(localURL: URL(fileURLWithPath: "/canvas-audio.m4a"), previewURL: imageURL)
+                page?.state = .audio(url: URL(fileURLWithPath: "/canvas-audio.m4a"), previewURL: imageURL)
             }
         }
         return model

@@ -24,11 +24,11 @@ Other platforms like Android are irrelevant for this project.
 
 | Directory       | Description                                         | Agent Action         |
 |-----------------|-----------------------------------------------------|----------------------|
-| `.github` | GitHub CI workflows (build & test, SwiftLint, extension-target builds), issue automation (`issue-lifecycle.yml` for stale labels, closing stale "needs info" bug reports and escalation, `issue-triage.md` for the AI triage agent, `issue-triage-verify.md` for its second check before closing; shared code in `.github/scripts/` and `shared/issue-triage-git.md`) and issue templates. | Keep all three checks green: `xcode.yml` (builds the `Nextcloud` scheme and runs its tests against a Nextcloud server provisioned in CI), `lint.yml` (SwiftLint), `additional-targets.yml` (build-checks the extension schemes). CI skips draft PRs. `issue-triage.md` and `issue-triage-verify.md` are GitHub Agentic Workflows: after editing either, or the shared files they use, run `gh aw compile issue-triage` and `gh aw compile issue-triage-verify` with gh-aw v1.2.2 (setup notes in their headers); never edit the generated `*.lock.yml`. |
+| `.github` | GitHub CI workflows (build & test, SwiftLint, extension-target builds), issue automation (`issue-lifecycle.yml` for stale labels, closing stale "needs info" bug reports and escalation, `issue-triage.md` for the AI triage agent, `issue-triage-verify.md` for its second check before closing; shared code in `.github/scripts/` and `shared/issue-triage-git.md`) and issue templates. | Keep all three checks green: `xcode.yml` (builds the `Nextcloud` scheme and runs its tests against a Nextcloud server provisioned in CI), `lint.yml` (SwiftLint, plus `.github/scripts/check-version-settings.sh`), `additional-targets.yml` (build-checks the extension schemes). CI skips draft PRs. `issue-triage.md` and `issue-triage-verify.md` are GitHub Agentic Workflows: after editing either, or the shared files they use, run `gh aw compile issue-triage` and `gh aw compile issue-triage-verify` with gh-aw v1.2.2 (setup notes in their headers); never edit the generated `*.lock.yml`. |
 | `iOSClient` | Main iOS client source code. | — |
 | `iOSClient/Utility/Passcode` | Shared SwiftUI passcode UI and authentication model for the app and Share Extension; the mandatory app lock uses a dedicated window per scene. | Preserve existing credentials, lockout rules and app/extension reset behavior. |
 | `iOSClient/Supporting Files` | Translation files synced with Transifex (see `iOSClient/.tx/config`). | Only add new strings to `en.lproj` (`Localizable.strings`, plurals in `Localizable.stringsdict`); never edit the other `*.lproj` dirs — Transifex overwrites them. |
-| `Brand` | Branding layer: `NCBrand.swift` (app constants, colors), `Database.swift` (Realm database name and schema version), Info.plists and entitlements for all targets, and the launch screen. | Bump `databaseSchemaVersion` in `Brand/Database.swift` when changing Realm models. |
+| `Brand` | Branding layer: `NCBrand.swift` (app constants, colors), `Database.swift` (Realm database name and schema version), Info.plists and entitlements for all targets, and the launch screen. | Bump `databaseSchemaVersion` in `Brand/Database.swift` when changing Realm models. Set the version and build (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) only in the project-level build settings of `Nextcloud.xcodeproj`, never per target or in a plist: every extension inherits them, and CI checks this. |
 | `File Provider Extension` | Contains business logic for the iOS File Provider extension. | — |
 | `File Provider Extension UI` | Contains UI logic for the iOS File Provider extension. | — |
 | `Share` | Contains the active Share extension entry point, launched through `NSExtensionPrincipalClass`, plus input preparation, session storage and recent upload destinations. | — |
@@ -37,6 +37,7 @@ Other platforms like Android are irrelevant for this project.
 | `Share/UIKit` | Contains the previous UIKit Share extension sources and storyboard for reference. | Keep these reference files out of the Share target build. |
 | `Widget` | Contains code for iOS Widgets. | — |
 | `WidgetDashboardIntentHandler` | Contains the intent handler for the dashboard widget. | — |
+| `BackgroundUploadExtension` | Photos background upload extension (iOS 27+, `com.apple.photos.background-upload`): uploads Auto Upload assets while the app is not running. Its `README.md` explains the flow. | — |
 | `Notification Service Extension` | Contains the push notification service extension. | — |
 | `Action Assistant` | iOS Action extension that receives shared text from other apps and forwards it to the in-app Nextcloud Assistant. | — |
 | `AppIcon.icon` | Icon Composer app-icon bundle. | Do not edit by hand; use Icon Composer. |
@@ -67,7 +68,7 @@ Avoid creating source files that implement multiple types; instead, place each t
 - **DCO sign-off (required)**: All commits must comply with the Developer Certificate of Origin (DCO) as described in `README.md` and include a `Signed-off-by: …` line in the commit message. Sign off with `git commit -s`; the DCO status check blocks PRs otherwise.
 - **Commits**: In addition to the DCO sign-off, follow the Conventional Commits format for the subject line where reasonable. Use `feat: ...`, `fix: ...`, or `refactor: ...` as appropriate in the commit message prefix.
 - Include a short summary of what changed. *Example:* `fix: prevent crash on empty file name`.
-- **Pull Request**: When the agent creates a PR, it should include a description summarizing the changes and why they were made. If a GitHub issue exists, reference it (e.g., “Closes #123”). Target `master` (the default branch); `stable-XX.Y.Z` branches are only for backports. Note that `README.md` still mentions a `develop` branch — it no longer exists.
+- **Pull Request**: When the agent creates a PR, it should include a description summarizing the changes and why they were made. If a GitHub issue exists, reference it (e.g., “Closes #123”). Target `master` (the default branch); `stable-XX.Y.Z` branches are only for backports.
 - **AI-assisted changes**: Declare AI tool use in the PR description (the org-level PR template includes an AI checkbox) and add an `Assisted-by: AGENT_NAME:MODEL_VERSION` trailer to each affected commit, per the org-wide policy in `nextcloud/.github`.
 - **Commit message bodies**: explain why the change was made, not how; the diff already shows what changed.
 - **Issues, PR descriptions and comments**: Issues, PR descriptions and comments may be drafted with AI and posted on the contributor's behalf when they ask for it. Write them for human readers: lead with what changed and why, keep the repository's issue or PR template intact, end AI-drafted issues and comments with an `Assisted by <Tool>:<model>` footer, and put agent-only details in a collapsed `<details>` block. For a bug report, also state whether the bug was validated and reproduced on a live Nextcloud instance.
@@ -90,7 +91,7 @@ The following details are important when working on the iOS client.
 
 ### Tests
 
-- Do not run builds or tests locally. The user performs all Xcode build and test verification manually.
+- Build and run the tests locally before handing over a change (see the last item for the command), then give the contributor steps to verify it on a device or a live Nextcloud instance.
 
 - When implementing new test suites, prefer Swift Testing over XCTest for implementation. UI tests are the exception — XCUITest requires XCTest, so new UI tests are XCTest classes subclassing `BaseUIXCTestCase` in `Tests/NextcloudUITests`.
 - New unit tests go in `Tests/NextcloudUnitTests` as Swift Testing `@Suite` structs with `@testable import Nextcloud`; they need no server.
@@ -100,4 +101,4 @@ The following details are important when working on the iOS client.
 - UI tests require a Nextcloud server at `http://localhost:8080` (credentials `admin`/`admin`, see `Tests/TestConstants.swift`); start one with `Tests/Server.sh` (requires Docker). CI provisions the same server.
 - `NextcloudIntegrationTests` is currently an empty target: `LoginIntegrationTests.swift` is on disk but excluded from the build and references a nonexistent `EnvVars` type — do not model new tests on it.
 - Verify that all tests are passing and correct them if necessary.
-- Run tests the way CI does (see `.github/workflows/xcode.yml`): `xcodebuild test -scheme Nextcloud -destination "platform=iOS Simulator,name=iPhone 17,OS=27.0"` (adjust the simulator to what is installed locally). Without a local test server, restrict to `-only-testing:NextcloudUnitTests`.
+- Run tests the way CI does (see `.github/workflows/xcode.yml`): `xcodebuild test -scheme Nextcloud -destination "platform=iOS Simulator,name=iPhone 17,OS=27.2"` (adjust the simulator to what is installed locally). Without a local test server, restrict to `-only-testing:NextcloudUnitTests`.

@@ -121,6 +121,11 @@ class NCShareNetworking: NSObject {
                 let home = self.utilityFileSystem.getHomeServer(session: self.session)
                 self.database.addShare(account: self.metadata.account, home: home, shares: [share])
 
+                // No date chosen: keep the default expiration date the server applied, instead of clearing it in the follow-up update.
+                if shareable.expirationDate == nil {
+                    shareable.expirationDate = share.expirationDate
+                }
+
                 if shareable.hasChanges(comparedTo: share) {
                     self.updateShare(shareable, downloadLimit: downloadLimit, changeDownloadLimit: true)
                     // Download limit update should happen implicitly on share update.

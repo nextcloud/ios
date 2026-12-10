@@ -64,6 +64,29 @@ extension NCLocalDatabase {
         }
     }
 
+    /// Returns the uploaded component classes of every asset in a single read, keyed by asset identifier.
+    /// Discovery uses it to skip completed assets without querying the history once per asset.
+    func uploadedAutoUploadClasses(account: String, serverUrlBase: String, sessionIdentifier: String? = nil) async throws -> [String: Set<String>] {
+        let databasePool = try databasePool()
+        return try await databasePool.read { database in
+            var request = NCAutoUploadResource
+                .filter(Column("account") == account)
+                .filter(Column("serverUrlBase") == serverUrlBase)
+                .filter(Column("uploaded") == true)
+            if let sessionIdentifier {
+                request = request.filter(Column("uploadSessionIdentifier") == sessionIdentifier)
+            }
+            let rows = try Row.fetchCursor(database, request.select(Column("assetLocalIdentifier"), Column("classFile")))
+            var classesByAsset: [String: Set<String>] = [:]
+            while let row = try rows.next() {
+                let assetLocalIdentifier: String = row["assetLocalIdentifier"]
+                let classFile: String = row["classFile"]
+                classesByAsset[assetLocalIdentifier, default: []].insert(classFile)
+            }
+            return classesByAsset
+        }
+    }
+
     /// Registers extension metadata or confirms an owned component.
     /// Without a session or a registered transfer, ordinary host-app uploads do not create background history.
     @discardableResult

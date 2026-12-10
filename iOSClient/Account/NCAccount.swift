@@ -55,7 +55,11 @@ class NCAccount: NSObject {
         await self.database.addAccountAsync(account, urlBase: urlBase, user: user, userId: userProfile.userId, password: password)
 
         // FPE Domains
-        try? await FileProviderDomain().ensureDomainRegistered(userId: userProfile.userId, user: "\(user)", urlBase: urlBase)
+        try? await FileProviderDomain().ensureDomainRegistered(userId: userProfile.userId,
+                                                                 user: "\(user)",
+                                                                 displayName: userProfile.displayName,
+                                                                 email: userProfile.email,
+                                                                 urlBase: urlBase)
 
         await changeAccount(account, userProfile: userProfile, controller: controller)
         nkLog(debug: "NCAccount changed user profile to \(userProfile.userId).")
@@ -250,6 +254,20 @@ class NCAccount: NSObject {
 
         if !account.isEmpty, controller == nil || controller?.account == account {
             await switchToFirstAvailableAccount(controller: controller)
+        } else {
+            // The account menu still lists the removed account until it is rebuilt.
+            await (controller?.currentNavigationController() as? NCMainNavigationController)?.setNavigationLeftItems()
+        }
+    }
+
+    /// Checks the accounts that are not in use. They make almost no requests, so without this
+    /// a remote wipe requested for one of them would never be noticed.
+    func checkRemoteUsers(except activeAccount: String, controller: NCMainTabBarController?) async {
+        guard let accounts = await database.getAccountsAsync() else {
+            return
+        }
+        for account in accounts where account != activeAccount {
+            await checkRemoteUser(account: account, controller: controller)
         }
     }
 

@@ -41,7 +41,14 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     // whether the displayed folder is E2EE; refreshed on each collection view data-source pass
     internal var isCurrentDirectoryE2EE = false
     // whether the displayed E2EE folder was decoded with active or archived keys
-    internal var endToEndKeySetAccess: NCEndToEndKeySetAccess = .unavailable
+    internal var endToEndKeySetAccess: NCEndToEndKeySetAccess = .unavailable {
+        didSet {
+            guard endToEndKeySetAccess != oldValue else {
+                return
+            }
+            updateReadOnlyIndicator(announce: !oldValue.isReadOnly)
+        }
+    }
     internal var fileSelect: [String] = []
     internal var metadataFolder: tableMetadata?
     internal var richWorkspaceText: String?
@@ -329,6 +336,7 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             navigationController?.navigationBar.topItem?.title = titlePreviusFolder
         }
         navigationItem.title = titleCurrentFolder
+        updateReadOnlyIndicator(announce: false)
 
         if tabBarSelect == nil {
             tabBarSelect = NCCollectionViewCommonSelectTabBar(controller: self.controller, viewController: self, delegate: self)
@@ -532,6 +540,22 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             (navigationController as? NCMainNavigationController)?.configureSidebarButton()
         }
         self.navigationItem.title = self.titleCurrentFolder
+    }
+
+    // MARK: - READ-ONLY
+
+    /// Tells the user that the folder is read-only without touching the cells:
+    /// a navigation bar subtitle on iOS 26 and later, a one-time banner on earlier versions.
+    func updateReadOnlyIndicator(announce: Bool) {
+        if #available(iOS 26.0, *) {
+            navigationItem.subtitle = endToEndKeySetAccess.navigationSubtitle
+        } else if announce,
+                  endToEndKeySetAccess.isReadOnly,
+                  viewIfLoaded?.window != nil {
+            Task {
+                await showInfoBanner(windowScene: windowScene, text: "_e2ee_read_only_")
+            }
+        }
     }
 
     // MARK: - SEARCH

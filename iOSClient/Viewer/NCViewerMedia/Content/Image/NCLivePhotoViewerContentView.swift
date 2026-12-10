@@ -13,6 +13,7 @@ import NextcloudKit
 struct NCLivePhotoViewerContentView: View {
     @Environment(\.mediaViewerIsFoldedLayout) private var isFoldedLayout
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var overlaySafeInsets: UIEdgeInsets?
     private final class ZoomStateStore {
         var value: NCImageZoomView.ZoomState?
@@ -27,7 +28,6 @@ struct NCLivePhotoViewerContentView: View {
     let fullURL: URL?
     let videoURL: URL?
     let backgroundStyle: NCViewerBackgroundStyle
-    let topOverlayInset: CGFloat
     let initialZoomState: NCImageZoomView.ZoomState?
     let onZoomChanged: (Bool) -> Void
     let onZoomStateChanged: (NCImageZoomView.ZoomState?) -> Void
@@ -49,7 +49,6 @@ struct NCLivePhotoViewerContentView: View {
         fullURL: URL?,
         videoURL: URL?,
         backgroundStyle: NCViewerBackgroundStyle = .system,
-        topOverlayInset: CGFloat = 0,
         initialZoomState: NCImageZoomView.ZoomState? = nil,
         onZoomChanged: @escaping (Bool) -> Void = { _ in },
         onZoomStateChanged: @escaping (NCImageZoomView.ZoomState?) -> Void = { _ in },
@@ -61,7 +60,6 @@ struct NCLivePhotoViewerContentView: View {
         self.fullURL = fullURL
         self.videoURL = videoURL
         self.backgroundStyle = backgroundStyle
-        self.topOverlayInset = topOverlayInset
         self.initialZoomState = initialZoomState
         self.onZoomChanged = onZoomChanged
         self.onZoomStateChanged = onZoomStateChanged
@@ -182,8 +180,8 @@ struct NCLivePhotoViewerContentView: View {
     private var livePhotoBadge: some View {
         GeometryReader { proxy in
             let isLandscape = proxy.size.width > proxy.size.height
-            let isPad = UIDevice.current.userInterfaceIdiom == .pad
-            let fallbackTopInset = isLandscape && !isPad ? max(topOverlayInset, 76) : topOverlayInset
+            let isCompactHeight = verticalSizeClass == .compact
+            let fallbackTopInset: CGFloat = isLandscape && isCompactHeight ? 76 : 0
             let topInset = isFoldedLayout ? 12 : overlaySafeInsets.map { $0.top + 8 } ?? fallbackTopInset
             let leadingSafeInset = layoutDirection == .leftToRight ? overlaySafeInsets?.left : overlaySafeInsets?.right
             let leadingInset = isFoldedLayout ? 12 : (leadingSafeInset ?? 0) + 12

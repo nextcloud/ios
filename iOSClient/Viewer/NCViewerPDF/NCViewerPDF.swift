@@ -16,6 +16,7 @@ class NCViewerPDF: UIViewController, NCViewerPDFSearchDelegate {
 
     private let appDelegate = (UIApplication.shared.delegate as? AppDelegate)!
     private var filePath = ""
+    private var documentModificationDate: Date?
 
     private var pdfView = PDFView()
     private var pdfThumbnailScrollView = UIScrollView()
@@ -60,6 +61,7 @@ class NCViewerPDF: UIViewController, NCViewerPDFSearchDelegate {
                                                                              userId: metadata.userId,
                                                                              urlBase: metadata.urlBase)
             pdfDocument = PDFDocument(url: URL(fileURLWithPath: filePath))
+            documentModificationDate = fileModificationDate()
 
             navigationItem.rightBarButtonItem = UIBarButtonItem(
                 image: NCImageCache.shared.getImageButtonMore(),
@@ -134,11 +136,7 @@ class NCViewerPDF: UIViewController, NCViewerPDFSearchDelegate {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
 
-        if #available(iOS 18.0, *) {
-            tabBarController?.setTabBarHidden(true, animated: true)
-        } else {
-            tabBarController?.tabBar.isHidden = true
-        }
+        tabBarController?.hide()
 
         // PDF THUMBNAIL
 
@@ -247,17 +245,14 @@ class NCViewerPDF: UIViewController, NCViewerPDFSearchDelegate {
             await NCNetworking.shared.transferDispatcher.addDelegate(self)
         }
 
+        reloadDocumentIfChanged()
         showTip()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
 
-        if #available(iOS 18.0, *) {
-            tabBarController?.setTabBarHidden(false, animated: true)
-        } else {
-            tabBarController?.tabBar.isHidden = false
-        }
+        tabBarController?.show()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -517,10 +512,40 @@ extension NCViewerPDF: EasyTipViewDelegate {
     }
 }
 
+extension NCViewerPDF {
+    private func fileModificationDate() -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: filePath))?[.modificationDate] as? Date
+    }
+
+    private func reloadDocument() {
+        documentModificationDate = fileModificationDate()
+        pdfDocument = PDFDocument(url: URL(fileURLWithPath: filePath))
+        pdfView.document = pdfDocument
+        pdfView.layoutDocumentView()
+    }
+
+    /// Shows the new content when the local copy was replaced, for example after saving an edit made with QuickLook.
+    private func reloadDocumentIfChanged() {
+        guard !filePath.isEmpty,
+              let date = fileModificationDate(),
+              date != documentModificationDate else {
+            return
+        }
+        reloadDocument()
+    }
+}
+
 extension NCViewerPDF: NCTransferDelegate {
     func transferReloadData(serverUrl: String?) { }
 
-    func transferReloadDataSource(serverUrl: String?, requestData: Bool, status: Int?) { }
+    func transferReloadDataSource(serverUrl: String?, requestData: Bool, status: Int?) {
+        Task { @MainActor in
+            guard serverUrl == nil || serverUrl == self.metadata?.serverUrl else {
+                return
+            }
+            self.reloadDocumentIfChanged()
+        }
+    }
 
     func transferProgressDidUpdate(progress: Float, totalBytes: Int64, totalBytesExpected: Int64, fileName: String, serverUrl: String) { }
 
@@ -571,9 +596,7 @@ extension NCViewerPDF: NCTransferDelegate {
             case NCGlobal.shared.networkingStatusUploaded where matchesCurrentFileName:
                 NCActivityIndicator.shared.stop()
                 if error == .success {
-                    self.pdfDocument = PDFDocument(url: URL(fileURLWithPath: self.filePath))
-                    self.pdfView.document = self.pdfDocument
-                    self.pdfView.layoutDocumentView()
+                    self.reloadDocument()
                 }
             // FAVORITE
             case NCGlobal.shared.networkingStatusFavorite where matchesCurrentFileName:

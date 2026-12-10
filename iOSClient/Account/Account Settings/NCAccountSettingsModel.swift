@@ -110,6 +110,8 @@ class NCAccountSettingsModel: ObservableObject, ViewOnAppearHandling {
         guard let tblAccount else { return }
         Task {
             await database.setAccountAliasAsync(tblAccount.account, alias: alias)
+            // The alias is the name shown in the Files app, when set
+            try? await FileProviderDomain().ensureDomainRegistered(account: tblAccount.account)
         }
     }
 
@@ -117,7 +119,7 @@ class NCAccountSettingsModel: ObservableObject, ViewOnAppearHandling {
     func getUserStatus() -> (statusImage: UIImage?, statusImageColor: UIColor, statusMessage: String, descriptionMessage: String) {
         guard let tblAccount,
               let capabilities = NCNetworking.shared.capabilities[tblAccount.account] else {
-            return (UIImage(), .black, "", "")
+            return (nil, .black, "", "")
         }
         if capabilities.userStatusEnabled,
            let tableAccount = database.getTableAccount(predicate: NSPredicate(format: "account == %@", tblAccount.account)) {
@@ -135,23 +137,6 @@ class NCAccountSettingsModel: ObservableObject, ViewOnAppearHandling {
         let groups = database.getAccountGroups(account: tblAccount.account)
         return groups.contains(NCGlobal.shared.groupAdmin)
 #endif
-    }
-
-    /// Function to know the height of "account" data
-    func getTableViewHeight() -> CGFloat {
-        guard let tblAccount,
-              let capabilities = NCNetworking.shared.capabilities[tblAccount.account] else {
-            return 0
-        }
-        var height: CGFloat = capabilities.userStatusEnabled ? 190 : 220
-        if capabilities.userStatusEnabled,
-           let tableAccount = database.getTableAccount(predicate: NSPredicate(format: "account == %@", tblAccount.account)) {
-            if !tableAccount.email.isEmpty { height += 30 }
-            if !tableAccount.phone.isEmpty { height += 30 }
-            if !tableAccount.address.isEmpty { height += 30 }
-        }
-        if height == 190 { return 170 }
-        return height
     }
 
     /// Function to change account after 1.5 sec of change

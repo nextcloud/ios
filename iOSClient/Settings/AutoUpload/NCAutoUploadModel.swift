@@ -142,8 +142,10 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
 
     /// Updates the auto-upload image over WWAN setting.
     func handleAutoUploadWWAnPhotoChange(newValue: Bool) {
+        let account = session.account
         Task {
-            await database.updateAccountPropertyAsync(\.autoUploadWWAnPhoto, value: newValue, account: session.account)
+            await database.updateAccountPropertyAsync(\.autoUploadWWAnPhoto, value: newValue, account: account)
+            await database.setAutoUploadWaitingSessionAsync(account: account, classFile: NKTypeClassFile.image.rawValue, wifiOnly: newValue)
         }
     }
 
@@ -156,8 +158,10 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
 
     /// Updates the auto-upload video over WWAN setting.
     func handleAutoUploadWWAnVideoChange(newValue: Bool) {
+        let account = session.account
         Task {
-            await database.updateAccountPropertyAsync(\.autoUploadWWAnVideo, value: newValue, account: session.account)
+            await database.updateAccountPropertyAsync(\.autoUploadWWAnVideo, value: newValue, account: account)
+            await database.setAutoUploadWaitingSessionAsync(account: account, classFile: NKTypeClassFile.video.rawValue, wifiOnly: newValue)
         }
     }
 

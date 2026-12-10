@@ -54,11 +54,7 @@ class NCTrashSelectTabBar: ObservableObject {
             return
         }
 
-        if #available(iOS 18.0, *) {
-            controller.setTabBarHidden(true, animated: true)
-        } else {
-            controller.tabBar.isHidden = true
-        }
+        controller.hide()
 
         if hostingController.view.isHidden {
             hostingController.view.isHidden = false
@@ -79,11 +75,7 @@ class NCTrashSelectTabBar: ObservableObject {
 
         hostingController.view.isHidden = true
 
-        if #available(iOS 18.0, *) {
-            controller.setTabBarHidden(false, animated: true)
-        } else {
-            controller.tabBar.isHidden = false
-        }
+        controller.show()
     }
 
     func update(selectOcId: [String]) {

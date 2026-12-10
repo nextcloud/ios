@@ -51,7 +51,7 @@ struct NCEndToEndKeySetResolverTests {
         preferences.setEndToEndServerKeyStale(account: account, stale: true)
 
         let resolver = NCEndToEndKeySetResolver(preferences: preferences)
-        let archivedKeySets = try preferences.getArchivedEndToEndKeySets(account: account)
+        let archivedKeySets = preferences.getArchivedEndToEndKeySets(account: account)
         let archivedKeySet = try #require(archivedKeySets.last)
         let access = resolver.select(
             currentKeySet: resolver.currentKeySet(account: account),
@@ -94,6 +94,15 @@ struct NCEndToEndKeySetResolverTests {
         #expect(!access.canWrite)
         #expect(!access.isReadOnly)
         #expect(access.writeAccessError.errorCode == NCGlobal.shared.errorE2EENoUserFound)
+    }
+
+    @Test("Only archived access shows a navigation subtitle")
+    func navigationSubtitleOnlyForArchivedAccess() throws {
+        let keySet = try #require(makeKeySet(identifier: "subtitle"))
+
+        #expect(NCEndToEndKeySetAccess.archived(keySet).navigationSubtitle == NSLocalizedString("_read_only_", comment: ""))
+        #expect(NCEndToEndKeySetAccess.active(keySet).navigationSubtitle == nil)
+        #expect(NCEndToEndKeySetAccess.unavailable.navigationSubtitle == nil)
     }
 
     @Test("A V2 child folder inherits its encrypted root metadata key")

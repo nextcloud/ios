@@ -192,6 +192,139 @@ class fileProviderUtility: NSObject {
         return ""
     }
 
+    // MARK: - Upload queue
+
+    /// Folder in the shared App Group with the edited files that still have to reach the server.
+    ///
+    /// Each file has a folder named after its ocId with up to two copies:
+    /// - `pending`: the latest save that was not sent yet. It is written in `itemChanged(at:)` before that
+    ///   method returns, so the edit survives even if the system suspends the extension right after.
+    /// - `uploading`: the copy the background upload is sending. The system reads it long after the upload
+    ///   starts, so it must not change; new saves go to `pending` instead.
+    ///
+    /// A folder that still exists means the file has changes the server does not have. The folder is
+    /// outside the document storage, so the Files app never sees it, and syncing never touches it.
+    private func uploadQueueDirectory() -> URL? {
+        guard let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup) else {
+            return nil
+        }
+        return groupURL.appendingPathComponent("File Provider Uploads", isDirectory: true)
+    }
+
+    private func uploadDirectory(ocId: String) -> URL? {
+        uploadQueueDirectory()?.appendingPathComponent(ocId, isDirectory: true)
+    }
+
+    private func pendingUploadURL(ocId: String) -> URL? {
+        uploadDirectory(ocId: ocId)?.appendingPathComponent("pending", isDirectory: false)
+    }
+
+    private func uploadingURL(ocId: String) -> URL? {
+        uploadDirectory(ocId: ocId)?.appendingPathComponent("uploading", isDirectory: false)
+    }
+
+    /// Copies the file at `localPath` to the `pending` copy of `ocId`, replacing an older one.
+    /// On APFS the copy is a clone, so it is fast enough to run before `itemChanged(at:)` returns.
+    @discardableResult
+    func savePendingUpload(ocId: String, localPath: String) -> Bool {
+        guard let directory = uploadDirectory(ocId: ocId),
+              let pendingURL = pendingUploadURL(ocId: ocId) else {
+            return false
+        }
+        let temporaryURL = directory.appendingPathComponent("pending.tmp", isDirectory: false)
+
+        do {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+            try? fileManager.removeItem(at: temporaryURL)
+            try fileManager.copyItem(at: URL(fileURLWithPath: localPath), to: temporaryURL)
+            try? fileManager.removeItem(at: pendingURL)
+            try fileManager.moveItem(at: temporaryURL, to: pendingURL)
+            return true
+        } catch {
+            nkLog(error: "File Provider: cannot save the pending upload of \(ocId): \(error)")
+            try? fileManager.removeItem(at: temporaryURL)
+            return false
+        }
+    }
+
+    func hasPendingUpload(ocId: String) -> Bool {
+        guard let pendingURL = pendingUploadURL(ocId: ocId) else {
+            return false
+        }
+        return fileManager.fileExists(atPath: pendingURL.path)
+    }
+
+    /// Turns the `pending` copy into the `uploading` copy and returns its path, or nil if nothing is pending.
+    func startPendingUpload(ocId: String) -> String? {
+        guard let pendingURL = pendingUploadURL(ocId: ocId),
+              let uploadingURL = uploadingURL(ocId: ocId),
+              fileManager.fileExists(atPath: pendingURL.path) else {
+            return nil
+        }
+        do {
+            try? fileManager.removeItem(at: uploadingURL)
+            try fileManager.moveItem(at: pendingURL, to: uploadingURL)
+            return uploadingURL.path
+        } catch {
+            nkLog(error: "File Provider: cannot start the pending upload of \(ocId): \(error)")
+            return nil
+        }
+    }
+
+    /// The upload reached the server: drops the `uploading` copy, and the folder when nothing is pending.
+    func finishUpload(ocId: String) {
+        guard let directory = uploadDirectory(ocId: ocId),
+              let uploadingURL = uploadingURL(ocId: ocId) else {
+            return
+        }
+        try? fileManager.removeItem(at: uploadingURL)
+        if !hasPendingUpload(ocId: ocId) {
+            try? fileManager.removeItem(at: directory)
+        }
+    }
+
+    /// The upload failed: keeps its content as `pending` for a later attempt, unless a newer save is already pending.
+    func requeueUpload(ocId: String) {
+        guard let pendingURL = pendingUploadURL(ocId: ocId),
+              let uploadingURL = uploadingURL(ocId: ocId),
+              fileManager.fileExists(atPath: uploadingURL.path) else {
+            return
+        }
+        if fileManager.fileExists(atPath: pendingURL.path) {
+            try? fileManager.removeItem(at: uploadingURL)
+        } else {
+            try? fileManager.moveItem(at: uploadingURL, to: pendingURL)
+        }
+    }
+
+    /// Moves the queue of a new file to its server ocId, once its first upload gave it one.
+    func moveUploadQueue(from oldOcId: String, to newOcId: String) {
+        guard oldOcId != newOcId,
+              let oldDirectory = uploadDirectory(ocId: oldOcId),
+              let newDirectory = uploadDirectory(ocId: newOcId),
+              fileManager.fileExists(atPath: oldDirectory.path) else {
+            return
+        }
+        try? fileManager.removeItem(at: newDirectory)
+        try? fileManager.moveItem(at: oldDirectory, to: newDirectory)
+    }
+
+    func removeUploadQueue(ocId: String) {
+        guard let directory = uploadDirectory(ocId: ocId) else {
+            return
+        }
+        try? fileManager.removeItem(at: directory)
+    }
+
+    /// The ocIds of the files that have a save waiting to be uploaded.
+    func pendingUploadOcIds() -> [String] {
+        guard let queueDirectory = uploadQueueDirectory(),
+              let ocIds = try? fileManager.contentsOfDirectory(atPath: queueDirectory.path) else {
+            return []
+        }
+        return ocIds.filter { hasPendingUpload(ocId: $0) }
+    }
+
     func ocIdToFileId(ocId: String?) -> String? {
         guard let ocId = ocId else { return nil }
         let items = ocId.components(separatedBy: "oc")

@@ -97,8 +97,7 @@ import UIKit
 ///     -> `NCMediaViewerDetailView`.
 ///     Displays file information, camera/lens metadata, EXIF values, and location.
 ///
-/// 16. Experimental adaptive layout:
-///     `NCMediaAdaptiveLayoutConfiguration` supplies one shared experimental switch.
+/// 16. Adaptive layout:
 ///     `NCMediaAdaptiveLayoutView` keeps the media surface and arranges independent
 ///     normal/adaptive controls. Images bridge through `NCMediaAdaptiveLayoutHost`;
 ///     fullscreen AVPlayer and VLC use the same container directly.

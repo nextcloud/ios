@@ -53,6 +53,21 @@ extension BackgroundUploadExtension {
         ), limit: nil) else { return false }
         let activeAssets = Dictionary(grouping: activeMetadatas, by: \.assetLocalIdentifier)
         var trackedMetadataFileNames = Set(activeMetadatas.map(\.fileNameView))
+        let historySessionIdentifier = account.autoUploadForceReupload ? account.autoUploadSessionIdentifier : nil
+
+        // Without a date filter ("all photos") every pass walks the library from its oldest asset.
+        // Read the completed components once so already uploaded assets cost no database query.
+        let uploadedClassesByAsset: [String: Set<String>]
+        do {
+            uploadedClassesByAsset = try await NCLocalDatabase.shared.uploadedAutoUploadClasses(
+                account: account.account,
+                serverUrlBase: autoUploadServerUrlBase,
+                sessionIdentifier: historySessionIdentifier
+            )
+        } catch {
+            logError("Unable to read background upload history: \(error)")
+            return false
+        }
 
         var remaining = limit
         var madeProgress = false
@@ -62,12 +77,21 @@ extension BackgroundUploadExtension {
         // PhotoKit already sorts every result; merge them lazily and stop as soon as the job slots are full.
         discoveryLoop: while remaining > 0,
               let asset = nextAsset(from: fetchResults, indexes: &fetchIndexes, yieldedIdentifiers: &yieldedAssetIdentifiers) {
+            let isLivePhotoAsset = asset.mediaSubtypes.contains(.photoLive)
+            let isLivePhoto = isLivePhotoAsset && livePhotoEnabled
+            let primaryClassFile = asset.mediaType == .video ? NKTypeClassFile.video.rawValue : NKTypeClassFile.image.rawValue
+            let requiredClasses = isLivePhoto ? [primaryClassFile, NKTypeClassFile.video.rawValue] : [primaryClassFile]
+
+            // Fast path from the snapshot: uploads only ever become complete, so a skip here is safe.
+            if let uploaded = uploadedClassesByAsset[asset.localIdentifier],
+               requiredClasses.allSatisfy({ uploaded.contains($0) }) {
+                if canAdvanceSinceDate { lastUploadedDate = asset.creationDate ?? lastUploadedDate }
+                continue
+            }
+
             guard let current = database.getTableAccount(account: account.account),
                   current.autoUploadStart,
                   current.autoUploadSessionIdentifier == account.autoUploadSessionIdentifier else { break }
-
-            let isLivePhotoAsset = asset.mediaSubtypes.contains(.photoLive)
-            let isLivePhoto = isLivePhotoAsset && livePhotoEnabled
 
             let history: [NCAutoUploadResource]
             do {
@@ -75,7 +99,7 @@ extension BackgroundUploadExtension {
                     account: account.account,
                     serverUrlBase: autoUploadServerUrlBase,
                     assetLocalIdentifier: asset.localIdentifier,
-                    sessionIdentifier: account.autoUploadForceReupload ? account.autoUploadSessionIdentifier : nil
+                    sessionIdentifier: historySessionIdentifier
                 )
             } catch {
                 logError("Unable to read background upload history: \(error)")
@@ -83,8 +107,6 @@ extension BackgroundUploadExtension {
             }
             let queued = activeAssets[asset.localIdentifier] ?? []
             let queuedClasses = Set(queued.map(\.classFile))
-            let primaryClassFile = asset.mediaType == .video ? NKTypeClassFile.video.rawValue : NKTypeClassFile.image.rawValue
-            let requiredClasses = isLivePhoto ? [primaryClassFile, NKTypeClassFile.video.rawValue] : [primaryClassFile]
             let uploadedClasses = Set(history.filter(\.uploaded).map(\.classFile))
             if requiredClasses.allSatisfy({ uploadedClasses.contains($0) }) {
                 if canAdvanceSinceDate { lastUploadedDate = asset.creationDate ?? lastUploadedDate }
@@ -266,7 +288,7 @@ extension BackgroundUploadExtension {
 
     /// Selects the full-size primary resource for an image or video asset when available.
     /// Falls back to the standard photo or video resource and rejects unsupported media types.
-    private func primaryUploadResource(for asset: PHAsset) -> PHAssetResource? {
+    func primaryUploadResource(for asset: PHAsset) -> PHAssetResource? {
         let resources = PHAssetResource.assetResources(for: asset)
 
         switch asset.mediaType {
@@ -291,7 +313,7 @@ extension BackgroundUploadExtension {
 
     /// Selects the motion component of a Live Photo, preferring its full-size representation.
     /// Returns `nil` when the asset does not expose a paired video resource.
-    private func pairedVideoResource(for asset: PHAsset) -> PHAssetResource? {
+    func pairedVideoResource(for asset: PHAsset) -> PHAssetResource? {
         let resources = PHAssetResource.assetResources(for: asset)
 
         return resources.first {
