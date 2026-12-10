@@ -10,6 +10,8 @@ extension DateFormatter {
         let dateFormatter = DateFormatter()
         dateFormatter.formatterBehavior = .behavior10_4
         dateFormatter.dateStyle = .medium
+        // Share expiration dates are calendar days kept in UTC, see `Shareable.formattedDateString`.
+        dateFormatter.timeZone = .gmt
         return dateFormatter
     }()
 }
