@@ -602,6 +602,10 @@ extension NCMedia {
         // Confirm every deletion candidate with WebDAV before removing it from
         // the local database, regardless of whether the search is paginated.
         let maximumConcurrentChecks = max(1, NCBrandOptions.shared.httpMaximumConnectionsPerHost)
+        // Only what syncPlaceholderMetadatasAsync compares, instead of the full default PROPFIND.
+        let checkRequestBody = NKDataFileXML(nkCommonInstance: NextcloudKit.shared.nkCommonInstance).getRequestBodyFile(createProperties: [
+            .id, .fileid, .getetag, .getlastmodified, .permissions, .creationtime, .metadataphotosoriginaldatetime
+        ]).data(using: .utf8)
 
         if results.inserted > 0 || results.updated > 0,
            self.isViewActived,
@@ -623,15 +627,20 @@ extension NCMedia {
             let batchEnd = min(batchStart + maximumConcurrentChecks, deletedMetadatas.count)
             let batch = deletedMetadatas[batchStart..<batchEnd]
 
-            let ocIdsToDelete = await withTaskGroup(of: String?.self, returning: Set<String>.self) { group in
+            // Read the file rather than only checking that it exists: a file the search did not
+            // return because its local capture date is stale then moves to its real date.
+            let checks = await withTaskGroup(of: (ocId: String, file: NKFile?)?.self,
+                                             returning: (ocIdsToDelete: Set<String>, existingFiles: [NKFile]).self) { group in
                 for metadata in batch {
                     group.addTask {
                         guard !Task.isCancelled else {
                             return nil
                         }
 
-                        let existsResult = await self.networking.fileExists(
+                        let result = await NextcloudKit.shared.readFileOrFolderAsync(
                             serverUrlFileName: metadata.serverUrlFileName,
+                            depth: "0",
+                            requestBody: checkRequestBody,
                             account: metadata.account
                         )
 
@@ -639,22 +648,35 @@ extension NCMedia {
                             return nil
                         }
 
-                        return existsResult.errorCode == 404 ? metadata.ocId : nil
+                        if result.error.errorCode == 404 {
+                            return (metadata.ocId, nil)
+                        }
+                        guard result.error == .success,
+                              let file = result.files?.first(where: { $0.ocId == metadata.ocId }) else {
+                            return nil
+                        }
+                        return (metadata.ocId, file)
                     }
                 }
 
-                var ocIds = Set<String>()
-                for await ocId in group {
+                var ocIdsToDelete = Set<String>()
+                var existingFiles: [NKFile] = []
+                for await check in group {
                     guard !Task.isCancelled else {
                         group.cancelAll()
-                        return ocIds
+                        return (ocIdsToDelete, existingFiles)
                     }
 
-                    if let ocId {
-                        ocIds.insert(ocId)
+                    guard let check else {
+                        continue
+                    }
+                    if let file = check.file {
+                        existingFiles.append(file)
+                    } else {
+                        ocIdsToDelete.insert(check.ocId)
                     }
                 }
-                return ocIds
+                return (ocIdsToDelete, existingFiles)
             }
 
             guard !Task.isCancelled,
@@ -662,12 +684,18 @@ extension NCMedia {
                 return
             }
 
-            guard !ocIdsToDelete.isEmpty else {
-                continue
+            var changed = false
+            if !checks.existingFiles.isEmpty {
+                let results = await self.database.syncPlaceholderMetadatasAsync(files: checks.existingFiles, metadatas: [])
+                changed = results.updated > 0
+            }
+            if !checks.ocIdsToDelete.isEmpty {
+                await self.database.deleteMetadatasAsync(ocIds: Array(checks.ocIdsToDelete))
+                changed = true
             }
 
-            await self.database.deleteMetadatasAsync(ocIds: Array(ocIdsToDelete))
-            if self.isViewActived,
+            if changed,
+               self.isViewActived,
                self.session.account == account {
                 update()
             }
