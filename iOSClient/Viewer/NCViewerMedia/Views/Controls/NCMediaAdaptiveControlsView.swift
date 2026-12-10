@@ -576,7 +576,7 @@ private extension NCMediaAdaptiveControlsView {
             } else if classFile == NKTypeClassFile.video.rawValue {
                 let presentation = NCVideoPlaybackCoverPresentation(
                     isPlayEnabled: !isLoading, isLoading: isLoading, isLaunchingPlayback: false,
-                    statusMessage: isLoading ? NSLocalizedString("_download_in_progress_", comment: "") : nil,
+                    downloadProgress: isLoading ? 0.42 : nil,
                     onCancel: isLoading ? {} : nil, onPlay: {}
                 )
                 state.setVideoCoverControls(presentation, for: metadata.ocId, owner: UUID())

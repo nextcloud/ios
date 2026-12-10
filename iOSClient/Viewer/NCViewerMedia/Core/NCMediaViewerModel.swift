@@ -536,8 +536,8 @@ final class NCMediaViewerModel: ObservableObject {
         Task { await loader.cancelAllDownloads() }
     }
 
-    func downloadVideoForPlayback(_ metadata: NCMediaViewerItem) async throws -> URL {
-        try await loader.downloadMedia(for: metadata, onDownloadStarted: nil)
+    func downloadVideoForPlayback(_ metadata: NCMediaViewerItem, onProgress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        try await loader.downloadMedia(for: metadata, onDownloadStarted: nil, onProgress: onProgress)
     }
 
     @discardableResult
@@ -754,7 +754,7 @@ final class NCMediaViewerModel: ObservableObject {
         }
 
         do {
-            let downloadedURL = try await loader.downloadMedia(for: metadata, onDownloadStarted: nil)
+            let downloadedURL = try await loader.downloadMedia(for: metadata, onDownloadStarted: nil, onProgress: nil)
             viewerDownloadedOcIds.insert(ocId)
 
             guard !Task.isCancelled else {
