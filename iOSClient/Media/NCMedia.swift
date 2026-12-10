@@ -28,7 +28,7 @@ class NCMedia: UIViewController {
     var attributesZoomOut: UIMenuElement.Attributes = []
     var showOnlyImages = false
     var showOnlyVideos = false
-    private var preferredDateSort: NCMediaNetwork.DateSort = .modified
+    private var preferredDateSort: NCMediaNetwork.DateSort = .captured
     var supportsCaptureDateSort: Bool {
         guard let capabilities = networking.capabilities[session.account] else {
             return false
@@ -177,7 +177,7 @@ class NCMedia: UIViewController {
         collectionView.collectionViewLayout = layout
         let mediaLayout = database.getLayoutForView(account: session.account, key: global.layoutViewMedia, serverUrl: "", layoutType: global.mediaLayoutRatio)
         layoutType = mediaLayout.layout
-        preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .modified
+        preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
 
         // Gradient Layer
         gradientLayer.startPoint = CGPoint(x: 0, y: 0)
@@ -216,7 +216,7 @@ class NCMedia: UIViewController {
 
                 let mediaLayout = self.database.getLayoutForView(account: account, key: self.global.layoutViewMedia, serverUrl: "")
                 self.layoutType = mediaLayout.layout
-                self.preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .modified
+                self.preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
 
                 self.imageCache.removeAll()
                 self.dataSource.clearCompactMetadatas()
