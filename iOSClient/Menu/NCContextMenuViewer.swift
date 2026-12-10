@@ -106,10 +106,9 @@ class NCContextMenuViewer: NSObject {
         }
 
         if !webView,
-           metadata.isImage,
            metadata.isModifiableWithQuickLook,
            NCNetworking.shared.isOnline || utilityFileSystem.fileSizeIfExists(metadata) {
-            editingActions.append(makeModifyPhoto())
+            editingActions.append(makeModifyWithQuickLook())
         }
 
         if !webView,
@@ -294,7 +293,7 @@ class NCContextMenuViewer: NSObject {
         ]
     }
 
-    private func makeModifyPhoto() -> UIAction {
+    private func makeModifyWithQuickLook() -> UIAction {
         return UIAction(
             title: NSLocalizedString("_edit_", comment: ""),
             image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor])
