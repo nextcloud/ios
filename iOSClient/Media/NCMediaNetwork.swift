@@ -69,10 +69,16 @@ final class NCMediaNetwork {
         let fallbackBody = getRequestBodySearchMedia(href: href, elementDate: modifiedProperty,
                                                      lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
                                                      missingCaptureDate: true)
-        guard await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, taskHandler: taskHandler, update: {
+        // Files without a capture date are only those the server has not indexed yet.
+        // If this search fails, keep the captured results instead of dropping the whole page.
+        let fallbackSucceeded = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, taskHandler: taskHandler, update: {
             files.append(contentsOf: $0)
-        }), !Task.isCancelled else {
+        })
+        guard !Task.isCancelled else {
             return
+        }
+        if !fallbackSucceeded {
+            nkLog(warning: "Media search for files without a capture date failed, showing captured results only")
         }
 
         let sortedFiles = files.sorted { dateSort.date(for: $0) > dateSort.date(for: $1) }
