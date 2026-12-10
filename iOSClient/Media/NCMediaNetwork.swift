@@ -56,20 +56,28 @@ final class NCMediaNetwork {
         let capturedFirstDate = Int64(firstDate.timeIntervalSince1970.rounded(.down))
         let capturedLastDate = max(1, Int64(lastDate.timeIntervalSince1970.rounded(.up)))
         var files: [NKFile] = []
+        var capturedSucceeded = true
         if capturedFirstDate >= capturedLastDate {
             let capturedBody = getRequestBodySearchMedia(href: href, elementDate: Self.captureDateProperty,
                                                          lessDate: String(capturedFirstDate), greaterDate: String(capturedLastDate), limit: String(limit))
-            guard await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, taskHandler: taskHandler, update: {
+            capturedSucceeded = await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, taskHandler: taskHandler, update: {
                 files.append(contentsOf: $0)
-            }) else {
+            })
+            guard !Task.isCancelled else {
                 return
+            }
+            if !capturedSucceeded {
+                // Some servers cannot order by indexed metadata (nextcloud/server#64383).
+                // Search by modification date instead, so the page is not left empty.
+                nkLog(warning: "Media search by capture date failed, searching by modification date")
             }
         }
 
+        // Files without a capture date are only those the server has not indexed yet.
+        // If the capture-date search failed, this searches all files by modification date.
         let fallbackBody = getRequestBodySearchMedia(href: href, elementDate: modifiedProperty,
                                                      lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
-                                                     missingCaptureDate: true)
-        // Files without a capture date are only those the server has not indexed yet.
+                                                     missingCaptureDate: capturedSucceeded)
         // If this search fails, keep the captured results instead of dropping the whole page.
         let fallbackSucceeded = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, taskHandler: taskHandler, update: {
             files.append(contentsOf: $0)
@@ -78,10 +86,13 @@ final class NCMediaNetwork {
             return
         }
         if !fallbackSucceeded {
-            nkLog(warning: "Media search for files without a capture date failed, showing captured results only")
+            nkLog(warning: "Media search by modification date failed")
         }
 
-        let sortedFiles = files.sorted { dateSort.date(for: $0) > dateSort.date(for: $1) }
+        // Without a unique tie-breaker the server can return a file on two pages (nextcloud/server#65562).
+        var seenOcIds = Set<String>()
+        let uniqueFiles = files.filter { seenOcIds.insert($0.ocId).inserted }
+        let sortedFiles = uniqueFiles.sorted { dateSort.date(for: $0) > dateSort.date(for: $1) }
         await update(Array(sortedFiles.prefix(limit)))
     }
 
