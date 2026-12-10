@@ -18,6 +18,9 @@ class NCManageE2EE: NSObject, ObservableObject, ViewOnAppearHandling {
     @Published var statusOfService: String = NSLocalizedString("_status_in_progress_", comment: "")
     @Published var navigateBack: Bool = false
     @Published var certificateValidity: NCNetworkingE2EE.X509CertificateValidity?
+    /// The local key set no longer matches the key published by the server:
+    /// encrypted folders are read-only until the keys are updated.
+    @Published var isServerKeyStale: Bool = false
 
     var session: NCSession.Session {
         NCSession.shared.getSession(controller: controller)
@@ -45,10 +48,9 @@ class NCManageE2EE: NSObject, ObservableObject, ViewOnAppearHandling {
                 if let certificate = preference.getEndToEndCertificate(account: session.account) {
                     self.certificateValidity = networkingE2EE.getX509CertificateValidity(from: certificate)
                 }
-                if preference.isEndToEndServerKeyStale(account: session.account) {
-                    statusOfService = NSLocalizedString("_e2ee_server_key_changed_", comment: "")
-                } else {
-                    statusOfService = NSLocalizedString("_status_e2ee_configured_", comment: "")
+                reloadServerKeyState()
+                Task {
+                    await refreshServerKeyState()
                 }
             } else {
                 let options = networkingE2EE.getOptions(account: session.account, capabilities: capabilities)
@@ -63,6 +65,40 @@ class NCManageE2EE: NSObject, ObservableObject, ViewOnAppearHandling {
             }
         } else {
             navigateBack = true
+        }
+    }
+
+    /// Reads the locally stored server-key state.
+    func reloadServerKeyState() {
+        isServerKeyStale = preference.isEndToEndServerKeyStale(account: session.account)
+        if isServerKeyStale {
+            statusOfService = NSLocalizedString("_e2ee_server_key_changed_", comment: "")
+        } else {
+            statusOfService = NSLocalizedString("_status_e2ee_configured_", comment: "")
+        }
+    }
+
+    /// Checks the key published by the server, at most once per app cycle,
+    /// so the screen shows a key change made on another device.
+    func refreshServerKeyState() async {
+        _ = await networkingE2EE.validateCurrentServerKey(account: session.account)
+        reloadServerKeyState()
+    }
+
+    /// Replaces the stale local key set with the one published by the server.
+    /// The previous key set stays archived for read-only access.
+    func updateChangedServerKey() async {
+        do {
+            try await NCEndToEndSetup(controller: controller).updateChangedServerKey()
+            reloadServerKeyState()
+            await showInfoBanner(windowScene: windowScene, text: "_e2ee_keys_updated_")
+        } catch let error as NKError {
+            if error.errorCode == NSUserCancelledError {
+                return
+            }
+            await showErrorBanner(windowScene: windowScene, error: error)
+        } catch {
+            await showErrorBanner(windowScene: windowScene, error: NKError(error: error))
         }
     }
 

@@ -10,11 +10,24 @@ import LucidBanner
 import SwiftUI
 
 class NCDragDrop: NSObject {
+    typealias UploadNameResolver = @Sendable (_ name: String, _ serverUrl: String, _ account: String) async -> String
+
     let utilityFileSystem = NCUtilityFileSystem()
     let database = NCManageDatabase.shared
     let global = NCGlobal.shared
 
     @MainActor private static var lastUploadPreparation: Task<Void, Never>?
+    private let resolveUploadName: UploadNameResolver
+
+    override convenience init() {
+        self.init { name, serverUrl, account in
+            await NCNetworking.shared.createFileName(fileNameBase: name, account: account, serverUrl: serverUrl)
+        }
+    }
+
+    init(resolveUploadName: @escaping UploadNameResolver) {
+        self.resolveUploadName = resolveUploadName
+    }
 
     func performDrag(metadata: tableMetadata? = nil, fileSelect: [String]? = nil) -> [UIDragItem] {
         var metadatas: [tableMetadata] = []
@@ -135,7 +148,7 @@ class NCDragDrop: NSObject {
         do {
             let data = try contents.get()
             let ocId = UUID().uuidString
-            let fileName = await NCNetworking.shared.createFileName(fileNameBase: name, account: session.account, serverUrl: serverUrl)
+            let fileName = await resolveUploadName(name, serverUrl, session.account)
             let metadataForUpload = await NCManageDatabaseCreateMetadata().createMetadataAsync(
                 fileName: fileName,
                 ocId: ocId,

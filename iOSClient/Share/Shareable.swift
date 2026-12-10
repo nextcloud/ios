@@ -27,17 +27,17 @@ protocol Shareable: AnyObject {
 
 extension Shareable {
     ///
-    /// Convenience method to format ``expirationDate`` as a human readable string similar to ISO 8601 format.
+    /// ``expirationDate`` as the `YYYY-MM-DD` day the server expects.
+    ///
+    /// The expiration date is a calendar day, kept in UTC: NextcloudKit parses the server's date as UTC, and ``NCShareDateCell`` stores the chosen day the same way.
+    /// The server interprets the day in the user's time zone.
     ///
     var formattedDateString: String? {
         guard let date = expirationDate else {
             return nil
         }
 
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "YYYY-MM-dd HH:mm:ss"
-
-        return dateFormatter.string(from: date as Date)
+        return (date as Date).formatted(Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day())
     }
 
     ///

@@ -124,7 +124,7 @@ struct NCEndToEndKeySetResolver {
 
         return select(
             currentKeySet: nil,
-            archivedKeySets: try preferences.getArchivedEndToEndKeySets(account: account),
+            archivedKeySets: preferences.getArchivedEndToEndKeySets(account: account),
             canDecrypt: canDecrypt
         )
     }

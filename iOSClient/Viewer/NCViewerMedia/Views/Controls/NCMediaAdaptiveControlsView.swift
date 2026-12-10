@@ -12,6 +12,7 @@ import NextcloudKit
 /// Keep thumbnail visibility outside the media-specific content and information panel.
 struct NCMediaAdaptiveControlsView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject var model: NCMediaViewerModel
     @ObservedObject var state: NCMediaAdaptiveControlsState
     let makeActionsView: () -> UIView
@@ -42,7 +43,7 @@ struct NCMediaAdaptiveControlsView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: NCMediaViewerThumbnail.preferredHeight)
+            .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular))
             .ncAdaptiveThumbnailIsland()
             .fixedSize(horizontal: false, vertical: true)
             .layoutPriority(1)
@@ -491,7 +492,7 @@ private final class NCMediaNormalControlsContainerView: UIView {
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard !model.isChromeHidden, model.numberOfPages > 1,
-              point.y >= bounds.height - NCMediaViewerThumbnail.preferredHeight - 40,
+              point.y >= bounds.height - NCMediaViewerThumbnail.preferredHeight(isRegularWidth: traitCollection.horizontalSizeClass == .regular) - 40,
               point.y <= bounds.height - 40 else {
             return nil
         }
@@ -575,7 +576,7 @@ private extension NCMediaAdaptiveControlsView {
             } else if classFile == NKTypeClassFile.video.rawValue {
                 let presentation = NCVideoPlaybackCoverPresentation(
                     isPlayEnabled: !isLoading, isLoading: isLoading, isLaunchingPlayback: false,
-                    statusMessage: isLoading ? NSLocalizedString("_download_in_progress_", comment: "") : nil,
+                    downloadProgress: isLoading ? 0.42 : nil,
                     onCancel: isLoading ? {} : nil, onPlay: {}
                 )
                 state.setVideoCoverControls(presentation, for: metadata.ocId, owner: UUID())

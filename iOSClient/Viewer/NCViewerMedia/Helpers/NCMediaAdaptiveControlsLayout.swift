@@ -22,12 +22,12 @@ enum NCMediaAdaptiveControlsLayout {
     }
 
     /// Excludes outer margins, actions, thumbnails and the two inter-section gaps.
-    static func middleHeight(panelHeight: CGFloat) -> CGFloat {
-        max(0, panelHeight - actionsHeight - NCMediaViewerThumbnail.preferredHeight - spacing * 4 - thumbnailBottomInset)
+    static func middleHeight(panelHeight: CGFloat, isRegularWidth: Bool) -> CGFloat {
+        max(0, panelHeight - actionsHeight - NCMediaViewerThumbnail.preferredHeight(isRegularWidth: isRegularWidth) - spacing * 4 - thumbnailBottomInset)
     }
 
     /// Footer has outer vertical margins and a gap between navigation and thumbnails.
-    static func footerHeight(navigationHeight: CGFloat) -> CGFloat {
-        navigationHeight + NCMediaViewerThumbnail.preferredHeight + spacing * 3 + thumbnailBottomInset
+    static func footerHeight(navigationHeight: CGFloat, isRegularWidth: Bool) -> CGFloat {
+        navigationHeight + NCMediaViewerThumbnail.preferredHeight(isRegularWidth: isRegularWidth) + spacing * 3 + thumbnailBottomInset
     }
 }

@@ -22,7 +22,7 @@ class NCShareDateCell: UITableViewCell {
         picker.preferredDatePickerStyle = .wheels
         picker.action(for: .valueChanged) { datePicker in
             guard let datePicker = datePicker as? UIDatePicker else { return }
-            self.detailTextLabel?.text = DateFormatter.shareExpDate.string(from: datePicker.date)
+            self.detailTextLabel?.text = DateFormatter.shareExpDate.string(from: Self.expirationDay(from: datePicker.date))
         }
         accessoryView = textField
 
@@ -32,7 +32,7 @@ class NCShareDateCell: UITableViewCell {
             self.onReload?()
         } onDone: {
             self.resignFirstResponder()
-            share.expirationDate = self.picker.date as NSDate
+            share.expirationDate = Self.expirationDay(from: self.picker.date) as NSDate
             self.onReload?()
         }
 
@@ -44,6 +44,16 @@ class NCShareDateCell: UITableViewCell {
         if let expDate = share.expirationDate {
             detailTextLabel?.text = DateFormatter.shareExpDate.string(from: expDate as Date)
         }
+    }
+
+    ///
+    /// The day picked in the user's calendar, as midnight UTC: the form in which expiration dates are kept, see `Shareable.formattedDateString`.
+    ///
+    static func expirationDay(from date: Date, calendar: Calendar = .current) -> Date {
+        var utcCalendar = Calendar(identifier: .gregorian)
+        utcCalendar.timeZone = .gmt
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        return utcCalendar.date(from: components) ?? date
     }
 
     required public init?(coder: NSCoder) {

@@ -19,17 +19,51 @@ struct NCManageE2EEView: View {
                 List {
                     Section(header: Text("").font(.headline),
                             footer: Text(model.statusOfService + "\n\n" + "End-to-End Encryption " + model.capabilities.e2EEApiVersion).font(.footnote)) {
-                        Label {
-                            Text(NSLocalizedString("_e2e_settings_activated_", comment: ""))
-                                .cappedFont(.body, maxDynamicType: .accessibility2)
-                        } icon: {
-                            Image(systemName: "checkmark.circle.fill")
-                                .resizable()
-                                .scaledToFit()
-                                .cappedFont(.body, maxDynamicType: .accessibility2)
-                                .fontWeight(.light)
-                                .frame(width: 25, height: 25)
-                                .foregroundColor(.green)
+                        if model.isServerKeyStale {
+                            Label {
+                                Text(NSLocalizedString("_e2ee_server_key_changed_title_", comment: ""))
+                                    .cappedFont(.body, maxDynamicType: .accessibility2)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .cappedFont(.body, maxDynamicType: .accessibility2)
+                                    .fontWeight(.light)
+                                    .frame(width: 25, height: 25)
+                                    .foregroundStyle(.orange)
+                            }
+                            Button {
+                                Task {
+                                    await model.updateChangedServerKey()
+                                }
+                            } label: {
+                                Label {
+                                    Text(NSLocalizedString("_e2ee_update_keys_", comment: ""))
+                                        .cappedFont(.body, maxDynamicType: .accessibility2)
+                                } icon: {
+                                    Image(systemName: "key")
+                                        .resizable()
+                                        .scaledToFit()
+                                        .cappedFont(.body, maxDynamicType: .accessibility2)
+                                        .fontWeight(.light)
+                                        .frame(width: 25, height: 25)
+                                        .foregroundColor(Color(NCBrandColor.shared.iconImageColor))
+                                }
+                            }
+                            .foregroundStyle(.primary)
+                        } else {
+                            Label {
+                                Text(NSLocalizedString("_e2e_settings_activated_", comment: ""))
+                                    .cappedFont(.body, maxDynamicType: .accessibility2)
+                            } icon: {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .cappedFont(.body, maxDynamicType: .accessibility2)
+                                    .fontWeight(.light)
+                                    .frame(width: 25, height: 25)
+                                    .foregroundColor(.green)
+                            }
                         }
                     }
                     HStack {
@@ -332,4 +366,14 @@ struct NCManageE2EEView: View {
 
 #Preview {
     NCManageE2EEView(model: NCManageE2EE(controller: nil))
+}
+
+#Preview("Keys changed") {
+    let model = NCManageE2EE(controller: nil)
+    model.isEndToEndEnabled = true
+    model.isServerKeyStale = true
+    model.statusOfService = NSLocalizedString("_e2ee_server_key_changed_", comment: "")
+    return NavigationStack {
+        NCManageE2EEView(model: model)
+    }
 }

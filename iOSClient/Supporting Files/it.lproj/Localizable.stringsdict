@@ -139,9 +139,11 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>%ld folder</string>
+			<string>1%ld cartella</string>
+			<key>many</key>
+			<string>%ld cartelle</string>
 			<key>other</key>
-			<string>%ld folders</string>
+			<string>%ld cartelle</string>
 		</dict>
 	</dict>
 	<key>_files_count_</key>
@@ -156,8 +158,10 @@
 			<string>ld</string>
 			<key>one</key>
 			<string>%ld file</string>
+			<key>many</key>
+			<string>%ld file</string>
 			<key>other</key>
-			<string>%ld files</string>
+			<string>%ld file</string>
 		</dict>
 	</dict>
 </dict>

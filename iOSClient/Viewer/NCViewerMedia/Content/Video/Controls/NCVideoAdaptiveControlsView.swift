@@ -225,9 +225,10 @@ final class NCVideoAdaptiveControlsView: UIView, NCVideoPlaybackControls {
         var footerHeight: CGFloat = 0
         if let model = pagingModel, let onSelectPage, let controller = pagingFooterController {
             // Same middle-area budget and navigation height as paged image/audio controls.
-            let middleHeight = NCMediaAdaptiveControlsLayout.middleHeight(panelHeight: bounds.height)
+            let isRegularWidth = traitCollection.horizontalSizeClass == .regular
+            let middleHeight = NCMediaAdaptiveControlsLayout.middleHeight(panelHeight: bounds.height, isRegularWidth: isRegularWidth)
             let navigationHeight = NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: middleHeight)
-            footerHeight = NCMediaAdaptiveControlsLayout.footerHeight(navigationHeight: navigationHeight)
+            footerHeight = NCMediaAdaptiveControlsLayout.footerHeight(navigationHeight: navigationHeight, isRegularWidth: isRegularWidth)
             if controller.rootView.navigationHeight != navigationHeight {
                 controller.rootView = NCMediaAdaptivePagingFooterView(model: model, navigationHeight: navigationHeight, onSelectPage: onSelectPage)
             }
@@ -488,7 +489,7 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
                     }
                     .buttonStyle(.plain)
 
-                    NCVideoAirPlayRoutePickerView()
+                    NCAirPlayRoutePickerView()
                         .frame(width: NCMediaAdaptiveControlsLayout.actionsHeight, height: NCMediaAdaptiveControlsLayout.actionsHeight)
                         .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 12))
 
