@@ -23,6 +23,10 @@ extension NCMedia: NCMediaLayoutDelegate {
         return self.layoutType
     }
 
+    func getLayoutDataVersion() -> String? {
+        return dataSource.version.uuidString
+    }
+
     func collectionView(_ collectionView: UICollectionView, layout: UICollectionViewLayout, heightForHeaderInSection section: Int) -> Float {
         if dataSource.isEmpty() {
             return section == 0
