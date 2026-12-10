@@ -20,6 +20,15 @@ protocol NCMediaLayoutDelegate: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, layout: UICollectionViewLayout, minimumInteritemSpacingForSection section: Int) -> Float
     func getLayout() -> String?
     func getColumnCount() -> Int
+    /// Identifies the current items: while it does not change, layouts already computed for a column count are reused.
+    /// `nil` turns the reuse off.
+    func getLayoutDataVersion() -> String?
+}
+
+extension NCMediaLayoutDelegate {
+    func getLayoutDataVersion() -> String? {
+        nil
+    }
 }
 
 public class NCMediaLayout: UICollectionViewLayout {
@@ -88,11 +97,35 @@ public class NCMediaLayout: UICollectionViewLayout {
         return collectionView?.delegate as? NCMediaLayoutDelegate
     }
     private var columnHeights = [Float]()
-    private var sectionItemAttributes = [[UICollectionViewLayoutAttributes]]()
-    private var allItemAttributes = [UICollectionViewLayoutAttributes]()
+    /// Frames of the items by section. Only frames are computed for all items, which is cheap:
+    /// attributes objects are made on demand, for the items on screen.
+    private var sectionItemFrames = [[CGRect]]()
+    private var itemAttributesCache = [IndexPath: UICollectionViewLayoutAttributes]()
+    /// Every element in layout order: header, items and footer of each section. `kind` is nil for items.
+    private var allElements = [(kind: String?, indexPath: IndexPath, frame: CGRect)]()
     private var headersAttribute = [Int: UICollectionViewLayoutAttributes]()
     private var footersAttribute = [Int: UICollectionViewLayoutAttributes]()
     private var unionRects = [CGRect]()
+    /// Set by any invalidation; `prepare()` skips recomputing when it is not set and nothing it depends on changed,
+    /// as UIKit may call it more than once for one invalidation (for example after a manual `prepare()`).
+    private var needsPrepare = true
+    private var preparedSignature = ""
+
+    /// Layouts already computed for the current items, by signature, so going back to a column count
+    /// during a pinch costs nothing.
+    private struct PreparedLayout {
+        let columnCount: Int
+        let frameWidth: Float
+        let itemWidth: Float
+        let columnHeights: [Float]
+        let sectionItemFrames: [[CGRect]]
+        let allElements: [(kind: String?, indexPath: IndexPath, frame: CGRect)]
+        let headersAttribute: [Int: UICollectionViewLayoutAttributes]
+        let footersAttribute: [Int: UICollectionViewLayoutAttributes]
+        let unionRects: [CGRect]
+    }
+    private var preparedLayouts = [String: PreparedLayout]()
+    private var preparedLayoutsDataVersion: String?
 
     // MARK: - UICollectionViewLayout Methods
     public override func prepare() {
@@ -103,18 +136,41 @@ public class NCMediaLayout: UICollectionViewLayout {
               let delegate = delegate else { return }
 
         let resolvedColumnCount = max(1, delegate.getColumnCount())
+        let typeLayout = delegate.getLayout() ?? NCGlobal.shared.mediaLayoutRatio
+        let itemCounts = (0..<numberOfSections).map { collectionView.numberOfItems(inSection: $0) }
+        let signature = "\(resolvedColumnCount)|\(collectionView.bounds.width)|\(typeLayout)|\(itemCounts)"
+
+        guard needsPrepare || signature != preparedSignature else {
+            return
+        }
+        needsPrepare = false
+        preparedSignature = signature
+
+        let dataVersion = delegate.getLayoutDataVersion()
+        if dataVersion != preparedLayoutsDataVersion {
+            preparedLayouts.removeAll()
+            preparedLayoutsDataVersion = dataVersion
+        }
+        if dataVersion != nil, let prepared = preparedLayouts[signature] {
+            restore(prepared)
+            return
+        }
 
         if columnCount != resolvedColumnCount {
             columnCount = resolvedColumnCount
         }
+
+        let isLeftToRight = UIView.userInterfaceLayoutDirection(for: collectionView.semanticContentAttribute) == .leftToRight
 
         // Initialize variables
         headersAttribute.removeAll(keepingCapacity: false)
         footersAttribute.removeAll(keepingCapacity: false)
         unionRects.removeAll(keepingCapacity: false)
         columnHeights.removeAll(keepingCapacity: false)
-        allItemAttributes.removeAll(keepingCapacity: false)
-        sectionItemAttributes.removeAll(keepingCapacity: false)
+        allElements.removeAll(keepingCapacity: true)
+        allElements.reserveCapacity(itemCounts.reduce(0, +) + 2 * numberOfSections)
+        sectionItemFrames.removeAll(keepingCapacity: false)
+        itemAttributesCache.removeAll(keepingCapacity: true)
 
         for _ in 0..<columnCount {
             self.columnHeights.append(0)
@@ -172,7 +228,7 @@ public class NCMediaLayout: UICollectionViewLayout {
                 }
 
                 headersAttribute[section] = attributes
-                allItemAttributes.append(attributes)
+                allElements.append((mediaSectionHeader, attributes.indexPath, attributes.frame))
             }
 
             if !overlaysSectionHeader {
@@ -186,8 +242,9 @@ public class NCMediaLayout: UICollectionViewLayout {
             /*
             * 3. Section items
             */
-            let itemCount = collectionView.numberOfItems(inSection: section)
-            var itemAttributes = [UICollectionViewLayoutAttributes]()
+            let itemCount = itemCounts[section]
+            var itemFrames = [CGRect]()
+            itemFrames.reserveCapacity(itemCount)
 
             // Item will be put into shortest column.
             for idx in 0..<itemCount {
@@ -195,7 +252,7 @@ public class NCMediaLayout: UICollectionViewLayout {
                 let columnIndex = shortestColumnIndex()
                 let xOffset: Float
 
-                if UIView.userInterfaceLayoutDirection(for: collectionView.semanticContentAttribute) == .leftToRight {
+                if isLeftToRight {
                     xOffset = Float(sectionInset.left) + Float(itemWidth + minimumColumnSpacing) * Float(columnIndex)
                 } else {
                     xOffset = Float(collectionView.bounds.width)
@@ -204,21 +261,19 @@ public class NCMediaLayout: UICollectionViewLayout {
                 }
 
                 let yOffset = columnHeights[columnIndex]
-                let typeLayout = delegate.getLayout() ?? NCGlobal.shared.mediaLayoutRatio
                 let itemSize = delegate.collectionView(collectionView, layout: self, sizeForItemAtIndexPath: indexPath, columnCount: self.columnCount, typeLayout: typeLayout)
                 var itemHeight: Float = 0.0
                 if itemSize.height > 0 && itemSize.width > 0 {
                     itemHeight = Float(itemSize.height) * itemWidth / Float(itemSize.width)
                 }
 
-                attributes = UICollectionViewLayoutAttributes(forCellWith: indexPath as IndexPath)
-                attributes.frame = CGRect(x: CGFloat(xOffset), y: CGFloat(yOffset), width: CGFloat(itemWidth), height: CGFloat(itemHeight))
-                itemAttributes.append(attributes)
-                allItemAttributes.append(attributes)
-                columnHeights[columnIndex] = Float(attributes.frame.maxY) + minimumInteritemSpacing
+                let frame = CGRect(x: CGFloat(xOffset), y: CGFloat(yOffset), width: CGFloat(itemWidth), height: CGFloat(itemHeight))
+                itemFrames.append(frame)
+                allElements.append((nil, indexPath, frame))
+                columnHeights[columnIndex] = Float(frame.maxY) + minimumInteritemSpacing
             }
 
-            sectionItemAttributes.append(itemAttributes)
+            sectionItemFrames.append(itemFrames)
 
             /*
             * 4. Section footer
@@ -250,7 +305,7 @@ public class NCMediaLayout: UICollectionViewLayout {
                 attributes.frame = CGRect(x: footerInset.left, y: CGFloat(top), width: collectionView.bounds.width - (footerInset.left + footerInset.right), height: CGFloat(footerHeight))
 
                 footersAttribute[section] = attributes
-                allItemAttributes.append(attributes)
+                allElements.append((mediaSectionFooter, attributes.indexPath, attributes.frame))
 
                 top = Float(attributes.frame.maxY) + Float(footerInset.bottom)
             }
@@ -265,33 +320,73 @@ public class NCMediaLayout: UICollectionViewLayout {
 
         var startIndex = 0
 
-        while startIndex < allItemAttributes.count {
+        while startIndex < allElements.count {
             let endIndex = min(
                 startIndex + unionSize,
-                allItemAttributes.count
+                allElements.count
             )
 
-            var unionRect = allItemAttributes[startIndex].frame
+            var unionRect = allElements[startIndex].frame
 
             for index in (startIndex + 1)..<endIndex {
-                unionRect = unionRect.union(allItemAttributes[index].frame)
+                unionRect = unionRect.union(allElements[index].frame)
             }
 
             unionRects.append(unionRect)
             startIndex = endIndex
         }
+
+        if dataVersion != nil {
+            preparedLayouts[signature] = PreparedLayout(
+                columnCount: columnCount,
+                frameWidth: frameWidth,
+                itemWidth: itemWidth,
+                columnHeights: columnHeights,
+                sectionItemFrames: sectionItemFrames,
+                allElements: allElements,
+                headersAttribute: headersAttribute,
+                footersAttribute: footersAttribute,
+                unionRects: unionRects
+            )
+        }
+    }
+
+    private func restore(_ prepared: PreparedLayout) {
+        columnCount = prepared.columnCount
+        frameWidth = prepared.frameWidth
+        itemWidth = prepared.itemWidth
+        columnHeights = prepared.columnHeights
+        sectionItemFrames = prepared.sectionItemFrames
+        allElements = prepared.allElements
+        headersAttribute = prepared.headersAttribute
+        footersAttribute = prepared.footersAttribute
+        unionRects = prepared.unionRects
+        itemAttributesCache.removeAll(keepingCapacity: true)
+    }
+
+    public override func invalidateLayout(with context: UICollectionViewLayoutInvalidationContext) {
+        super.invalidateLayout(with: context)
+        needsPrepare = true
     }
 
     public override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
-        if indexPath.section >= sectionItemAttributes.count {
+        guard sectionItemFrames.indices.contains(indexPath.section),
+              sectionItemFrames[indexPath.section].indices.contains(indexPath.item) else {
             return nil
         }
 
-        if indexPath.item >= sectionItemAttributes[indexPath.section].count {
-            return nil
+        return itemAttributes(at: indexPath, frame: sectionItemFrames[indexPath.section][indexPath.item])
+    }
+
+    private func itemAttributes(at indexPath: IndexPath, frame: CGRect) -> UICollectionViewLayoutAttributes {
+        if let attributes = itemAttributesCache[indexPath] {
+            return attributes
         }
 
-        return sectionItemAttributes[indexPath.section][indexPath.item]
+        let attributes = UICollectionViewLayoutAttributes(forCellWith: indexPath)
+        attributes.frame = frame
+        itemAttributesCache[indexPath] = attributes
+        return attributes
     }
 
     public override func layoutAttributesForSupplementaryView(ofKind elementKind: String, at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
@@ -319,14 +414,27 @@ public class NCMediaLayout: UICollectionViewLayout {
         }
         for i in (0..<unionRects.count).reversed() {
             if rect.intersects(unionRects[i]) {
-                end = min((i + 1) * unionSize, allItemAttributes.count)
+                end = min((i + 1) * unionSize, allElements.count)
                 break
             }
         }
         for i in begin..<end {
-            let attr = allItemAttributes[i]
-            if rect.intersects(attr.frame) {
-                attrs.append(attr)
+            let element = allElements[i]
+            guard rect.intersects(element.frame) else {
+                continue
+            }
+
+            switch element.kind {
+            case nil:
+                attrs.append(itemAttributes(at: element.indexPath, frame: element.frame))
+            case mediaSectionHeader:
+                if let attr = headersAttribute[element.indexPath.section] {
+                    attrs.append(attr)
+                }
+            default:
+                if let attr = footersAttribute[element.indexPath.section] {
+                    attrs.append(attr)
+                }
             }
         }
 

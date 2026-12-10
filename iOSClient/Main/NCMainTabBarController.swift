@@ -26,6 +26,9 @@ class NCMainTabBarController: UITabBarController {
     var documentPickerViewController: NCDocumentPickerViewController?
     let navigationCollectionViewCommon = ThreadSafeArray<NavigationCollectionViewCommon>()
     let sidebarOpeningGesture = UIPanGestureRecognizer()
+    /// More than one finger touched the screen in the current touch sequence, as in a pinch:
+    /// a finger that reaches the leading edge then must not open the sidebar.
+    var sidebarOpeningGestureSawMultitouch = false
     var sidebarHostingController: UIHostingController<NCSidebarView>?
     private var filesNavigationController: NCFilesNavigationController?
     private var previousIndex: Int?

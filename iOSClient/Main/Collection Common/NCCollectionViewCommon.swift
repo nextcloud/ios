@@ -106,14 +106,11 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     internal var emptyDataPortaitOffset: CGFloat = 0
     internal var emptyDataLandscapeOffset: CGFloat = -20
 
-    internal var lastScale: CGFloat = 1.0
-    internal var currentScale: CGFloat = 1.0
+    internal let columnsPinchTransition = NCColumnsPinchTransition()
     internal var maxColumns: Int {
         max(1, Int(collectionView.bounds.width / 55))
     }
-    internal var transitionColumns = false
     internal var numberOfColumns: Int = 0
-    internal var lastNumberOfColumns: Int = 0
 
     internal let heightHeaderRecommendations: CGFloat = 160
     internal let heightHeaderSection: CGFloat = 30
