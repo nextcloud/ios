@@ -213,8 +213,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/krzyzanowskim/OpenSSL-Package",
       "state" : {
-        "revision" : "4ac3f9a68731cb3cf736a591814bad9a7a2008c8",
-        "version" : "3.6.5000"
+        "revision" : "173c1571c0fc950f2e28ea69c7523073f28aace1",
+        "version" : "4.1.1000"
       }
     },
     {
