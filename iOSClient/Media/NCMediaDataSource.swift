@@ -770,7 +770,13 @@ public class NCMediaDataSource: NSObject {
     private let utilityFileSystem = NCUtilityFileSystem()
     private let global = NCGlobal.shared
     private(set) var compactMetadatas: [NCCompactMetadata] = []
-    private(set) var sections: [NCMediaSection] = []
+    private(set) var sections: [NCMediaSection] = [] {
+        didSet {
+            version = UUID()
+        }
+    }
+    /// Changes whenever the items change, so layouts computed for other items are not reused.
+    private(set) var version = UUID()
     private(set) var dateSort: NCMediaNetwork.DateSort = .modified
 
     var availableYearMonths: [NCYearMonth] {

@@ -46,30 +46,11 @@ class NCMedia: UIViewController {
     var videoImage = UIImage()
     var pinchGesture: UIPinchGestureRecognizer = UIPinchGestureRecognizer()
 
-    var lastScale: CGFloat = 1.0
-    var currentScale: CGFloat = 1.0
     var maxColumns: Int {
         max(1, Int(collectionView.bounds.width / 55))
     }
-    var transitionColumns = false
-    var lastNumberOfColumns: Int = 0
-    var numberOfColumns: Int = 0 {
-        didSet {
-            guard oldValue > 0,
-                  numberOfColumns != oldValue else {
-                return
-            }
-
-            let oldExtension = global.getSizeExtension(column: oldValue, viewWidth: self.collectionView.bounds.width)
-            let newExtension = global.getSizeExtension(column: numberOfColumns, viewWidth: self.collectionView.bounds.width)
-
-            guard oldExtension != newExtension else {
-                return
-            }
-
-            imageCache.removeAll()
-        }
-    }
+    let columnsPinchTransition = NCColumnsPinchTransition()
+    var numberOfColumns: Int = 0
     var imageLoadingTasks: [String: Task<Void, Never>] = [:]
     let debouncerLoadDataSource = NCDebouncer(delay: .seconds(3), maxEventCount: 10)
     let debouncerSearch = NCDebouncer(delay: .seconds(2), maxEventCount: 10)

@@ -136,14 +136,23 @@ extension NCMedia: UICollectionViewDataSource {
             return
         }
         let ocId = compactMetadata.ocId
+        let etag = compactMetadata.etag
         let ext = NCGlobal.shared.getSizeExtension(column: self.numberOfColumns, viewWidth: self.collectionView.bounds.width)
-        let imageExists = self.utilityFileSystem.fileProviderStorageImageExists(ocId, etag: compactMetadata.etag, userId: self.session.userId, urlBase: self.session.urlBase)
-
-        guard !imageExists else {
-            return
-        }
+        let userId = self.session.userId
+        let urlBase = self.session.urlBase
 
         Task {
+            // Check the disk off the main thread: it is several file system calls per cell,
+            // and many cells appear at once when the number of columns changes.
+            let imageExists = await Task.detached(priority: .utility) {
+                NCUtilityFileSystem().fileProviderStorageImageExists(ocId, etag: etag, userId: userId, urlBase: urlBase)
+            }.value
+
+            guard !imageExists,
+                  self.collectionView.visibleCells.contains(where: { ($0 as? NCMediaCell)?.identifier == ocId }) else {
+                return
+            }
+
             await NCTransferCoordinator.shared.start(
                 identifier: ocId,
                 priority: .visible
@@ -236,7 +245,10 @@ extension NCMedia: UICollectionViewDataSource {
         let ext = global.getSizeExtension(column: numberOfColumns, viewWidth: self.collectionView.bounds.width)
         let cacheKey = "\(ocId)-\(etag)-\(ext)"
 
-        cell.image.image = imageCache.getImageCache(ocId: ocId, etag: etag, ext: ext)
+        let cachedImage = imageCache.getImageCache(ocId: ocId, etag: etag, ext: ext)
+        // Until the preview of the right size loads, show one of another size if there is one,
+        // so cells are not empty right after the number of columns changes.
+        cell.image.image = cachedImage ?? imageCache.getImageCacheOfOtherSize(ocId: ocId, etag: etag, ext: ext)
         cell.date = compactMetadata.date
         cell.identifier = ocId
         cell.imageStatus.image = nil
@@ -255,7 +267,7 @@ extension NCMedia: UICollectionViewDataSource {
 
         cell.selected(isEditMode && fileSelect.contains(ocId), color: selectionColor)
 
-        guard cell.image.image == nil,
+        guard cachedImage == nil,
               imageLoadingTasks[cacheKey] == nil else {
             return cell
         }
@@ -269,13 +281,15 @@ extension NCMedia: UICollectionViewDataSource {
             }
 
             let image = await Task.detached(priority: .utility) {
-                self.utility.getImage(
+                let image = self.utility.getImage(
                     ocId: ocId,
                     etag: etag,
                     ext: ext,
                     userId: userId,
                     urlBase: urlBase
                 )
+                // Decode here, not on the main thread when the cell first draws it.
+                return image?.preparingForDisplay() ?? image
             }.value
 
             guard !Task.isCancelled else {

@@ -299,8 +299,22 @@ extension NCMainTabBarController: UIGestureRecognizerDelegate {
         return touch.location(in: view).x <= view.safeAreaInsets.left + 32
     }
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+        guard gestureRecognizer === sidebarOpeningGesture, event.type == .touches else { return true }
+        let touches = event.allTouches ?? []
+        if touches.count > 1 {
+            sidebarOpeningGestureSawMultitouch = true
+        } else if touches.allSatisfy({ $0.phase == .began }) {
+            // A new touch sequence starts.
+            sidebarOpeningGestureSawMultitouch = false
+        }
+        return true
+    }
+
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === sidebarOpeningGesture else { return true }
+        // A pinch, not a swipe from the edge.
+        guard !sidebarOpeningGestureSawMultitouch else { return false }
         let velocity = sidebarOpeningGesture.velocity(in: view)
         return velocity.x > abs(velocity.y)
     }
