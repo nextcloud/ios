@@ -334,6 +334,8 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
                         metadata.isExtractFile = true
                         metadata.size = utilityFileSystem.getFileSize(filePath: fileNamePath)
                         metadata.creationDate = asset.creationDate as? NSDate ?? (Date() as NSDate)
+                        // The Media timeline sorts by capture date: start from the asset's until the server sends its own.
+                        metadata.datePhotosOriginal = metadata.creationDate
                         metadata.date = asset.modificationDate as? NSDate ?? (Date() as NSDate)
                     } catch {}
                 }

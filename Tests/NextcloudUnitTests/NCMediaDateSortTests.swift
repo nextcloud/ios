@@ -4,6 +4,7 @@
 
 import Foundation
 import NextcloudKit
+import RealmSwift
 import Testing
 @testable import Nextcloud
 
@@ -34,5 +35,30 @@ struct NCMediaDateSortTests {
         #expect(request.contains("<d:is-defined><d:prop><nc:metadata-photos-original_date_time/></d:prop></d:is-defined>"))
         #expect(request.contains("<d:prop><d:getlastmodified/></d:prop>"))
         #expect(request.contains("<d:literal>image/%</d:literal>"))
+    }
+
+    @Test
+    func upgradeRestartsMediaMetadataBackfill() throws {
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".realm")
+        defer { try? Realm.deleteFiles(for: Realm.Configuration(fileURL: fileURL)) }
+        let objectTypes: [ObjectBase.Type] = [tableMediaMetadataBackfill.self, tableDirectory.self]
+
+        try autoreleasepool {
+            let realm = try Realm(configuration: Realm.Configuration(fileURL: fileURL, schemaVersion: 425, objectTypes: objectTypes))
+            try realm.write {
+                realm.add(tableMediaMetadataBackfill(account: "account"))
+            }
+        }
+
+        let realm = try Realm(configuration: Realm.Configuration(
+            fileURL: fileURL,
+            schemaVersion: databaseSchemaVersion,
+            migrationBlock: { migration, oldSchemaVersion in
+                NCManageDatabaseCore().migrationSchema(migration, oldSchemaVersion)
+            },
+            objectTypes: objectTypes
+        ))
+
+        #expect(realm.objects(tableMediaMetadataBackfill.self).isEmpty)
     }
 }
