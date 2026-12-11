@@ -89,9 +89,19 @@ struct AlbumDetailsScreen: View {
                 }
             }
         } else if let error = viewModel.errorMessage {
-            ScrollView {
-                Text(error)
-                    .frame(maxWidth: .infinity)
+            // Pull to refresh keeps working, so the scroll view spans the screen.
+            GeometryReader { proxy in
+                ScrollView {
+                    ContentUnavailableView {
+                        Label {
+                            Text(error)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                    .frame(minHeight: proxy.size.height)
+                }
             }
             .refreshable { viewModel.onPulledToRefresh() }
         } else if viewModel.photos.isEmpty {
