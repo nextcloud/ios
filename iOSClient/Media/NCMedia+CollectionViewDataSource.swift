@@ -37,7 +37,7 @@ extension NCMedia: UICollectionViewDataSource {
                     )
                 } else {
                     header.emptyTitle.text = NSLocalizedString(
-                        "_tutorial_photo_view_",
+                        filter == .favorites ? "_favorite_no_files_" : "_tutorial_photo_view_",
                         comment: ""
                     )
                 }

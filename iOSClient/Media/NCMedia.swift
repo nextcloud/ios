@@ -71,6 +71,11 @@ class NCMedia: UIViewController {
             }
 
             updateLeftBarButtonItems(activity: searchMediaInProgress)
+            // An empty timeline shows "Search in progress" or the empty message:
+            // redraw it, or a search that finds nothing leaves "in progress" on screen.
+            if dataSource.isEmpty() {
+                collectionViewReloadData()
+            }
         }
     }
 

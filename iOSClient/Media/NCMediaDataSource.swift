@@ -409,7 +409,8 @@ extension NCMedia {
                 account: account,
                 dateSort: dateSort,
                 paginate: false,
-                limit: limit) { _ in
+                limit: limit,
+                favoritesOnly: filter == .favorites) { _ in
             } update: { files in
                 receivedFiles.append(contentsOf: files)
             } finish: { }
@@ -441,7 +442,7 @@ extension NCMedia {
                       visibleOldestDate.map({ dateSort.date(for: file) < $0 }) ?? true else {
                     return false
                 }
-                return filter.includes(classFile: file.classFile, livePhotoFile: file.livePhotoFile)
+                return filter.includes(classFile: file.classFile, livePhotoFile: file.livePhotoFile, favorite: file.favorite)
             }
             if foundMatchingMedia || receivedFiles.count < limit {
                 return
@@ -595,7 +596,7 @@ extension NCMedia {
         let maximumConcurrentChecks = max(1, NCBrandOptions.shared.httpMaximumConnectionsPerHost)
         // Only what syncPlaceholderMetadatasAsync compares, instead of the full default PROPFIND.
         let checkRequestBody = NKDataFileXML(nkCommonInstance: NextcloudKit.shared.nkCommonInstance).getRequestBodyFile(createProperties: [
-            .id, .fileid, .getetag, .getlastmodified, .permissions, .creationtime, .metadataphotosoriginaldatetime
+            .id, .fileid, .getetag, .getlastmodified, .permissions, .favorite, .creationtime, .metadataphotosoriginaldatetime
         ]).data(using: .utf8)
 
         if results.inserted > 0 || results.updated > 0,
@@ -737,6 +738,8 @@ extension NCMedia {
             format = showOnlyPredicateImage
         case .videos:
             format = showOnlyPredicateVideo
+        case .favorites:
+            format = showBothPredicate + " AND favorite == true"
         }
         return NSPredicate(format: format,
                            session.account,

@@ -12,6 +12,7 @@ enum NCMediaFilter: Sendable, Equatable {
     case all
     case photos
     case videos
+    case favorites
 
     /// Returns the filter that is active after the user taps `filter` in the palette.
     func toggled(_ filter: NCMediaFilter) -> NCMediaFilter {
@@ -20,7 +21,7 @@ enum NCMediaFilter: Sendable, Equatable {
 
     /// Whether a file found on the server belongs in the timeline with this filter.
     /// The video part of a Live Photo is never counted as a video of its own.
-    func includes(classFile: String, livePhotoFile: String) -> Bool {
+    func includes(classFile: String, livePhotoFile: String, favorite: Bool) -> Bool {
         let isImage = classFile == NKTypeClassFile.image.rawValue
         let isVideo = classFile == NKTypeClassFile.video.rawValue && livePhotoFile.isEmpty
         switch self {
@@ -30,6 +31,8 @@ enum NCMediaFilter: Sendable, Equatable {
             return isImage
         case .videos:
             return isVideo
+        case .favorites:
+            return favorite && (isImage || isVideo)
         }
     }
 }
