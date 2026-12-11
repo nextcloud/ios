@@ -37,12 +37,6 @@ class NCMediaNavigationController: NCMainNavigationController {
         }
     }
 
-    override func updateNavigationMenu() async {
-        // The map and the place screens pushed from Media set their own bar items.
-        guard topViewController is NCMedia else { return }
-        await super.updateNavigationMenu()
-    }
-
     override func setNavigationRightItems() async {
         guard let media = topViewController as? NCMedia else {
             return
@@ -56,8 +50,68 @@ class NCMediaNavigationController: NCMainNavigationController {
         let menu = await createOptionMenu()
         guard topViewController === media else { return }
         setOptionMenu(menu, for: media.navigationItem)
-        media.navigationItem.trailingItemGroups = []
+        showFilterButton(for: media)
         configureSidebarButton()
+    }
+
+    /// The filters have their own button, next to the options menu: the icon is filled
+    /// while a filter is on, so a filtered timeline is recognizable at a glance.
+    private lazy var filterBarButtonItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(image: UIImage(systemName: "line.3.horizontal.decrease.circle"), menu: filterMenu())
+        item.accessibilityLabel = NSLocalizedString("_filter_", comment: "")
+        return item
+    }()
+
+    override func updateNavigationMenu() async {
+        // The map and the place screens pushed from Media set their own bar items.
+        guard let media = topViewController as? NCMedia else { return }
+        await super.updateNavigationMenu()
+        // The base class clears the trailing items after installing the options menu.
+        guard topViewController === media else { return }
+        showFilterButton(for: media)
+    }
+
+    private func showFilterButton(for media: NCMedia) {
+        updateFilterButton(for: media)
+        media.navigationItem.trailingItemGroups = media.isEditMode ? [] : [
+            UIBarButtonItemGroup(barButtonItems: [filterBarButtonItem], representativeItem: nil)
+        ]
+    }
+
+    private func updateFilterButton(for media: NCMedia) {
+        let image = media.filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+        filterBarButtonItem.image = UIImage(systemName: image)
+    }
+
+    /// Named rows rebuilt each time the menu opens. There is no "All" row:
+    /// tapping the active filter again shows everything.
+    private func filterMenu() -> UIMenu {
+        UIMenu(title: "", children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            guard let self, let media = self.topViewController as? NCMedia else {
+                completion([])
+                return
+            }
+            // Same icon as the web Photos app. Before iOS 27, keep it apart from the date picker's "calendar".
+            let onThisDayImage = if #available(iOS 27, *) { "calendar.day" } else { "calendar.badge.clock" }
+            let items: [(NCMediaFilter, String, String)] = [
+                (.photos, "_photos_", "photo"),
+                (.videos, "_videos_", "video"),
+                (.favorites, "_favorites_", "star"),
+                (.onThisDay, "_on_this_day_", onThisDayImage)
+            ]
+            let actions = items.map { filter, title, image in
+                UIAction(title: NSLocalizedString(title, comment: ""), image: self.utility.loadImage(named: image), state: media.filter == filter ? .on : .off) { [weak self] _ in
+                    media.filter = media.filter.toggled(filter)
+                    self?.updateFilterButton(for: media)
+                    Task {
+                        await media.networkRemoveAll()
+                        await media.loadDataSource()
+                        media.searchNewMedia()
+                    }
+                }
+            }
+            completion(actions)
+        }])
     }
 
     override func createOptionMenu() async -> UIMenu? {
@@ -80,35 +134,6 @@ class NCMediaNavigationController: NCMainNavigationController {
                 await media.networkRemoveAll()
             }
         }
-
-        // An inline section of named rows, with separators around it (a palette shows neither
-        // names nor separators). It has no "All" item: tapping the active filter again shows everything.
-        let viewFilterMenu = UIMenu(title: "", options: .displayInline, children: [UIDeferredMenuElement.uncached { [weak self, weak media] completion in
-            guard let self, let media else {
-                completion([])
-                return
-            }
-            // Same icon as the web Photos app. Before iOS 27, keep it apart from the date picker's "calendar".
-            let onThisDayImage = if #available(iOS 27, *) { "calendar.day" } else { "calendar.badge.clock" }
-            let items: [(NCMediaFilter, String, String)] = [
-                (.photos, "_photos_", "photo"),
-                (.videos, "_videos_", "video"),
-                (.favorites, "_favorites_", "star"),
-                (.onThisDay, "_on_this_day_", onThisDayImage)
-            ]
-            let actions = items.map { filter, title, image in
-                UIAction(title: NSLocalizedString(title, comment: ""), image: self.utility.loadImage(named: image), state: media.filter == filter ? .on : .off) { _ in
-                    media.filter = media.filter.toggled(filter)
-                    Task {
-                        await media.networkRemoveAll()
-                        await media.loadDataSource()
-                        media.searchNewMedia()
-                    }
-                }
-            }
-
-            completion(actions)
-        }])
 
         let dateSortMenu = UIDeferredMenuElement.uncached { [weak media] completion in
             guard let media, media.supportsCaptureDateSort else {
@@ -271,7 +296,7 @@ class NCMediaNavigationController: NCMainNavigationController {
             options: .displayInline,
             children: actionsInEditMode
         )
-        return UIMenu(title: "", children: !media.isEditMode ? [select, viewFilterMenu, dateSortMenu, viewLayoutMenu, viewFolderMedia, playMenu] : [cancel, selectAll, editModeMenu])
+        return UIMenu(title: "", children: !media.isEditMode ? [select, dateSortMenu, viewLayoutMenu, viewFolderMedia, playMenu] : [cancel, selectAll, editModeMenu])
     }
 
     // MARK: - Album related handling
