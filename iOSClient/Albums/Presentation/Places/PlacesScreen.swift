@@ -49,18 +49,23 @@ struct PlacesScreen: View {
     private func load() async {
         isLoading = true
         defer { isLoading = false }
+        // Show the saved places at once, also offline, then update them from the server.
+        if places.isEmpty {
+            places = sorted(NCManageDatabase.shared.getAlbums(account: account, places: true) ?? [])
+        }
         do {
-            let result: [Album] = try await withCheckedThrowingContinuation { continuation in
-                NextcloudKit.shared.fetchAllAlbums(for: account, collection: .places) { continuation.resume(with: $0) }
-            }
-            // The places with the most photos first.
-            places = result.sorted {
-                let lhs = $0.itemCount ?? 0, rhs = $1.itemCount ?? 0
-                return lhs != rhs ? lhs > rhs : $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
-            }
+            places = sorted(try await AlbumsManager.shared.refreshPlaces(for: account))
             errorMessage = nil
         } catch {
             errorMessage = (error as? NKError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    /// The places with the most photos first.
+    private func sorted(_ places: [Album]) -> [Album] {
+        places.sorted {
+            let lhs = $0.itemCount ?? 0, rhs = $1.itemCount ?? 0
+            return lhs != rhs ? lhs > rhs : $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
         }
     }
 }

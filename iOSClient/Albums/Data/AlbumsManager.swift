@@ -94,6 +94,16 @@ final class AlbumsManager: @unchecked Sendable {
         }
     }
 
+    /// The places the Photos app groups the account's photos into, saved so they can be shown offline.
+    @MainActor
+    func refreshPlaces(for account: String) async throws -> [NKPhotoAlbum] {
+        let places: [NKPhotoAlbum] = try await withCheckedThrowingContinuation { continuation in
+            NextcloudKit.shared.fetchAllAlbums(for: account, collection: .places) { continuation.resume(with: $0) }
+        }
+        NCManageDatabase.shared.replaceAlbums(places, account: account, places: true)
+        return places
+    }
+
     @MainActor
     func renameAlbum(_ album: NKPhotoAlbum, to name: String) async throws -> NKPhotoAlbum {
         let _: String = try await withCheckedThrowingContinuation { continuation in
@@ -125,10 +135,6 @@ final class AlbumsManager: @unchecked Sendable {
     /// The detail screen and background synchronization share the same persistence path.
     @MainActor
     func refreshAlbumPhotos(_ album: NKPhotoAlbum) async throws -> [AlbumPhoto] {
-        // Places are not stored with the albums: read them from the server each time.
-        if album.collection == .places {
-            return try await fetchAlbumMetadatas(album).map { AlbumPhoto(metadata: $0) }
-        }
         if let existing = photoRequests[album.id] {
             try await existing.task.value
             return try cachedPhotos(for: album)
