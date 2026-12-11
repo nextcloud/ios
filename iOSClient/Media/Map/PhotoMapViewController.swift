@@ -203,7 +203,12 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         let tintColor = NCBrandColor.shared.getElement(account: controller?.account)
         if annotation is MKClusterAnnotation {
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier, for: annotation)
-            (view as? MKMarkerAnnotationView)?.markerTintColor = tintColor
+            if let marker = view as? MKMarkerAnnotationView {
+                marker.markerTintColor = tintColor
+                // The bubble shows only how many photos it holds, not the first photo's file name.
+                marker.titleVisibility = .hidden
+                marker.subtitleVisibility = .hidden
+            }
             return view
         }
         guard annotation is PhotoMapAnnotation else { return nil }
