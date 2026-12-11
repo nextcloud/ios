@@ -16,7 +16,7 @@ extension NCClientIdentityKeychainTests {
         /// The login's server, on another host than the one that fails, as after a redirect.
         private let serverURL = URL(string: "https://cloud.example.com/nextcloud/")!
 
-        @Test("A failure after the challenge got no certificate is left to the import, also after a redirect", arguments: [
+        @Test("A failure after the challenges got no certificate is left to the import, also after a redirect", arguments: [
             NSURLErrorSecureConnectionFailed,
             NSURLErrorNetworkConnectionLost,
             NSURLErrorClientCertificateRejected,
@@ -25,6 +25,10 @@ extension NCClientIdentityKeychainTests {
         func failureWithoutCertificate(errorCode: Int) throws {
             let failingURL = try uniqueServerURL()
             let failingChallenge = try challenge(for: failingURL)
+
+            // CFNetwork retries a dropped connection, so a server refusing the missing certificate is challenged again.
+            _ = store.resolve(failingChallenge, account: nil)
+
             let answer = store.resolve(failingChallenge, account: nil)
             let error = urlError(errorCode, failingURL: failingURL)
 
