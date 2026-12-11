@@ -75,10 +75,9 @@ class NCMediaNavigationController: NCMainNavigationController {
             }
         }
 
-        // A palette holds at most four items side by side, and has no "All" item:
-        // tapping the active filter again shows everything.
-        // Without .displayInline the palette is shown as an untitled submenu.
-        let viewFilterMenu = UIDeferredMenuElement.uncached { [weak self, weak media] completion in
+        // An inline section of named rows, with separators around it (a palette shows neither
+        // names nor separators). It has no "All" item: tapping the active filter again shows everything.
+        let viewFilterMenu = UIMenu(title: "", options: .displayInline, children: [UIDeferredMenuElement.uncached { [weak self, weak media] completion in
             guard let self, let media else {
                 completion([])
                 return
@@ -102,8 +101,8 @@ class NCMediaNavigationController: NCMainNavigationController {
                 }
             }
 
-            completion([UIMenu(title: "", options: [.displayInline, .displayAsPalette], preferredElementSize: .small, children: actions)])
-        }
+            completion(actions)
+        }])
 
         let dateSortMenu = UIDeferredMenuElement.uncached { [weak media] completion in
             guard let media, media.supportsCaptureDateSort else {
