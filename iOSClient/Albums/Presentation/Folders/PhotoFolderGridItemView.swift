@@ -13,6 +13,15 @@ struct PhotoFolderGridItemView: View {
 
     @State private var image: UIImage?
 
+    init(folder: NKPhotoFolderItem, shared: Bool, account: String) {
+        self.folder = folder
+        self.shared = shared
+        self.account = account
+        // A cover loaded before shows at once when the folder scrolls back into view.
+        let key = AlbumsManager.shared.folderCoverKey(folder, shared: shared, account: account)
+        _image = State(initialValue: NCImageCache.shared.getImageCache(key: key))
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -36,8 +45,15 @@ struct PhotoFolderGridItemView: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .task(id: folder.etag ?? folder.fileId) {
-            guard let metadata = await AlbumsManager.shared.folderCover(folder, shared: shared, account: account), metadata.hasPreview else { return }
-            image = await PhotoGridItemView.loadPreview(for: AlbumPhoto(metadata: metadata), account: account)
+            let key = AlbumsManager.shared.folderCoverKey(folder, shared: shared, account: account)
+            if let cached = NCImageCache.shared.getImageCache(key: key) {
+                image = cached
+                return
+            }
+            guard let metadata = await AlbumsManager.shared.folderCover(folder, shared: shared, account: account), metadata.hasPreview,
+                  let preview = await PhotoGridItemView.loadPreview(for: AlbumPhoto(metadata: metadata), account: account) else { return }
+            NCImageCache.shared.addImageCache(image: preview, key: key)
+            image = preview
         }
     }
 }

@@ -20,6 +20,8 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor let loadingAccounts = CurrentValueSubject<Set<String>, Never>([])
     // Successful server renames awaiting an authoritative album-list response.
     @MainActor private var pendingRenames: [String: [String: String]] = [:]
+    /// The photo picked as each folder's cover, so scrolling back to a folder needs no new listing.
+    @MainActor private var folderCoverIds: [String: String] = [:]
 
     private init() {}
 
@@ -282,7 +284,13 @@ final class AlbumsManager: @unchecked Sendable {
     }
 
     /// A folder's cover: its first photo, or else the first photo of its first subfolder, as the web does.
+    /// The pick is kept until the folder's etag changes.
+    @MainActor
     func folderCover(_ folder: NKPhotoFolderItem, shared: Bool, account: String) async -> tableMetadata? {
+        let key = folderCoverKey(folder, shared: shared, account: account)
+        if let fileId = folderCoverIds[key] {
+            return await cachedMetadata(fileId: fileId, account: account)
+        }
         let result = await NextcloudKit.shared.getPhotoFolder(path: folder.path, shared: shared, account: account)
         guard result.error == .success, let items = result.items else { return nil }
         var photo = items.first { !$0.isFolder }
@@ -290,7 +298,13 @@ final class AlbumsManager: @unchecked Sendable {
             photo = await NextcloudKit.shared.getPhotoFolder(path: subfolder.path, shared: shared, account: account).items?.first { !$0.isFolder }
         }
         guard let photo else { return nil }
+        folderCoverIds[key] = photo.fileId
         return await cachedMetadata(fileId: photo.fileId, account: account)
+    }
+
+    /// Identifies a folder's cover: a change inside the folder changes its etag, and so the cover.
+    func folderCoverKey(_ folder: NKPhotoFolderItem, shared: Bool, account: String) -> String {
+        "folderCover-\(account)-\(shared)-\(folder.path)-\(folder.etag ?? folder.fileId)"
     }
 
     /// The file with this id, from the cache or else from the server.
