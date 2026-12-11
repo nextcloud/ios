@@ -809,6 +809,13 @@
 "_albums_leave_album_btn_"                          = "Leave Album";
 "_albums_leave_album_popup_title_"                  = "Leave Album?";
 "_albums_leave_album_popup_desc_"                   = "The album will no longer appear in your albums. The owner and the other people it is shared with keep it.";
+"_albums_share_album_title_"                        = "Share Album";
+"_albums_share_search_prompt_"                      = "Add people or groups";
+"_albums_share_people_heading_"                     = "People";
+"_albums_share_no_people_"                          = "Only you can see this album.";
+"_albums_share_group_"                              = "Group";
+"_albums_share_public_link_"                        = "Public link";
+"_albums_share_public_link_desc_"                   = "Anyone with the link can see the photos in this album.";
 "_add_to_album_"                                     = "Add to Album";
 "_remove_from_album_"                               = "Remove from Album";
 "_want_remove_from_album_"                          = "Do you really want to remove from Album?";

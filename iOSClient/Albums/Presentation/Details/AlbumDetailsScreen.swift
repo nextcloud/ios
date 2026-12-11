@@ -28,6 +28,9 @@ struct AlbumDetailsScreen: View {
         ) {
             PhotoSelectionSheet(controller: controller, onPhotosSelected: viewModel.onPhotosSelected)
         }
+        .sheet(isPresented: $viewModel.isSharingSheetVisible) {
+            AlbumSharingSheet(viewModel: viewModel.makeSharingViewModel())
+        }
         .inputAlbumNameAlert(
             isPresented: $viewModel.isRenameAlbumPopupVisible,
             albumName: $viewModel.newAlbumName,

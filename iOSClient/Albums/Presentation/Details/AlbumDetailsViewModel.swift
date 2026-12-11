@@ -31,6 +31,7 @@ class AlbumDetailsViewModel: ObservableObject {
     @Published var newAlbumName: String = ""
     @Published private(set) var newAlbumNameError: String?
     @Published var isPhotoSelectionSheetVisible: Bool = false
+    @Published var isSharingSheetVisible: Bool = false
 
     @MainActor
     private var windowScene: UIWindowScene? {
@@ -275,6 +276,17 @@ class AlbumDetailsViewModel: ObservableObject {
                 let error = (error as? NKError) ?? NKError(error: error)
                 await showErrorBanner(windowScene: self.windowScene, error: error)
             }
+        }
+    }
+
+    func onShareAlbumIntent() {
+        isSharingSheetVisible = true
+    }
+
+    @MainActor
+    func makeSharingViewModel() -> AlbumSharingViewModel {
+        AlbumSharingViewModel(album: album, windowScene: windowScene) { [weak self] updated in
+            self?.album = updated
         }
     }
 

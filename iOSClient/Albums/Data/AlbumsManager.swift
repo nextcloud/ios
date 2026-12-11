@@ -110,6 +110,18 @@ final class AlbumsManager: @unchecked Sendable {
         return renamed
     }
 
+    /// Saves who the album is shared with and returns the album as the server now has it,
+    /// including the token the server creates for a new public link.
+    @MainActor
+    func updateCollaborators(_ collaborators: [NKPhotoAlbumCollaborator], of album: NKPhotoAlbum) async throws -> NKPhotoAlbum {
+        try await NextcloudKit.shared.updateAlbumCollaboratorsAsync(albumName: album.name, collaborators: collaborators, account: album.account)
+        let albums = try await refreshAlbums(for: album.account)
+        guard let updated = albums.first(where: { $0.href == album.href }) else {
+            throw NKError.invalidData
+        }
+        return updated
+    }
+
     /// The detail screen and background synchronization share the same persistence path.
     @MainActor
     func refreshAlbumPhotos(_ album: NKPhotoAlbum) async throws -> [AlbumPhoto] {
