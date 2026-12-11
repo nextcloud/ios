@@ -24,6 +24,7 @@
 		4E3A0C13000D000100A00012 /* NCReceivedShareRootTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E3A0C13000D000100A00011 /* NCReceivedShareRootTests.swift */; };
 		5765202800F9709DE1CE5061 /* NCAudioNowPlayingMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3610416FBB7D97FE5EC43092 /* NCAudioNowPlayingMetadata.swift */; };
 		63563FE53573412998852DD3 /* NCAlbumsPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439616AAA50F4360A761E5EF /* NCAlbumsPersistenceTests.swift */; };
+		A1B5A0C72F3C000100D0A1B1 /* AlbumSharingViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C62F3C000100D0A1B1 /* AlbumSharingViewModelTests.swift */; };
 		6501DB937E796504A4FD5295 /* NCAudioNowPlayingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D472E7FABA459B16BD5E04 /* NCAudioNowPlayingTests.swift */; };
 		6A0C9FAC76A54DFB9862507F /* NCAutoUploadWiFiOnlyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B5B8F70A15498C834B4601 /* NCAutoUploadWiFiOnlyTests.swift */; };
 		729609D38218F8A21700723C /* NCLoginAppConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCCD8BFC693B6BB556D97C47 /* NCLoginAppConfigTests.swift */; };
@@ -554,6 +555,8 @@
 		F75A6438307DFA2C0059B78E /* MediaSelectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641E307DFA2C0059B78E /* MediaSelectionSheet.swift */; };
 		F75A6439307DFA2C0059B78E /* NoPhotosEmptyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641F307DFA2C0059B78E /* NoPhotosEmptyView.swift */; };
 		F75A643A307DFA2C0059B78E /* AlbumDetailsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641D307DFA2C0059B78E /* AlbumDetailsViewModel.swift */; };
+		A1B5A0C32F3C000100D0A1B1 /* AlbumSharingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */; };
+		A1B5A0C42F3C000100D0A1B1 /* AlbumSharingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */; };
 		F75A643B307DFA2C0059B78E /* NCMediaViewRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A642D307DFA2C0059B78E /* NCMediaViewRepresentable.swift */; };
 		F75A643C307DFA2C0059B78E /* AlbumsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A6413307DFA2C0059B78E /* AlbumsManager.swift */; };
 		F75A643D307DFA2C0059B78E /* PhotoGridItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A6420307DFA2C0059B78E /* PhotoGridItemView.swift */; };
@@ -1316,6 +1319,7 @@
 		370D26AE248A3D7A00121797 /* NCCellMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCCellMain.swift; sourceTree = "<group>"; };
 		3AC9A3B2E80D945AE8E0A57C /* FileProviderDomainDisplayNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileProviderDomainDisplayNameTests.swift; sourceTree = "<group>"; };
 		439616AAA50F4360A761E5EF /* NCAlbumsPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAlbumsPersistenceTests.swift; sourceTree = "<group>"; };
+		A1B5A0C62F3C000100D0A1B1 /* AlbumSharingViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumSharingViewModelTests.swift; sourceTree = "<group>"; };
 		4437B0C1300D000100A00001 /* NCBackupExclusionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCBackupExclusionTests.swift; sourceTree = "<group>"; };
 		4463A0C1300D000100A00001 /* NCAutoUploadKnownFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAutoUploadKnownFiles.swift; sourceTree = "<group>"; };
 		4463A0C1300D000100A00003 /* NCAutoUploadKnownFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAutoUploadKnownFilesTests.swift; sourceTree = "<group>"; };
@@ -1744,6 +1748,8 @@
 		F75A641A307DFA2C0059B78E /* NCLoadingAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCLoadingAlert.swift; sourceTree = "<group>"; };
 		F75A641C307DFA2C0059B78E /* AlbumDetailsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumDetailsScreen.swift; sourceTree = "<group>"; };
 		F75A641D307DFA2C0059B78E /* AlbumDetailsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumDetailsViewModel.swift; sourceTree = "<group>"; };
+		A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumSharingSheet.swift; sourceTree = "<group>"; };
+		A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumSharingViewModel.swift; sourceTree = "<group>"; };
 		F75A641E307DFA2C0059B78E /* MediaSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaSelectionSheet.swift; sourceTree = "<group>"; };
 		F75A641F307DFA2C0059B78E /* NoPhotosEmptyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoPhotosEmptyView.swift; sourceTree = "<group>"; };
 		F75A6420307DFA2C0059B78E /* PhotoGridItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoGridItemView.swift; sourceTree = "<group>"; };
@@ -2390,6 +2396,7 @@
 				AB17B0122F90000100FE2802 /* NCFilenamePartsTests.swift */,
 				3AC9A3B2E80D945AE8E0A57C /* FileProviderDomainDisplayNameTests.swift */,
 				439616AAA50F4360A761E5EF /* NCAlbumsPersistenceTests.swift */,
+				A1B5A0C62F3C000100D0A1B1 /* AlbumSharingViewModelTests.swift */,
 				E9B5B8F70A15498C834B4601 /* NCAutoUploadWiFiOnlyTests.swift */,
 				C0DECA012F65000100C0D001 /* NCCameraRollTests.swift */,
 				AB1028260000000000090001 /* NCShareRecentFoldersStoreTests.swift */,
@@ -3072,6 +3079,15 @@
 			path = Alerts;
 			sourceTree = "<group>";
 		};
+		A1B5A0C52F3C000100D0A1B1 /* Sharing */ = {
+			isa = PBXGroup;
+			children = (
+				A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */,
+				A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */,
+			);
+			path = Sharing;
+			sourceTree = "<group>";
+		};
 		F75A6422307DFA2C0059B78E /* Details */ = {
 			isa = PBXGroup;
 			children = (
@@ -3121,6 +3137,7 @@
 			children = (
 				F75A641B307DFA2C0059B78E /* Alerts */,
 				F75A6422307DFA2C0059B78E /* Details */,
+				A1B5A0C52F3C000100D0A1B1 /* Sharing */,
 				F75A6429307DFA2C0059B78E /* List */,
 				F75A642C307DFA2C0059B78E /* Navigation */,
 				F75A642F307DFA2C0059B78E /* PhotoSelection */,
@@ -4791,6 +4808,7 @@
 				AB17B0112F90000100FE2801 /* NCFilenamePartsTests.swift in Sources */,
 				C334C327A7D4B9AC1860DD1F /* FileProviderDomainDisplayNameTests.swift in Sources */,
 				63563FE53573412998852DD3 /* NCAlbumsPersistenceTests.swift in Sources */,
+				A1B5A0C72F3C000100D0A1B1 /* AlbumSharingViewModelTests.swift in Sources */,
 				6A0C9FAC76A54DFB9862507F /* NCAutoUploadWiFiOnlyTests.swift in Sources */,
 				C0DECA022F65000100C0D001 /* NCCameraRollTests.swift in Sources */,
 				AB1028260000000000050200 /* NCShareUploadNamePlannerTests.swift in Sources */,
@@ -5439,6 +5457,8 @@
 				F75A6438307DFA2C0059B78E /* MediaSelectionSheet.swift in Sources */,
 				F75A6439307DFA2C0059B78E /* NoPhotosEmptyView.swift in Sources */,
 				F75A643A307DFA2C0059B78E /* AlbumDetailsViewModel.swift in Sources */,
+				A1B5A0C32F3C000100D0A1B1 /* AlbumSharingSheet.swift in Sources */,
+				A1B5A0C42F3C000100D0A1B1 /* AlbumSharingViewModel.swift in Sources */,
 				F75A643B307DFA2C0059B78E /* NCMediaViewRepresentable.swift in Sources */,
 				F75A643C307DFA2C0059B78E /* AlbumsManager.swift in Sources */,
 				F75A643D307DFA2C0059B78E /* PhotoGridItemView.swift in Sources */,

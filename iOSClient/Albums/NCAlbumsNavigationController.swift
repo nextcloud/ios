@@ -37,12 +37,16 @@ class NCAlbumsNavigationController: NCMainNavigationController {
                 title: NSLocalizedString("_albums_list_rename_album_popup_title_", comment: ""),
                 image: UIImage(systemName: "pencil")
             ) { [weak viewModel] _ in viewModel?.onRenameAlbumIntent() }
+            let share = UIAction(
+                title: NSLocalizedString("_share_", comment: ""),
+                image: UIImage(systemName: "person.crop.circle.badge.plus")
+            ) { [weak viewModel] _ in viewModel?.onShareAlbumIntent() }
             let delete = UIAction(
                 title: NSLocalizedString(viewModel.isShared ? "_albums_leave_album_btn_" : "_albums_photos_delete_album_btn_", comment: ""),
                 image: UIImage(systemName: viewModel.isShared ? "rectangle.portrait.and.arrow.right" : "trash"),
                 attributes: .destructive
             ) { [weak viewModel] _ in viewModel?.onDeleteAlbumIntent() }
-            let options = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: viewModel.isShared ? [delete] : [rename, delete]))
+            let options = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: viewModel.isShared ? [delete] : [share, rename, delete]))
             options.tintColor = NCBrandColor.shared.iconImageColor
             item.rightBarButtonItems = [options, add]
         }
