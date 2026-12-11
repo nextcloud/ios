@@ -274,6 +274,7 @@
 "_tutorial_groupfolders_view_"  = "No team folders yet";
 "_favorite_no_files_"           = "No favorites yet";
 "_on_this_day_"                 = "On this day";
+"_filter_"                      = "Filter";
 "_media_on_this_day_empty_"     = "No photos or videos from this day in past years";
 "_no_camera_information_"                   = "No camera information";
 "_no_lens_information_"                     = "No lens information";
