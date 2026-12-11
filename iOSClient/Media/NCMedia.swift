@@ -212,6 +212,12 @@ class NCMedia: UIViewController {
                     return
                 }
 
+                // The map, the places and a place's photos belong to the previous account.
+                let sourceController = userInfo["controller"] as? NCMainTabBarController
+                if sourceController == nil || sourceController === self.controller {
+                    self.navigationController?.popToRootViewController(animated: false)
+                }
+
                 let mediaLayout = self.database.getLayoutForView(account: account, key: self.global.layoutViewMedia, serverUrl: "")
                 self.layoutType = mediaLayout.layout
                 self.preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
