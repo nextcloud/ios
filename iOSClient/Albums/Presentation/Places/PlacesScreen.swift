@@ -22,8 +22,15 @@ struct PlacesScreen: View {
     @ViewBuilder
     private var content: some View {
         if isLoading && places.isEmpty {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The same message Media shows while it searches.
+            ContentUnavailableView {
+                Label {
+                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
+                } icon: {
+                    Image(systemName: "mappin.and.ellipse")
+                        .foregroundStyle(.tint)
+                }
+            }
         } else if let errorMessage, places.isEmpty {
             ContentUnavailableView {
                 Label(NSLocalizedString("_places_", comment: ""), systemImage: "exclamationmark.triangle")

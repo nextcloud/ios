@@ -79,7 +79,15 @@ struct AlbumDetailsScreen: View {
     @ViewBuilder
     private func content() -> some View {
         if viewModel.isLoading && !viewModel.hasCachedPhotos {
-            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The same message Media shows while it searches.
+            ContentUnavailableView {
+                Label {
+                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
+                } icon: {
+                    Image(systemName: viewModel.isPlace ? "mappin.and.ellipse" : "photo")
+                        .foregroundStyle(.tint)
+                }
+            }
         } else if let error = viewModel.errorMessage {
             ScrollView {
                 Text(error)
