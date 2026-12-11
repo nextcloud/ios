@@ -5,16 +5,25 @@
 import UIKit
 import MapKit
 import SwiftUI
+import NextcloudKit
 
 /// Shows the geotagged photos of the Media timeline on a map, as the Map view of Nextcloud Photos on the web.
 ///
 /// It uses `MKMapView` rather than SwiftUI's `Map` because only `MKMapView` groups nearby pins into
 /// clusters, which keeps a library with thousands of geotagged photos readable.
-final class PhotoMapViewController: UIViewController, MKMapViewDelegate {
+final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestureRecognizerDelegate {
+    /// How many of the latest photos the map asks the server for when it opens, as the web map does.
+    private static let latestPhotosCount = 500
+    /// The smallest area the map frames, so a few photos taken close together don't open on a single street.
+    private static let minimumFramedDistance: CLLocationDistance = 20_000
+
     private weak var controller: NCMainTabBarController?
     private let mapView = MKMapView()
     private var annotations: [PhotoMapAnnotation] = []
     private var hasFramedPhotos = false
+    private var hasFetchedLatestPhotos = false
+    /// Once the user pans, zooms or taps a group, the map stays where they put it.
+    private var userMovedMap = false
 
     init(controller: NCMainTabBarController) {
         self.controller = controller
@@ -35,6 +44,12 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate {
         mapView.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
         mapView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(mapView)
+        for recognizer in [UIPanGestureRecognizer(), UIPinchGestureRecognizer()] {
+            recognizer.addTarget(self, action: #selector(userGesture(_:)))
+            recognizer.delegate = self
+            recognizer.cancelsTouchesInView = false
+            mapView.addGestureRecognizer(recognizer)
+        }
         NSLayoutConstraint.activate([
             mapView.topAnchor.constraint(equalTo: view.topAnchor),
             mapView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -51,7 +66,20 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        Task { await loadPhotos() }
+        Task {
+            await loadPhotos()
+            await fetchLatestPhotos()
+        }
+    }
+
+    @objc private func userGesture(_ recognizer: UIGestureRecognizer) {
+        if recognizer.state == .began {
+            userMovedMap = true
+        }
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        true
     }
 
     // MARK: - Data
@@ -79,11 +107,45 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate {
         mapView.addAnnotations(annotations)
         updateEmptyState()
 
-        // Frame the photos once, then leave the map where the user moves it.
-        if !hasFramedPhotos, !annotations.isEmpty {
+        // Frame the photos as they come in, until the user moves the map.
+        if !userMovedMap, !annotations.isEmpty {
+            framePhotos(animated: hasFramedPhotos)
             hasFramedPhotos = true
-            mapView.showAnnotations(annotations, animated: false)
         }
+    }
+
+    /// The device only knows the photos Media has already loaded, which can be just a few screens
+    /// on a new account. Like the web map, ask the server for the latest photos once per opening.
+    private func fetchLatestPhotos() async {
+        guard !hasFetchedLatestPhotos, let controller else { return }
+        hasFetchedLatestPhotos = true
+        let account = controller.account
+        guard let tableAccount = await NCManageDatabase.shared.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account)) else { return }
+
+        var files: [NKFile] = []
+        await NCMediaNetwork().searchMediaPage(
+            path: tableAccount.mediaPath,
+            firstDate: .distantFuture,
+            lastDate: .distantPast,
+            account: account,
+            dateSort: .modified,
+            paginate: false,
+            limit: Self.latestPhotosCount) { _ in
+        } update: { newFiles in
+            files.append(contentsOf: newFiles)
+        } finish: { }
+
+        guard !files.isEmpty, self.controller?.account == account else { return }
+        _ = await NCManageDatabase.shared.syncPlaceholderMetadatasAsync(files: files, metadatas: [])
+        await loadPhotos()
+    }
+
+    private func framePhotos(animated: Bool) {
+        var rect = annotations.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.coordinate), size: MKMapSize())) }
+        let center = MKMapPoint(x: rect.midX, y: rect.midY).coordinate
+        let minimumSide = Self.minimumFramedDistance * MKMapPointsPerMeterAtLatitude(center.latitude)
+        rect = rect.insetBy(dx: -max(0, minimumSide - rect.width) / 2, dy: -max(0, minimumSide - rect.height) / 2)
+        mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 60, left: 40, bottom: 60, right: 40), animated: animated)
     }
 
     private func updateEmptyState() {
@@ -168,6 +230,7 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate {
                 openViewer(at: first, among: photos)
             } else {
                 // Zoom in on the group; it splits into single photos once they no longer overlap.
+                userMovedMap = true
                 mapView.showAnnotations(cluster.memberAnnotations, animated: true)
             }
         } else if let photo = annotation as? PhotoMapAnnotation {
