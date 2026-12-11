@@ -140,8 +140,35 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         await loadPhotos()
     }
 
+    /// The coordinates in the area with the most photos, so a few far-away photos (a trip abroad)
+    /// don't make the map open on a whole continent. The map is split into cells of 1 degree
+    /// (about 100 km); the area is the busiest cell and the eight cells around it. The other photos
+    /// stay on the map and show up when zooming out. Pass the coordinates newest first.
+    static func densestArea(of coordinates: [CLLocationCoordinate2D]) -> [CLLocationCoordinate2D] {
+        struct Cell: Hashable { let latitude: Int; let longitude: Int }
+        func cell(_ coordinate: CLLocationCoordinate2D) -> Cell {
+            Cell(latitude: Int(coordinate.latitude.rounded(.down)), longitude: Int(coordinate.longitude.rounded(.down)))
+        }
+
+        // On a tie the cell seen first wins: the map passes the newest photos first.
+        var counts: [Cell: Int] = [:]
+        var busiest: Cell?
+        for coordinate in coordinates {
+            let key = cell(coordinate)
+            counts[key, default: 0] += 1
+            if let current = busiest, counts[current, default: 0] >= counts[key, default: 0] { continue }
+            busiest = key
+        }
+        guard let busiest else { return coordinates }
+        return coordinates.filter {
+            let other = cell($0)
+            return abs(other.latitude - busiest.latitude) <= 1 && abs(other.longitude - busiest.longitude) <= 1
+        }
+    }
+
     private func framePhotos(animated: Bool) {
-        var rect = annotations.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.coordinate), size: MKMapSize())) }
+        let framed = Self.densestArea(of: annotations.map(\.coordinate))
+        var rect = framed.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: MKMapSize())) }
         let center = MKMapPoint(x: rect.midX, y: rect.midY).coordinate
         let minimumSide = Self.minimumFramedDistance * MKMapPointsPerMeterAtLatitude(center.latitude)
         rect = rect.insetBy(dx: -max(0, minimumSide - rect.width) / 2, dy: -max(0, minimumSide - rect.height) / 2)
