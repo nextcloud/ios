@@ -558,6 +558,9 @@
 		A1B5A0C32F3C000100D0A1B1 /* AlbumSharingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */; };
 		A1B5A0D22F3C000100D0A1B1 /* PhotoMapViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D12F3C000100D0A1B1 /* PhotoMapViewController.swift */; };
 		A1B5A0D42F3C000100D0A1B1 /* PhotoMapAnnotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D32F3C000100D0A1B1 /* PhotoMapAnnotation.swift */; };
+		A1B5A0E22F3C000100D0A1B1 /* TagsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E12F3C000100D0A1B1 /* TagsScreen.swift */; };
+		A1B5A0E42F3C000100D0A1B1 /* TagGridItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */; };
+		A1B5A0E62F3C000100D0A1B1 /* TagPhotosScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */; };
 		A1B5A0D62F3C000100D0A1B1 /* PlacesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */; };
 		A1B5A0C42F3C000100D0A1B1 /* AlbumSharingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */; };
 		F75A643B307DFA2C0059B78E /* NCMediaViewRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A642D307DFA2C0059B78E /* NCMediaViewRepresentable.swift */; };
@@ -1754,6 +1757,9 @@
 		A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumSharingSheet.swift; sourceTree = "<group>"; };
 		A1B5A0D12F3C000100D0A1B1 /* PhotoMapViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMapViewController.swift; sourceTree = "<group>"; };
 		A1B5A0D32F3C000100D0A1B1 /* PhotoMapAnnotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMapAnnotation.swift; sourceTree = "<group>"; };
+		A1B5A0E12F3C000100D0A1B1 /* TagsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagsScreen.swift; sourceTree = "<group>"; };
+		A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagGridItemView.swift; sourceTree = "<group>"; };
+		A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagPhotosScreen.swift; sourceTree = "<group>"; };
 		A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesScreen.swift; sourceTree = "<group>"; };
 		A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumSharingViewModel.swift; sourceTree = "<group>"; };
 		F75A641E307DFA2C0059B78E /* MediaSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaSelectionSheet.swift; sourceTree = "<group>"; };
@@ -3102,6 +3108,16 @@
 			path = Places;
 			sourceTree = "<group>";
 		};
+		A1B5A0E72F3C000100D0A1B1 /* Tags */ = {
+			isa = PBXGroup;
+			children = (
+				A1B5A0E12F3C000100D0A1B1 /* TagsScreen.swift */,
+				A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */,
+				A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */,
+			);
+			path = Tags;
+			sourceTree = "<group>";
+		};
 		A1B5A0C52F3C000100D0A1B1 /* Sharing */ = {
 			isa = PBXGroup;
 			children = (
@@ -3162,6 +3178,7 @@
 				F75A6422307DFA2C0059B78E /* Details */,
 				A1B5A0C52F3C000100D0A1B1 /* Sharing */,
 				A1B5A0D82F3C000100D0A1B1 /* Places */,
+				A1B5A0E72F3C000100D0A1B1 /* Tags */,
 				F75A6429307DFA2C0059B78E /* List */,
 				F75A642C307DFA2C0059B78E /* Navigation */,
 				F75A642F307DFA2C0059B78E /* PhotoSelection */,
@@ -5486,6 +5503,9 @@
 				A1B5A0D22F3C000100D0A1B1 /* PhotoMapViewController.swift in Sources */,
 				A1B5A0D42F3C000100D0A1B1 /* PhotoMapAnnotation.swift in Sources */,
 				A1B5A0D62F3C000100D0A1B1 /* PlacesScreen.swift in Sources */,
+				A1B5A0E22F3C000100D0A1B1 /* TagsScreen.swift in Sources */,
+				A1B5A0E42F3C000100D0A1B1 /* TagGridItemView.swift in Sources */,
+				A1B5A0E62F3C000100D0A1B1 /* TagPhotosScreen.swift in Sources */,
 				A1B5A0C42F3C000100D0A1B1 /* AlbumSharingViewModel.swift in Sources */,
 				F75A643B307DFA2C0059B78E /* NCMediaViewRepresentable.swift in Sources */,
 				F75A643C307DFA2C0059B78E /* AlbumsManager.swift in Sources */,
@@ -7224,7 +7244,7 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/nextcloud/NextcloudKit";
 			requirement = {
-				branch = main;
+				branch = "feat/photo-tags";
 				kind = branch;
 			};
 		};
