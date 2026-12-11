@@ -110,8 +110,31 @@ class NCMediaNavigationController: NCMainNavigationController {
                     }
                 }
             }
-            completion(actions)
+            // Tags open their own screen, so they are not a filter: a separate section.
+            let tags = UIAction(title: NSLocalizedString("_tags_", comment: ""), image: self.utility.loadImage(named: "tag")) { [weak self] _ in
+                self?.showTags()
+            }
+            completion(actions + [UIMenu(options: .displayInline, children: [tags])])
         }])
+    }
+
+    /// The tags on the user's images, as in Nextcloud Photos; a tag opens its photos, read-only.
+    private func showTags() {
+        guard let controller else { return }
+        let account = controller.account
+        let screen = TagsScreen(account: account) { [weak self, weak controller] tag in
+            guard let self, let controller, controller.account == account else { return }
+            self.pushViewController(self.hostingController(TagPhotosScreen(controller: controller, tag: tag), title: tag.name, account: account), animated: true)
+        }
+        pushViewController(hostingController(screen, title: NSLocalizedString("_tags_", comment: ""), account: account), animated: true)
+    }
+
+    private func hostingController(_ view: some View, title: String, account: String) -> UIViewController {
+        let hostingController = UIHostingController(rootView: view.environment(\.localAccount, account))
+        hostingController.title = title
+        hostingController.navigationItem.largeTitleDisplayMode = .never
+        hostingController.view.tintColor = NCBrandColor.shared.getElement(account: account)
+        return hostingController
     }
 
     override func createOptionMenu() async -> UIMenu? {

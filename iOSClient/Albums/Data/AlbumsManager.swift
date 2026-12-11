@@ -179,17 +179,28 @@ final class AlbumsManager: @unchecked Sendable {
         let instanceId = album.isShared && !missing.isEmpty ? await instanceId(for: album.account) : nil
 
         // Album entries carry no path: each missing photo costs a request, so send several at once.
-        try await withThrowingTaskGroup(of: tableMetadata.self) { group in
+        // Realm objects are not Sendable: the tasks return only the ocId of the metadata they saved.
+        let fetchedOcIds = try await withThrowingTaskGroup(of: String.self) { group in
             var pending = missing.makeIterator()
+            var ocIds: [String] = []
             for _ in 0..<max(1, NCBrandOptions.shared.httpMaximumConnectionsPerHost) {
                 guard let file = pending.next() else { break }
-                group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId) }
+                group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId).ocId }
             }
-            while let metadata = try await group.next() {
-                metadatasByFileId[metadata.fileId] = metadata
+            while let ocId = try await group.next() {
+                ocIds.append(ocId)
                 if let file = pending.next() {
-                    group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId) }
+                    group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId).ocId }
                 }
+            }
+            return ocIds
+        }
+        if !fetchedOcIds.isEmpty {
+            let fetched = await NCManageDatabase.shared.getMetadatasAsync(
+                predicate: NSPredicate(format: "ocId IN %@", fetchedOcIds)
+            )
+            for metadata in fetched {
+                metadatasByFileId[metadata.fileId] = metadata
             }
         }
         try Task.checkCancellation()
@@ -208,6 +219,49 @@ final class AlbumsManager: @unchecked Sendable {
         file.fileId = lastPhotoId
         file.account = album.account
         return try? await metadata(for: file, in: album, instanceId: nil)
+    }
+
+    // MARK: - Tags
+
+    /// The tags assigned to at least one of the account's images, as the Photos app lists them.
+    @MainActor
+    func fetchImageTags(for account: String) async throws -> [NKTag] {
+        let result = await NextcloudKit.shared.getImageTags(account: account)
+        guard result.error == .success, let tags = result.tags else { throw result.error }
+        return tags
+    }
+
+    /// The account's photos and videos with a tag, added to the cache so the viewer can open them.
+    @MainActor
+    func fetchTagPhotos(_ tag: NKTag, account: String) async throws -> [AlbumPhoto] {
+        let result = await NextcloudKit.shared.getFiles(taggedWith: tag.id, account: account)
+        guard result.error == .success, let files = result.files else { throw result.error }
+        // The server answers files of every type with the tag.
+        let media = files.filter {
+            $0.classFile == NKTypeClassFile.image.rawValue || $0.classFile == NKTypeClassFile.video.rawValue
+        }
+        var metadatas: [tableMetadata] = []
+        for file in media {
+            metadatas.append(await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(file))
+        }
+        await NCManageDatabase.shared.addMetadatasAsync(metadatas)
+        return metadatas.map { AlbumPhoto(metadata: $0) }
+    }
+
+    /// The photo the server picks as a tag's cover, from the cache or else from the server.
+    func tagCover(_ tag: NKTag, account: String) async -> tableMetadata? {
+        guard let fileId = tag.referenceFileId else { return nil }
+        if let cached = await NCManageDatabase.shared.getMetadataAsync(
+            predicate: NSPredicate(format: "account == %@ AND fileId == %@", account, fileId)
+        ) {
+            return cached
+        }
+        let result = await NextcloudKit.shared.getFileFromFileIdAsync(fileId: fileId, account: account)
+        guard result.error == .success, let file = result.file else { return nil }
+        let metadata = await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(file)
+        guard !metadata.ocId.isEmpty else { return nil }
+        await NCManageDatabase.shared.addMetadataAsync(metadata)
+        return metadata
     }
 
     /// The account's own file behind an album entry, added to the cache.
