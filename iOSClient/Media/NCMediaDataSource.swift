@@ -307,7 +307,14 @@ extension NCMedia {
         }
 
         let hasFilter = self.filter != .all
-        if dateSort == .captured, hasFilter, visibleCells.isEmpty {
+        if self.filter == .favorites {
+            // A favorite set elsewhere can be anywhere in the timeline, also inside periods already
+            // cached. The server filters favorites, so fetching the latest page each time is cheap.
+            await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort, fromLatest: true)
+            if visibleCells.isEmpty {
+                return
+            }
+        } else if dateSort == .captured, hasFilter, visibleCells.isEmpty {
             await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort, fromLatest: true)
             return
         }
