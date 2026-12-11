@@ -9,6 +9,7 @@ import NextcloudKit
 struct AlbumSharingSheet: View {
     @StateObject private var viewModel: AlbumSharingViewModel
     @Environment(\.dismiss) private var dismiss
+    @State private var isSearching = false
 
     init(viewModel: AlbumSharingViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
@@ -22,6 +23,7 @@ struct AlbumSharingSheet: View {
             }
             .searchable(
                 text: $viewModel.searchText,
+                isPresented: $isSearching,
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: Text(NSLocalizedString("_albums_share_search_prompt_", comment: ""))
             )
@@ -29,6 +31,8 @@ struct AlbumSharingSheet: View {
                 ForEach(viewModel.suggestions, id: \.self) { collaborator in
                     Button {
                         viewModel.add(collaborator)
+                        // Close the search so the toolbar shows Done again instead of the search's cancel button.
+                        isSearching = false
                     } label: {
                         row(collaborator)
                     }
