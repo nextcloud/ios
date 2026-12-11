@@ -117,7 +117,7 @@ class NCMediaNavigationController: NCMainNavigationController {
             let folders = UIAction(title: NSLocalizedString("_folders_", comment: ""), image: self.utility.loadImage(named: "folder")) { [weak self] _ in
                 self?.showFolder(path: "/", shared: false, title: NSLocalizedString("_folders_", comment: ""))
             }
-            let sharedWithYou = UIAction(title: NSLocalizedString("_shared_with_you_", comment: ""), image: UIImage(named: "sharedWithYou")) { [weak self] _ in
+            let sharedWithYou = UIAction(title: NSLocalizedString("_shared_with_you_", comment: ""), image: self.utility.loadImage(named: "square.and.arrow.up")) { [weak self] _ in
                 self?.showFolder(path: "/", shared: true, title: NSLocalizedString("_shared_with_you_", comment: ""))
             }
             completion(actions + [UIMenu(options: .displayInline, children: [folders, sharedWithYou, tags])])
