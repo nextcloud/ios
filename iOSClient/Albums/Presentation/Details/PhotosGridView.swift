@@ -13,6 +13,8 @@ struct PhotosGridView: View {
     let albumTitle: String
     /// nil when photos cannot be removed, as in a place.
     let onRemovePhoto: ((AlbumPhoto) -> Void)?
+    /// Shown between the cover and the photos, as the subfolders of a folder.
+    private let header: AnyView?
 
     @State private var photoToRemove: AlbumPhoto?
     @State private var openingPhoto: AlbumPhoto?
@@ -21,12 +23,14 @@ struct PhotosGridView: View {
         controller: NCMainTabBarController,
         photos: [AlbumPhoto],
         albumTitle: String,
-        onRemovePhoto: ((AlbumPhoto) -> Void)?
+        onRemovePhoto: ((AlbumPhoto) -> Void)?,
+        header: AnyView? = nil
     ) {
         self.controller = controller
         self.photos = photos
         self.albumTitle = albumTitle
         self.onRemovePhoto = onRemovePhoto
+        self.header = header
     }
 
     private func columns(for width: CGFloat) -> [GridItem] {
@@ -89,6 +93,10 @@ struct PhotosGridView: View {
                         }
                         .disabled(openingPhoto != nil)
                         .buttonStyle(.plain)
+                    }
+
+                    if let header {
+                        header
                     }
 
                     LazyVGrid(columns: columns(for: geometry.size.width), spacing: 1) {

@@ -559,6 +559,8 @@
 		A1B5A0D22F3C000100D0A1B1 /* PhotoMapViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D12F3C000100D0A1B1 /* PhotoMapViewController.swift */; };
 		A1B5A0D42F3C000100D0A1B1 /* PhotoMapAnnotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D32F3C000100D0A1B1 /* PhotoMapAnnotation.swift */; };
 		A1B5A0E22F3C000100D0A1B1 /* TagsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E12F3C000100D0A1B1 /* TagsScreen.swift */; };
+		A1B5A1022F3C000100D0A1B1 /* PhotoFolderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A1012F3C000100D0A1B1 /* PhotoFolderScreen.swift */; };
+		A1B5A1042F3C000100D0A1B1 /* PhotoFolderGridItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A1032F3C000100D0A1B1 /* PhotoFolderGridItemView.swift */; };
 		A1B5A0E42F3C000100D0A1B1 /* TagGridItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */; };
 		A1B5A0E62F3C000100D0A1B1 /* TagPhotosScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */; };
 		A1B5A0D62F3C000100D0A1B1 /* PlacesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */; };
@@ -1758,6 +1760,8 @@
 		A1B5A0D12F3C000100D0A1B1 /* PhotoMapViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMapViewController.swift; sourceTree = "<group>"; };
 		A1B5A0D32F3C000100D0A1B1 /* PhotoMapAnnotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMapAnnotation.swift; sourceTree = "<group>"; };
 		A1B5A0E12F3C000100D0A1B1 /* TagsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagsScreen.swift; sourceTree = "<group>"; };
+		A1B5A1012F3C000100D0A1B1 /* PhotoFolderScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFolderScreen.swift; sourceTree = "<group>"; };
+		A1B5A1032F3C000100D0A1B1 /* PhotoFolderGridItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFolderGridItemView.swift; sourceTree = "<group>"; };
 		A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagGridItemView.swift; sourceTree = "<group>"; };
 		A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagPhotosScreen.swift; sourceTree = "<group>"; };
 		A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesScreen.swift; sourceTree = "<group>"; };
@@ -3108,6 +3112,15 @@
 			path = Places;
 			sourceTree = "<group>";
 		};
+		A1B5A1052F3C000100D0A1B1 /* Folders */ = {
+			isa = PBXGroup;
+			children = (
+				A1B5A1012F3C000100D0A1B1 /* PhotoFolderScreen.swift */,
+				A1B5A1032F3C000100D0A1B1 /* PhotoFolderGridItemView.swift */,
+			);
+			path = Folders;
+			sourceTree = "<group>";
+		};
 		A1B5A0E72F3C000100D0A1B1 /* Tags */ = {
 			isa = PBXGroup;
 			children = (
@@ -3178,6 +3191,7 @@
 				F75A6422307DFA2C0059B78E /* Details */,
 				A1B5A0C52F3C000100D0A1B1 /* Sharing */,
 				A1B5A0D82F3C000100D0A1B1 /* Places */,
+				A1B5A1052F3C000100D0A1B1 /* Folders */,
 				A1B5A0E72F3C000100D0A1B1 /* Tags */,
 				F75A6429307DFA2C0059B78E /* List */,
 				F75A642C307DFA2C0059B78E /* Navigation */,
@@ -5504,6 +5518,8 @@
 				A1B5A0D42F3C000100D0A1B1 /* PhotoMapAnnotation.swift in Sources */,
 				A1B5A0D62F3C000100D0A1B1 /* PlacesScreen.swift in Sources */,
 				A1B5A0E22F3C000100D0A1B1 /* TagsScreen.swift in Sources */,
+				A1B5A1022F3C000100D0A1B1 /* PhotoFolderScreen.swift in Sources */,
+				A1B5A1042F3C000100D0A1B1 /* PhotoFolderGridItemView.swift in Sources */,
 				A1B5A0E42F3C000100D0A1B1 /* TagGridItemView.swift in Sources */,
 				A1B5A0E62F3C000100D0A1B1 /* TagPhotosScreen.swift in Sources */,
 				A1B5A0C42F3C000100D0A1B1 /* AlbumSharingViewModel.swift in Sources */,
@@ -7244,7 +7260,7 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/nextcloud/NextcloudKit";
 			requirement = {
-				branch = main;
+				branch = "feat/photo-folders";
 				kind = branch;
 			};
 		};

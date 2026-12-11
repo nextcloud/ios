@@ -251,6 +251,49 @@ final class AlbumsManager: @unchecked Sendable {
     /// The photo the server picks as a tag's cover, from the cache or else from the server.
     func tagCover(_ tag: NKTag, account: String) async -> tableMetadata? {
         guard let fileId = tag.referenceFileId else { return nil }
+        return await cachedMetadata(fileId: fileId, account: account)
+    }
+
+    // MARK: - Folders
+
+    /// A folder as the Folders view of the Photos app shows it: its subfolders that hold photos
+    /// or videos, sorted by name, and its photos and videos, added to the cache so the viewer can open them.
+    @MainActor
+    func fetchPhotoFolder(_ path: String, account: String) async throws -> (folders: [NKPhotoFolderItem], photos: [AlbumPhoto]) {
+        let result = await NextcloudKit.shared.getPhotoFolder(path: path, account: account)
+        guard result.error == .success, let items = result.items else { throw result.error }
+        let folders = items.filter(\.isFolder)
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let mediaIds = Set(items.filter { !$0.isFolder }.map(\.fileId))
+        guard !mediaIds.isEmpty else { return (folders, []) }
+
+        // The Photos endpoint names the photos; one listing of the folder describes them all.
+        let session = NCSession.shared.getSession(account: account)
+        let serverUrl = NCUtilityFileSystem().getHomeServer(session: session) + (path == "/" ? "" : path)
+        let listing = await NextcloudKit.shared.readFileOrFolderAsync(serverUrlFileName: serverUrl, depth: "1", account: account)
+        guard listing.error == .success, let files = listing.files else { throw listing.error }
+        var metadatas: [tableMetadata] = []
+        for file in files where mediaIds.contains(file.fileId) {
+            metadatas.append(await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(file))
+        }
+        await NCManageDatabase.shared.addMetadatasAsync(metadatas)
+        return (folders, metadatas.map { AlbumPhoto(metadata: $0) })
+    }
+
+    /// A folder's cover: its first photo, or else the first photo of its first subfolder, as the web does.
+    func folderCover(_ folder: NKPhotoFolderItem, account: String) async -> tableMetadata? {
+        let result = await NextcloudKit.shared.getPhotoFolder(path: folder.path, account: account)
+        guard result.error == .success, let items = result.items else { return nil }
+        var photo = items.first { !$0.isFolder }
+        if photo == nil, let subfolder = items.first(where: \.isFolder) {
+            photo = await NextcloudKit.shared.getPhotoFolder(path: subfolder.path, account: account).items?.first { !$0.isFolder }
+        }
+        guard let photo else { return nil }
+        return await cachedMetadata(fileId: photo.fileId, account: account)
+    }
+
+    /// The file with this id, from the cache or else from the server.
+    private func cachedMetadata(fileId: String, account: String) async -> tableMetadata? {
         if let cached = await NCManageDatabase.shared.getMetadataAsync(
             predicate: NSPredicate(format: "account == %@ AND fileId == %@", account, fileId)
         ) {
