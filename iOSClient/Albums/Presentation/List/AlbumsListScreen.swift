@@ -66,8 +66,8 @@ struct AlbumsListScreen: View {
         } else {
             AlbumsGridView(
                 albums: viewModel.albums.sorted { (lhs: Album, rhs: Album) -> Bool in
-                    let l = lhs.name
-                    let r = rhs.name
+                    let l = lhs.displayName
+                    let r = rhs.displayName
                     return l.localizedCaseInsensitiveCompare(r) == .orderedAscending
                 },
                 onAlbumClicked: viewModel.onAlbumClicked

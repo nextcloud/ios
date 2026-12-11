@@ -56,13 +56,18 @@ struct AddToAlbumsListView: View {
                         .listRowSeparator(.hidden)
                     }
 
-                    Section(header: Text(NSLocalizedString("_albums_list_own_albums_heading_", comment: ""))
+                    let sections = [
+                        (title: NSLocalizedString("_albums_list_own_albums_heading_", comment: ""), albums: viewModel.albums.filter { !$0.isShared }),
+                        (title: NSLocalizedString("_albums_list_shared_albums_heading_", comment: ""), albums: viewModel.albums.filter(\.isShared))
+                    ].filter { !$0.albums.isEmpty }
+                    ForEach(sections, id: \.title) { section in
+                    Section(header: Text(section.title)
                         .listRowInsets(EdgeInsets())
                         .font(.system(size: 17, weight: .bold))
                         .foregroundColor(.primary)
                         .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity, alignment: .leading)) {
-                            ForEach(viewModel.albums) { album in
+                            ForEach(section.albums) { album in
                                 AlbumRow(album: album, localAccount: localAccount)
                                     .padding(.vertical, 8)
                                     .onTapGesture {
@@ -77,6 +82,7 @@ struct AddToAlbumsListView: View {
                                     .listRowSeparator(.hidden)
                             }
                         }
+                    }
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
@@ -146,7 +152,7 @@ struct AlbumRow: View {
                 .cornerRadius(6)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(album.name)
+                Text(album.displayName)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundColor(.primary)
                     .lineLimit(1)

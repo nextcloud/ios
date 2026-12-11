@@ -14,6 +14,7 @@ final class TableAlbum: Object {
     @Persisted var itemCount: Int?
     @Persisted var location: String?
     @Persisted var dateRange: String?
+    /// JSON of `NKPhotoAlbum.collaboratorList`. The server's own text for this property holds no data.
     @Persisted var collaborators: String?
     @Persisted var photosLoaded = false
     @Persisted var photos: List<String>
@@ -45,13 +46,15 @@ final class TableAlbum: Object {
         itemCount = album.itemCount
         location = album.location
         dateRange = album.dateRange
-        collaborators = album.collaborators
+        collaborators = (try? JSONEncoder().encode(album.collaboratorList)).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     var album: NKPhotoAlbum {
-        NKPhotoAlbum(account: account, href: href, lastPhotoId: lastPhotoId,
-                     itemCount: itemCount, location: location, dateRange: dateRange,
-                     collaborators: collaborators)
+        let collaboratorList = collaborators
+            .flatMap { try? JSONDecoder().decode([NKPhotoAlbumCollaborator].self, from: Data($0.utf8)) } ?? []
+        return NKPhotoAlbum(account: account, href: href, lastPhotoId: lastPhotoId,
+                            itemCount: itemCount, location: location, dateRange: dateRange,
+                            collaboratorList: collaboratorList)
     }
 }
 

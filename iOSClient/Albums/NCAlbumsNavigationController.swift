@@ -38,11 +38,11 @@ class NCAlbumsNavigationController: NCMainNavigationController {
                 image: UIImage(systemName: "pencil")
             ) { [weak viewModel] _ in viewModel?.onRenameAlbumIntent() }
             let delete = UIAction(
-                title: NSLocalizedString("_albums_photos_delete_album_btn_", comment: ""),
-                image: UIImage(systemName: "trash"),
+                title: NSLocalizedString(viewModel.isShared ? "_albums_leave_album_btn_" : "_albums_photos_delete_album_btn_", comment: ""),
+                image: UIImage(systemName: viewModel.isShared ? "rectangle.portrait.and.arrow.right" : "trash"),
                 attributes: .destructive
             ) { [weak viewModel] _ in viewModel?.onDeleteAlbumIntent() }
-            let options = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [rename, delete]))
+            let options = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: viewModel.isShared ? [delete] : [rename, delete]))
             options.tintColor = NCBrandColor.shared.iconImageColor
             item.rightBarButtonItems = [options, add]
         }

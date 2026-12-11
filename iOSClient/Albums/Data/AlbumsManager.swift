@@ -52,9 +52,17 @@ final class AlbumsManager: @unchecked Sendable {
         }
 
         do {
-            let albums: [NKPhotoAlbum] = try await withCheckedThrowingContinuation { continuation in
+            let ownAlbums: [NKPhotoAlbum] = try await withCheckedThrowingContinuation { continuation in
                 NextcloudKit.shared.fetchAllAlbums(for: account) { continuation.resume(with: $0) }
             }
+            // A failed shared list keeps the cached shared albums and does not hide the user's own.
+            let cachedSharedAlbums = database.getAlbums(account: account)?.filter(\.isShared) ?? []
+            let sharedAlbums: [NKPhotoAlbum] = await withCheckedContinuation { continuation in
+                NextcloudKit.shared.fetchAllAlbums(for: account, collection: .sharedAlbums) {
+                    continuation.resume(returning: (try? $0.get()) ?? cachedSharedAlbums)
+                }
+            }
+            let albums = ownAlbums + sharedAlbums
             guard albumRequests[account] == request else { throw CancellationError() }
             guard database.getTableAccount(predicate: NSPredicate(format: "account == %@", account)) != nil else {
                 subject.send(.idle)
@@ -124,7 +132,7 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor
     private func fetchAndSaveAlbumPhotos(_ album: NKPhotoAlbum) async throws {
         let files: [NKFile] = try await withCheckedThrowingContinuation { continuation in
-            NextcloudKit.shared.fetchAlbumPhotos(for: album.name, account: album.account) { result in
+            NextcloudKit.shared.fetchAlbumPhotos(for: album.name, account: album.account, collection: album.collection) { result in
                 continuation.resume(with: result)
             }
         }
@@ -132,6 +140,7 @@ final class AlbumsManager: @unchecked Sendable {
         let database = NCManageDatabase.shared
         var metadatas: [tableMetadata] = []
         var seenFileIds: Set<String> = []
+        var instanceId: String?
         for file in files where file.account == album.account && !file.directory && !file.fileId.isEmpty {
             guard seenFileIds.insert(file.fileId).inserted else { continue }
             // Album DAV paths must never replace the original file's path in tableMetadata.
@@ -141,7 +150,18 @@ final class AlbumsManager: @unchecked Sendable {
             } else {
                 let result = await NextcloudKit.shared.getFileFromFileIdAsync(fileId: file.fileId, account: album.account)
                 guard result.error == .success else { throw result.error }
-                guard let original = result.file, original.account == album.account, original.fileId == file.fileId else {
+                let original: NKFile
+                if let found = result.file, found.account == album.account, found.fileId == file.fileId {
+                    original = found
+                } else if album.isShared {
+                    // Another user's photo is not among the account's files: it can only be read
+                    // through the album, whose DAV entries carry no ocId.
+                    if instanceId == nil { instanceId = await self.instanceId(for: album.account) }
+                    guard let instanceId else { throw NKError.invalidData }
+                    var albumFile = file
+                    albumFile.ocId = NCUtility().paddedFileId(file.fileId) + instanceId
+                    original = albumFile
+                } else {
                     throw NKError.invalidData
                 }
                 metadata = await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(original)
@@ -153,6 +173,19 @@ final class AlbumsManager: @unchecked Sendable {
         }
         try Task.checkCancellation()
         database.replaceAlbumPhotos(metadatas, album: album)
+    }
+
+    /// The server's ocId suffix, from a cached file of the account or from its home folder.
+    private func instanceId(for account: String) async -> String? {
+        let utility = NCUtility()
+        if let cached = await NCManageDatabase.shared.getMetadataAsync(predicate: NSPredicate(format: "account == %@ AND ocId CONTAINS %@", account, "oc")),
+           let instanceId = utility.splitOcId(cached.ocId).instanceId {
+            return instanceId
+        }
+        let session = NCSession.shared.getSession(account: account)
+        let home = NCUtilityFileSystem().getHomeServer(session: session)
+        let result = await NextcloudKit.shared.readFileOrFolderAsync(serverUrlFileName: home, depth: "0", account: account)
+        return result.files?.first.flatMap { utility.splitOcId($0.ocId).instanceId }
     }
 
     @MainActor

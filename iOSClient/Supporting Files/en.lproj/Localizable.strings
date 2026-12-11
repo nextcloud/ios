@@ -804,6 +804,11 @@
 "_albums_photos_delete_album_btn_"                  = "Delete Album";
 "_albums_delete_album_popup_title_"                 = "Delete Album?";
 "_albums_delete_album_popup_desc_"                  = "Are you sure you want to delete this album? This action cannot be undone.";
+"_albums_list_shared_albums_heading_"               = "Shared with you";
+"_albums_shared_by_"                                = "Shared by %@";
+"_albums_leave_album_btn_"                          = "Leave Album";
+"_albums_leave_album_popup_title_"                  = "Leave Album?";
+"_albums_leave_album_popup_desc_"                   = "The album will no longer appear in your albums. The owner and the other people it is shared with keep it.";
 "_add_to_album_"                                     = "Add to Album";
 "_remove_from_album_"                               = "Remove from Album";
 "_want_remove_from_album_"                          = "Do you really want to remove from Album?";
