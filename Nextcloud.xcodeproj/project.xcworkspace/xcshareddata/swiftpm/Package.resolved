@@ -204,8 +204,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nextcloud/NextcloudKit",
       "state" : {
-        "branch" : "feat/photo-folders",
-        "revision" : "f462362a900ce5f9c59a6ac5bfc0c51f4a3e64c1"
+        "branch" : "main",
+        "revision" : "85caa3c0df55ca6c5c598e47b28088b14df7d4b7"
       }
     },
     {
