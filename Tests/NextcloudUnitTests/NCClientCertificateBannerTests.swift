@@ -20,10 +20,9 @@ struct NCClientCertificateBannerTests {
         #expect(NCService.showsClientCertificateBanner(for: Self.rejected, isServerStatus: isServerStatus))
     }
 
-    @Test("A 403 shows the banner only from the server status, which Nextcloud itself never refuses")
-    func forbiddenShowsBannerOnlyForServerStatus() {
-        #expect(NCService.showsClientCertificateBanner(for: Self.forbidden, isServerStatus: true))
-        #expect(!NCService.showsClientCertificateBanner(for: Self.forbidden, isServerStatus: false))
+    @Test("A 403 from a host that never asked for a certificate shows no banner", arguments: [true, false])
+    func forbiddenWithoutCertificateRequestShowsNoBanner(isServerStatus: Bool) {
+        #expect(!NCService.showsClientCertificateBanner(for: Self.forbidden, isServerStatus: isServerStatus))
     }
 
     @Test("Other errors show no banner", arguments: [true, false])

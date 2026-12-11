@@ -114,9 +114,9 @@ class NCService: NSObject {
         NCClientCertificateBanner.shared.show(windowScene: windowScene, account: account, error: error)
     }
 
-    /// - Parameter isServerStatus: Nextcloud never answers `status.php` with 403, so there it comes from a proxy that may want a certificate, e.g. Cloudflare.
+    /// - Parameter isServerStatus: Nextcloud never answers `status.php` with 403, so there it comes from a proxy, e.g. Cloudflare, which wants a certificate if it asked for one.
     static func showsClientCertificateBanner(for error: NKError, isServerStatus: Bool) -> Bool {
-        error.isClientCertificateError || (isServerStatus && error.kind == .forbidden)
+        error.isClientCertificateError || (isServerStatus && error.kind == .forbidden && error.hostRequestedClientCertificate)
     }
 
     private func getAvatar(account: String) async {
