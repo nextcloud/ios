@@ -125,6 +125,10 @@ final class AlbumsManager: @unchecked Sendable {
     /// The detail screen and background synchronization share the same persistence path.
     @MainActor
     func refreshAlbumPhotos(_ album: NKPhotoAlbum) async throws -> [AlbumPhoto] {
+        // Places are not stored with the albums: read them from the server each time.
+        if album.collection == .places {
+            return try await fetchAlbumMetadatas(album).map { AlbumPhoto(metadata: $0) }
+        }
         if let existing = photoRequests[album.id] {
             try await existing.task.value
             return try cachedPhotos(for: album)
@@ -143,6 +147,14 @@ final class AlbumsManager: @unchecked Sendable {
 
     @MainActor
     private func fetchAndSaveAlbumPhotos(_ album: NKPhotoAlbum) async throws {
+        let metadatas = try await fetchAlbumMetadatas(album)
+        try Task.checkCancellation()
+        NCManageDatabase.shared.replaceAlbumPhotos(metadatas, album: album)
+    }
+
+    /// The album's photos as the account's own files, added to the cache when missing.
+    @MainActor
+    private func fetchAlbumMetadatas(_ album: NKPhotoAlbum) async throws -> [tableMetadata] {
         let files: [NKFile] = try await withCheckedThrowingContinuation { continuation in
             NextcloudKit.shared.fetchAlbumPhotos(for: album.name, account: album.account, collection: album.collection) { result in
                 continuation.resume(with: result)
@@ -183,8 +195,7 @@ final class AlbumsManager: @unchecked Sendable {
             }
             metadatas.append(metadata)
         }
-        try Task.checkCancellation()
-        database.replaceAlbumPhotos(metadatas, album: album)
+        return metadatas
     }
 
     /// The server's ocId suffix, from a cached file of the account or from its home folder.

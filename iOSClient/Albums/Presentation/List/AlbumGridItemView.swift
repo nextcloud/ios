@@ -86,6 +86,16 @@ struct AlbumGridItemView: View {
 
     @MainActor
     private func coverPhoto() async -> AlbumPhoto? {
+        // A place is not cached: use its cover from the account's files when known,
+        // instead of downloading the list of all its photos.
+        if album.collection == .places,
+           let lastPhotoId = album.lastPhotoId,
+           let metadata = await NCManageDatabase.shared.getMetadataAsync(
+               predicate: NSPredicate(format: "account == %@ AND fileId == %@", album.account, lastPhotoId)
+           ),
+           metadata.hasPreview {
+            return AlbumPhoto(metadata: metadata)
+        }
         let cached = NCManageDatabase.shared.getAlbumPhotos(album: album)
         let cachedPhotos = cached?.map { AlbumPhoto(metadata: $0) }
         let cacheIsCurrent: Bool

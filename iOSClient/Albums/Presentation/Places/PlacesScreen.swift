@@ -1,0 +1,66 @@
+// SPDX-FileCopyrightText: Nextcloud GmbH
+// SPDX-FileCopyrightText: 2026 Marino Faggiana
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import NextcloudKit
+
+/// The places the server groups the user's geotagged photos into, named after the nearest city.
+struct PlacesScreen: View {
+    let account: String
+    let onPlaceClicked: (Album) -> Void
+
+    @State private var places: [Album] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        content
+            .task { await load() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if isLoading && places.isEmpty {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let errorMessage, places.isEmpty {
+            ContentUnavailableView {
+                Label(NSLocalizedString("_places_", comment: ""), systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(errorMessage)
+            }
+            .refreshable { await load() }
+        } else if places.isEmpty {
+            ScrollView {
+                ContentUnavailableView(
+                    NSLocalizedString("_places_empty_", comment: ""),
+                    systemImage: "mappin.and.ellipse",
+                    description: Text(NSLocalizedString("_places_empty_desc_", comment: ""))
+                )
+            }
+            .refreshable { await load() }
+        } else {
+            AlbumsGridView(albums: places, onAlbumClicked: onPlaceClicked)
+                .refreshable { await load() }
+        }
+    }
+
+    private func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let result: [Album] = try await withCheckedThrowingContinuation { continuation in
+                NextcloudKit.shared.fetchAllAlbums(for: account, collection: .places) { continuation.resume(with: $0) }
+            }
+            // The places with the most photos first.
+            places = result.sorted {
+                let lhs = $0.itemCount ?? 0, rhs = $1.itemCount ?? 0
+                return lhs != rhs ? lhs > rhs : $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+            }
+            errorMessage = nil
+        } catch {
+            errorMessage = (error as? NKError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+}

@@ -96,7 +96,7 @@ struct AlbumDetailsScreen: View {
                 controller: controller,
                 photos: viewModel.photos,
                 albumTitle: viewModel.screenTitle,
-                onRemovePhoto: { photo in
+                onRemovePhoto: viewModel.isPlace ? nil : { photo in
                     Task { @MainActor in
                         await viewModel.removePhoto(photo)
                     }

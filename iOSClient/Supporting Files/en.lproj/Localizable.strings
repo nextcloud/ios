@@ -816,6 +816,12 @@
 "_albums_share_group_"                              = "Group";
 "_albums_share_public_link_"                        = "Public link";
 "_albums_share_public_link_desc_"                   = "Anyone with the link can see the photos in this album.";
+"_photo_map_"                                       = "Map";
+"_photo_map_empty_"                                 = "No geotagged photos";
+"_photo_map_empty_desc_"                            = "Photos taken with a device recording its location are shown on this map.";
+"_places_"                                          = "Places";
+"_places_empty_"                                    = "No places";
+"_places_empty_desc_"                               = "Photos taken with a device recording its location are grouped here by city.";
 "_add_to_album_"                                     = "Add to Album";
 "_remove_from_album_"                               = "Remove from Album";
 "_want_remove_from_album_"                          = "Do you really want to remove from Album?";

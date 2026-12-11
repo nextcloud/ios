@@ -24,7 +24,7 @@ class NCAlbumsNavigationController: NCMainNavigationController {
             )
         } else if let viewModel = screen.detailsViewModel {
             screen.title = viewModel.screenTitle
-            guard !viewModel.isLoading else {
+            guard !viewModel.isLoading, !viewModel.isPlace else {
                 item.rightBarButtonItems = nil
                 return
             }

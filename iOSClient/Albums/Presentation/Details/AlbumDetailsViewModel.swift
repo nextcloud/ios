@@ -21,6 +21,8 @@ class AlbumDetailsViewModel: ObservableObject {
     @Published private(set) var screenTitle: String
     /// Shared albums can only be left: renaming and deleting belong to the owner.
     var isShared: Bool { album.isShared }
+    /// Places are filled by the server from the photos' location: they cannot be edited.
+    var isPlace: Bool { album.collection == .places }
     @Published private(set) var photos: [AlbumPhoto] = []
     @Published private(set) var isLoading: Bool = false
     @Published private(set) var hasCachedPhotos: Bool = false
