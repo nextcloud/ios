@@ -7,10 +7,12 @@ import NextcloudKit
 
 /// A folder as the Folders view of Nextcloud Photos on the web shows it: the subfolders that
 /// hold photos or videos, then the folder's own photos and videos. It starts at the account's
-/// root, whatever folder the Media timeline is limited to.
+/// root, whatever folder the Media timeline is limited to. With `shared` it lists only what
+/// other users shared with the account, as the Shared with you view does.
 struct PhotoFolderScreen: View {
     private unowned let controller: NCMainTabBarController
     let path: String
+    let shared: Bool
     let title: String
     let onFolderClicked: (NKPhotoFolderItem) -> Void
     let onUseAsMediaFolder: (NKPhotoFolderItem) -> Void
@@ -22,11 +24,13 @@ struct PhotoFolderScreen: View {
 
     init(controller: NCMainTabBarController,
          path: String,
+         shared: Bool,
          title: String,
          onFolderClicked: @escaping (NKPhotoFolderItem) -> Void,
          onUseAsMediaFolder: @escaping (NKPhotoFolderItem) -> Void) {
         self.controller = controller
         self.path = path
+        self.shared = shared
         self.title = title
         self.onFolderClicked = onFolderClicked
         self.onUseAsMediaFolder = onUseAsMediaFolder
@@ -84,7 +88,7 @@ struct PhotoFolderScreen: View {
                     onFolderClicked(folder)
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        PhotoFolderGridItemView(folder: folder, account: controller.account)
+                        PhotoFolderGridItemView(folder: folder, shared: shared, account: controller.account)
                         Text(folder.name)
                             .font(.system(size: 15, weight: .medium))
                             .foregroundColor(.primary)
@@ -107,7 +111,7 @@ struct PhotoFolderScreen: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            (folders, photos) = try await AlbumsManager.shared.fetchPhotoFolder(path, account: controller.account)
+            (folders, photos) = try await AlbumsManager.shared.fetchPhotoFolder(path, shared: shared, account: controller.account)
             errorMessage = nil
         } catch {
             errorMessage = (error as? NKError)?.errorDescription ?? error.localizedDescription

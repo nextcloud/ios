@@ -115,9 +115,12 @@ class NCMediaNavigationController: NCMainNavigationController {
                 self?.showTags()
             }
             let folders = UIAction(title: NSLocalizedString("_folders_", comment: ""), image: self.utility.loadImage(named: "folder")) { [weak self] _ in
-                self?.showFolder(path: "/", title: NSLocalizedString("_folders_", comment: ""))
+                self?.showFolder(path: "/", shared: false, title: NSLocalizedString("_folders_", comment: ""))
             }
-            completion(actions + [UIMenu(options: .displayInline, children: [folders, tags])])
+            let sharedWithYou = UIAction(title: NSLocalizedString("_shared_with_you_", comment: ""), image: self.utility.loadImage(named: "folder.badge.person.crop")) { [weak self] _ in
+                self?.showFolder(path: "/", shared: true, title: NSLocalizedString("_shared_with_you_", comment: ""))
+            }
+            completion(actions + [UIMenu(options: .displayInline, children: [folders, sharedWithYou, tags])])
         }])
     }
 
@@ -133,13 +136,13 @@ class NCMediaNavigationController: NCMainNavigationController {
     }
 
     /// A folder as the Folders view of Nextcloud Photos shows it, starting at the account's root;
-    /// a subfolder opens the same screen one level down.
-    private func showFolder(path: String, title: String) {
+    /// a subfolder opens the same screen one level down. `shared` shows what others shared instead.
+    private func showFolder(path: String, shared: Bool, title: String) {
         guard let controller else { return }
         let account = controller.account
-        let screen = PhotoFolderScreen(controller: controller, path: path, title: title) { [weak self, weak controller] folder in
+        let screen = PhotoFolderScreen(controller: controller, path: path, shared: shared, title: title) { [weak self, weak controller] folder in
             guard let self, let controller, controller.account == account else { return }
-            self.showFolder(path: folder.path, title: folder.name)
+            self.showFolder(path: folder.path, shared: shared, title: folder.name)
         } onUseAsMediaFolder: { [weak self, weak controller] folder in
             guard let self, let controller, controller.account == account,
                   let media = self.viewControllers.first as? NCMedia else { return }

@@ -258,9 +258,10 @@ final class AlbumsManager: @unchecked Sendable {
 
     /// A folder as the Folders view of the Photos app shows it: its subfolders that hold photos
     /// or videos, sorted by name, and its photos and videos, added to the cache so the viewer can open them.
+    /// `shared` lists what other users shared instead of the account's own files, as Shared with you does.
     @MainActor
-    func fetchPhotoFolder(_ path: String, account: String) async throws -> (folders: [NKPhotoFolderItem], photos: [AlbumPhoto]) {
-        let result = await NextcloudKit.shared.getPhotoFolder(path: path, account: account)
+    func fetchPhotoFolder(_ path: String, shared: Bool, account: String) async throws -> (folders: [NKPhotoFolderItem], photos: [AlbumPhoto]) {
+        let result = await NextcloudKit.shared.getPhotoFolder(path: path, shared: shared, account: account)
         guard result.error == .success, let items = result.items else { throw result.error }
         let folders = items.filter(\.isFolder)
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -281,12 +282,12 @@ final class AlbumsManager: @unchecked Sendable {
     }
 
     /// A folder's cover: its first photo, or else the first photo of its first subfolder, as the web does.
-    func folderCover(_ folder: NKPhotoFolderItem, account: String) async -> tableMetadata? {
-        let result = await NextcloudKit.shared.getPhotoFolder(path: folder.path, account: account)
+    func folderCover(_ folder: NKPhotoFolderItem, shared: Bool, account: String) async -> tableMetadata? {
+        let result = await NextcloudKit.shared.getPhotoFolder(path: folder.path, shared: shared, account: account)
         guard result.error == .success, let items = result.items else { return nil }
         var photo = items.first { !$0.isFolder }
         if photo == nil, let subfolder = items.first(where: \.isFolder) {
-            photo = await NextcloudKit.shared.getPhotoFolder(path: subfolder.path, account: account).items?.first { !$0.isFolder }
+            photo = await NextcloudKit.shared.getPhotoFolder(path: subfolder.path, shared: shared, account: account).items?.first { !$0.isFolder }
         }
         guard let photo else { return nil }
         return await cachedMetadata(fileId: photo.fileId, account: account)
