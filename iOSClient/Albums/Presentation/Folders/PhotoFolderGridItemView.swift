@@ -8,6 +8,7 @@ import NextcloudKit
 /// A folder's cover: one of its photos, or a folder symbol until it loads.
 struct PhotoFolderGridItemView: View {
     let folder: NKPhotoFolderItem
+    let shared: Bool
     let account: String
 
     @State private var image: UIImage?
@@ -35,7 +36,7 @@ struct PhotoFolderGridItemView: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .task(id: folder.etag ?? folder.fileId) {
-            guard let metadata = await AlbumsManager.shared.folderCover(folder, account: account), metadata.hasPreview else { return }
+            guard let metadata = await AlbumsManager.shared.folderCover(folder, shared: shared, account: account), metadata.hasPreview else { return }
             image = await PhotoGridItemView.loadPreview(for: AlbumPhoto(metadata: metadata), account: account)
         }
     }

@@ -825,6 +825,7 @@
 "_places_empty_desc_"                               = "Photos taken with a device recording its location are grouped here by city.";
 "_tags_empty_"                                      = "No tags";
 "_tags_empty_desc_"                                 = "Photos you tag in Files or in the Photos app are grouped here by tag.";
+"_shared_with_you_"            = "Shared with you";
 "_folders_"                                         = "Folders";
 "_photo_folder_empty_"                              = "No photos in here";
 "_photo_folder_empty_desc_"                         = "Folders holding photos or videos show up here.";
