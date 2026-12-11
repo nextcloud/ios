@@ -80,11 +80,7 @@ struct AlbumSharingSheet: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .lineLimit(2)
-                Button {
-                    UIPasteboard.general.url = url
-                } label: {
-                    Label(NSLocalizedString("_copy_", comment: ""), systemImage: "doc.on.doc")
-                }
+                // The share sheet also offers Copy.
                 ShareLink(item: url) {
                     Label(NSLocalizedString("_share_", comment: ""), systemImage: "square.and.arrow.up")
                 }
