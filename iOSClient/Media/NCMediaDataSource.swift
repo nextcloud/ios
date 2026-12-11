@@ -37,7 +37,8 @@ extension NCMedia {
         let mediaPredicate = NCMedia.getMediaPredicate(
             session: self.session,
             mediaPath: tblAccount.mediaPath,
-            filter: self.filter
+            filter: self.filter,
+            dateSort: dateSort
         )
 
         guard !Task.isCancelled,
@@ -307,9 +308,10 @@ extension NCMedia {
         }
 
         let hasFilter = self.filter != .all
-        if self.filter == .favorites {
-            // A favorite set elsewhere can be anywhere in the timeline, also inside periods already
-            // cached. The server filters favorites, so fetching the latest page each time is cheap.
+        if self.filter.isFilteredByServer {
+            // A matching file can be anywhere in the timeline, also inside periods already cached:
+            // a favorite set elsewhere, or a photo taken on this day years ago. The server filters
+            // them, so fetching the latest page each time is cheap.
             await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort, fromLatest: true)
             if visibleCells.isEmpty {
                 return
@@ -417,7 +419,7 @@ extension NCMedia {
                 dateSort: dateSort,
                 paginate: false,
                 limit: limit,
-                favoritesOnly: filter == .favorites) { _ in
+                filter: filter) { _ in
             } update: { files in
                 receivedFiles.append(contentsOf: files)
             } finish: { }
@@ -449,7 +451,7 @@ extension NCMedia {
                       visibleOldestDate.map({ dateSort.date(for: file) < $0 }) ?? true else {
                     return false
                 }
-                return filter.includes(classFile: file.classFile, livePhotoFile: file.livePhotoFile, favorite: file.favorite)
+                return filter.includes(classFile: file.classFile, livePhotoFile: file.livePhotoFile, favorite: file.favorite, date: dateSort.date(for: file))
             }
             if foundMatchingMedia || receivedFiles.count < limit {
                 return
@@ -705,7 +707,8 @@ extension NCMedia {
 
     nonisolated static func getMediaPredicate(session: NCSession.Session,
                                               mediaPath: String,
-                                              filter: NCMediaFilter) -> NSPredicate {
+                                              filter: NCMediaFilter,
+                                              dateSort: NCMediaNetwork.DateSort = .modified) -> NSPredicate {
         let startServerUrl = NCUtilityFileSystem().getHomeServer(session: session) + mediaPath
         let global = NCGlobal()
 
@@ -747,11 +750,24 @@ extension NCMedia {
             format = showOnlyPredicateVideo
         case .favorites:
             format = showBothPredicate + " AND favorite == true"
+        case .onThisDay:
+            format = showBothPredicate
         }
-        return NSPredicate(format: format,
-                           session.account,
-                           startServerUrl,
-                           global.metadataStatusHideInView)
+        let predicate = NSPredicate(format: format,
+                                    session.account,
+                                    startServerUrl,
+                                    global.metadataStatusHideInView)
+        guard filter == .onThisDay else {
+            return predicate
+        }
+        let days = NCMediaFilter.onThisDayIntervals().map {
+            NSPredicate(format: "%K >= %@ AND %K < %@",
+                        dateSort.rawValue, $0.start as NSDate,
+                        dateSort.rawValue, $0.end as NSDate)
+        }
+        return NSCompoundPredicate(andPredicateWithSubpredicates: [
+            predicate, NSCompoundPredicate(orPredicateWithSubpredicates: days)
+        ])
     }
 
 }

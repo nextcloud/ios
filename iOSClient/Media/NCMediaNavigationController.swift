@@ -86,7 +86,8 @@ class NCMediaNavigationController: NCMainNavigationController {
             let items: [(NCMediaFilter, String, String)] = [
                 (.photos, "_photos_", "photo"),
                 (.videos, "_videos_", "video"),
-                (.favorites, "_favorites_", "star")
+                (.favorites, "_favorites_", "star"),
+                (.onThisDay, "_on_this_day_", "clock.arrow.circlepath")
             ]
             let actions = items.map { filter, title, image in
                 UIAction(title: NSLocalizedString(title, comment: ""), image: self.utility.loadImage(named: image), state: media.filter == filter ? .on : .off) { _ in
