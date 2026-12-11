@@ -204,8 +204,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nextcloud/NextcloudKit",
       "state" : {
-        "branch" : "feat/photo-tags",
-        "revision" : "177ed757ae4ccf4fb94d175b068b616e3784aec6"
+        "branch" : "main",
+        "revision" : "b94166696468f05b3a4c57b68f197379eb5cb05e"
       }
     },
     {
