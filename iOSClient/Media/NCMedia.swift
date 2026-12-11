@@ -26,8 +26,7 @@ class NCMedia: UIViewController {
     var fileSelect: [String] = []
     var attributesZoomIn: UIMenuElement.Attributes = []
     var attributesZoomOut: UIMenuElement.Attributes = []
-    var showOnlyImages = false
-    var showOnlyVideos = false
+    var filter: NCMediaFilter = .all
     private var preferredDateSort: NCMediaNetwork.DateSort = .captured
     var supportsCaptureDateSort: Bool {
         guard let capabilities = networking.capabilities[session.account] else {

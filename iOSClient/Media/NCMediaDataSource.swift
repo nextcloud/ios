@@ -37,8 +37,7 @@ extension NCMedia {
         let mediaPredicate = NCMedia.getMediaPredicate(
             session: self.session,
             mediaPath: tblAccount.mediaPath,
-            showOnlyImages: self.showOnlyImages,
-            showOnlyVideos: self.showOnlyVideos
+            filter: self.filter
         )
 
         guard !Task.isCancelled,
@@ -307,7 +306,7 @@ extension NCMedia {
             return
         }
 
-        let hasFilter = self.showOnlyImages || self.showOnlyVideos
+        let hasFilter = self.filter != .all
         if dateSort == .captured, hasFilter, visibleCells.isEmpty {
             await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort, fromLatest: true)
             return
@@ -384,12 +383,11 @@ extension NCMedia {
                                     account: String,
                                     dateSort: NCMediaNetwork.DateSort,
                                     fromLatest: Bool = false) async {
-        let onlyImages = self.showOnlyImages
-        let onlyVideos = self.showOnlyVideos
+        let filter = self.filter
         let visibleOldestDate = fromLatest ? nil : self.dataSource.compactMetadatas.last?.date
         var upperDate = Date.distantFuture
         if !fromLatest {
-            let predicate = NCMedia.getMediaPredicate(session: self.session, mediaPath: mediaPath, showOnlyImages: false, showOnlyVideos: false)
+            let predicate = NCMedia.getMediaPredicate(session: self.session, mediaPath: mediaPath, filter: .all)
             let cachedMedia = await self.database.getMediaCompactMetadatasAsync(predicate: predicate, dateSort: dateSort)
             upperDate = cachedMedia.last?.date ?? .distantFuture
         }
@@ -402,8 +400,7 @@ extension NCMedia {
               self.isViewActived,
               self.session.account == account,
               self.dateSort == dateSort,
-              self.showOnlyImages == onlyImages,
-              self.showOnlyVideos == onlyVideos {
+              self.filter == filter {
             var receivedFiles: [NKFile] = []
             await NCMediaNetwork().searchMediaPage(
                 path: mediaPath,
@@ -421,8 +418,7 @@ extension NCMedia {
                   self.isViewActived,
                   self.session.account == account,
                   self.dateSort == dateSort,
-                  self.showOnlyImages == onlyImages,
-                  self.showOnlyVideos == onlyVideos,
+                  self.filter == filter,
                   let oldestFile = receivedFiles.last else {
                 return
             }
@@ -445,11 +441,7 @@ extension NCMedia {
                       visibleOldestDate.map({ dateSort.date(for: file) < $0 }) ?? true else {
                     return false
                 }
-                if onlyVideos {
-                    return file.classFile == NKTypeClassFile.video.rawValue && file.livePhotoFile.isEmpty
-                }
-                return file.classFile == NKTypeClassFile.image.rawValue
-                    || (!onlyImages && file.classFile == NKTypeClassFile.video.rawValue && file.livePhotoFile.isEmpty)
+                return filter.includes(classFile: file.classFile, livePhotoFile: file.livePhotoFile)
             }
             if foundMatchingMedia || receivedFiles.count < limit {
                 return
@@ -580,8 +572,7 @@ extension NCMedia {
         let mediaPredicate = NCMedia.getMediaPredicate(
             session: self.session,
             mediaPath: mediaPath,
-            showOnlyImages: false,
-            showOnlyVideos: false)
+            filter: .all)
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             NSPredicate(format: "%K >= %@ AND %K <= %@", dateSort.rawValue, lastDate, dateSort.rawValue, firstDate), mediaPredicate
         ])
@@ -706,8 +697,7 @@ extension NCMedia {
 
     nonisolated static func getMediaPredicate(session: NCSession.Session,
                                               mediaPath: String,
-                                              showOnlyImages: Bool,
-                                              showOnlyVideos: Bool) -> NSPredicate {
+                                              filter: NCMediaFilter) -> NSPredicate {
         let startServerUrl = NCUtilityFileSystem().getHomeServer(session: session) + mediaPath
         let global = NCGlobal()
 
@@ -739,22 +729,19 @@ extension NCMedia {
         NOT (status IN %@)
         """
 
-        if showOnlyImages {
-            return NSPredicate(format: showOnlyPredicateImage,
-                               session.account,
-                               startServerUrl,
-                               global.metadataStatusHideInView)
-        } else if showOnlyVideos {
-            return NSPredicate(format: showOnlyPredicateVideo,
-                               session.account,
-                               startServerUrl,
-                               global.metadataStatusHideInView)
-        } else {
-            return NSPredicate(format: showBothPredicate,
-                               session.account,
-                               startServerUrl,
-                               global.metadataStatusHideInView)
+        let format: String
+        switch filter {
+        case .all:
+            format = showBothPredicate
+        case .photos:
+            format = showOnlyPredicateImage
+        case .videos:
+            format = showOnlyPredicateVideo
         }
+        return NSPredicate(format: format,
+                           session.account,
+                           startServerUrl,
+                           global.metadataStatusHideInView)
     }
 
 }

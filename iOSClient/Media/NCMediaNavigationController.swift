@@ -75,47 +75,31 @@ class NCMediaNavigationController: NCMainNavigationController {
             }
         }
 
-        let viewFilterMenu = UIMenu(title: "", options: .displayInline, children: [
-            UIDeferredMenuElement.uncached { [weak self, weak media] completion in
-                guard let self, let media else {
-                    completion([])
-                    return
-                }
-                let actions = [
-                    UIAction(title: NSLocalizedString("_media_viewimage_show_", comment: ""), image: self.utility.loadImage(named: "photo"), state: media.showOnlyImages ? .on : .off) { _ in
-                        media.showOnlyImages = true
-                        media.showOnlyVideos = false
-                        Task {
-                            await media.networkRemoveAll()
-                            await media.loadDataSource()
-                            media.searchNewMedia()
-                        }
-                    },
-
-                    UIAction(title: NSLocalizedString("_media_viewvideo_show_", comment: ""), image: self.utility.loadImage(named: "video"), state: media.showOnlyVideos ? .on : .off) { _ in
-                        media.showOnlyImages = false
-                        media.showOnlyVideos = true
-                        Task {
-                            await media.networkRemoveAll()
-                            await media.loadDataSource()
-                            media.searchNewMedia()
-                        }
-                    },
-
-                    UIAction(title: NSLocalizedString("_media_show_all_", comment: ""), image: self.utility.loadImage(named: "photo.on.rectangle"), state: (!media.showOnlyImages && !media.showOnlyVideos) ? .on : .off) { _ in
-                        media.showOnlyImages = false
-                        media.showOnlyVideos = false
-                        Task {
-                            await media.networkRemoveAll()
-                            await media.loadDataSource()
-                            media.searchNewMedia()
-                        }
-                    }
-                ]
-
-                completion(actions)
+        // A palette holds at most four items side by side, and has no "All" item:
+        // tapping the active filter again shows everything.
+        // Without .displayInline the palette is shown as an untitled submenu.
+        let viewFilterMenu = UIDeferredMenuElement.uncached { [weak self, weak media] completion in
+            guard let self, let media else {
+                completion([])
+                return
             }
-        ])
+            let items: [(NCMediaFilter, String, String)] = [
+                (.photos, "_photos_", "photo"),
+                (.videos, "_videos_", "video")
+            ]
+            let actions = items.map { filter, title, image in
+                UIAction(title: NSLocalizedString(title, comment: ""), image: self.utility.loadImage(named: image), state: media.filter == filter ? .on : .off) { _ in
+                    media.filter = media.filter.toggled(filter)
+                    Task {
+                        await media.networkRemoveAll()
+                        await media.loadDataSource()
+                        media.searchNewMedia()
+                    }
+                }
+            }
+
+            completion([UIMenu(title: "", options: [.displayInline, .displayAsPalette], preferredElementSize: .small, children: actions)])
+        }
 
         let dateSortMenu = UIDeferredMenuElement.uncached { [weak media] completion in
             guard let media, media.supportsCaptureDateSort else {
@@ -225,6 +209,8 @@ class NCMediaNavigationController: NCMainNavigationController {
             self.present(alert, animated: true)
         }
 
+        let playMenu = UIMenu(title: NSLocalizedString("_play_", comment: ""), image: utility.loadImage(named: "play.circle"), children: [playFile, playURL])
+
         let selectAll = UIMenu(title: "", options: .displayInline, children: [
             UIAction(
                 title: NSLocalizedString("_select_all_", comment: ""),
@@ -276,7 +262,7 @@ class NCMediaNavigationController: NCMainNavigationController {
             options: .displayInline,
             children: actionsInEditMode
         )
-        return UIMenu(title: "", children: !media.isEditMode ? [select, viewFilterMenu, dateSortMenu, viewLayoutMenu, viewFolderMedia, playFile, playURL] : [cancel, selectAll, editModeMenu])
+        return UIMenu(title: "", children: !media.isEditMode ? [select, viewFilterMenu, dateSortMenu, viewLayoutMenu, viewFolderMedia, playMenu] : [cancel, selectAll, editModeMenu])
     }
 
     // MARK: - Album related handling
