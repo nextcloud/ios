@@ -114,7 +114,10 @@ class NCMediaNavigationController: NCMainNavigationController {
             let tags = UIAction(title: NSLocalizedString("_tags_", comment: ""), image: self.utility.loadImage(named: "tag")) { [weak self] _ in
                 self?.showTags()
             }
-            completion(actions + [UIMenu(options: .displayInline, children: [tags])])
+            let folders = UIAction(title: NSLocalizedString("_folders_", comment: ""), image: self.utility.loadImage(named: "folder")) { [weak self] _ in
+                self?.showFolder(path: "/", title: NSLocalizedString("_folders_", comment: ""))
+            }
+            completion(actions + [UIMenu(options: .displayInline, children: [folders, tags])])
         }])
     }
 
@@ -127,6 +130,25 @@ class NCMediaNavigationController: NCMainNavigationController {
             self.pushViewController(self.hostingController(TagPhotosScreen(controller: controller, tag: tag), title: tag.name, account: account), animated: true)
         }
         pushViewController(hostingController(screen, title: NSLocalizedString("_tags_", comment: ""), account: account), animated: true)
+    }
+
+    /// A folder as the Folders view of Nextcloud Photos shows it, starting at the account's root;
+    /// a subfolder opens the same screen one level down.
+    private func showFolder(path: String, title: String) {
+        guard let controller else { return }
+        let account = controller.account
+        let screen = PhotoFolderScreen(controller: controller, path: path, title: title) { [weak self, weak controller] folder in
+            guard let self, let controller, controller.account == account else { return }
+            self.showFolder(path: folder.path, title: folder.name)
+        } onUseAsMediaFolder: { [weak self, weak controller] folder in
+            guard let self, let controller, controller.account == account,
+                  let media = self.viewControllers.first as? NCMedia else { return }
+            Task {
+                await media.setMediaPath(folder.path, account: account)
+                self.popToRootViewController(animated: true)
+            }
+        }
+        pushViewController(hostingController(screen, title: title, account: account), animated: true)
     }
 
     private func hostingController(_ view: some View, title: String, account: String) -> UIViewController {
