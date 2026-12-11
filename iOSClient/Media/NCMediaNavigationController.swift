@@ -75,18 +75,20 @@ class NCMediaNavigationController: NCMainNavigationController {
             }
         }
 
-        // A palette holds at most four items side by side, and has no "All" item:
-        // tapping the active filter again shows everything.
-        // Without .displayInline the palette is shown as an untitled submenu.
-        let viewFilterMenu = UIDeferredMenuElement.uncached { [weak self, weak media] completion in
+        // An inline section of named rows, with separators around it (a palette shows neither
+        // names nor separators). It has no "All" item: tapping the active filter again shows everything.
+        let viewFilterMenu = UIMenu(title: "", options: .displayInline, children: [UIDeferredMenuElement.uncached { [weak self, weak media] completion in
             guard let self, let media else {
                 completion([])
                 return
             }
+            // Same icon as the web Photos app. Before iOS 27, keep it apart from the date picker's "calendar".
+            let onThisDayImage = if #available(iOS 27, *) { "calendar.day" } else { "calendar.badge.clock" }
             let items: [(NCMediaFilter, String, String)] = [
                 (.photos, "_photos_", "photo"),
                 (.videos, "_videos_", "video"),
-                (.favorites, "_favorites_", "star")
+                (.favorites, "_favorites_", "star"),
+                (.onThisDay, "_on_this_day_", onThisDayImage)
             ]
             let actions = items.map { filter, title, image in
                 UIAction(title: NSLocalizedString(title, comment: ""), image: self.utility.loadImage(named: image), state: media.filter == filter ? .on : .off) { _ in
@@ -99,8 +101,8 @@ class NCMediaNavigationController: NCMainNavigationController {
                 }
             }
 
-            completion([UIMenu(title: "", options: [.displayInline, .displayAsPalette], preferredElementSize: .small, children: actions)])
-        }
+            completion(actions)
+        }])
 
         let dateSortMenu = UIDeferredMenuElement.uncached { [weak media] completion in
             guard let media, media.supportsCaptureDateSort else {

@@ -36,10 +36,12 @@ extension NCMedia: UICollectionViewDataSource {
                         comment: ""
                     )
                 } else {
-                    header.emptyTitle.text = NSLocalizedString(
-                        filter == .favorites ? "_favorite_no_files_" : "_tutorial_photo_view_",
-                        comment: ""
-                    )
+                    let emptyTitle = switch filter {
+                    case .favorites: "_favorite_no_files_"
+                    case .onThisDay: "_media_on_this_day_empty_"
+                    default: "_tutorial_photo_view_"
+                    }
+                    header.emptyTitle.text = NSLocalizedString(emptyTitle, comment: "")
                 }
 
                 header.emptyDescription.text = ""
