@@ -233,6 +233,12 @@ extension tableMetadata {
         return true
     }
 
+    /// Another user's photo read through a shared album of the Photos app. It is not among the
+    /// account's files, so it can be viewed and shared, but not changed.
+    var isSharedAlbumPhoto: Bool {
+        serverUrl.contains("/remote.php/dav/photos/")
+    }
+
     var canSetAsAvailableOffline: Bool {
         return session.isEmpty && !isDirectoryE2EE && !e2eEncrypted
     }

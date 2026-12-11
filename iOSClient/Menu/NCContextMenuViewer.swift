@@ -47,6 +47,8 @@ class NCContextMenuViewer: NSObject {
         var deleteActions: [UIMenuElement] = []
         let localFile = database.getTableLocalFile(predicate: NSPredicate(format: "ocId == %@", metadata.ocId))
         let isOffline = localFile?.offline == true
+        // File actions would reach the owner's file, which the account cannot change.
+        let isFileOfAccount = !metadata.isSharedAlbumPhoto
 
         if !webView,
            metadata.canShare {
@@ -60,7 +62,7 @@ class NCContextMenuViewer: NSObject {
             )
         }
 
-        if shouldShowDetails(for: capabilities) {
+        if isFileOfAccount, shouldShowDetails(for: capabilities) {
             topMenuItems.append(
                 NCContextMenuActions.detail(
                     metadata: metadata,
@@ -70,11 +72,11 @@ class NCContextMenuViewer: NSObject {
             )
         }
 
-        if onToggleFavorite != nil || !metadata.lock {
+        if isFileOfAccount, onToggleFavorite != nil || !metadata.lock {
             topMenuItems.append(NCContextMenuActions.favorite(metadata: metadata, onToggle: onToggleFavorite))
         }
 
-        if !webView {
+        if !webView, isFileOfAccount {
             openingActions.append(NCContextMenuActions.viewInFolder(metadata: metadata, controller: controller, viewController: viewController))
         }
 
@@ -83,7 +85,7 @@ class NCContextMenuViewer: NSObject {
             openingActions.append(contentsOf: makePDFActions())
         }
 
-        if !webView,
+        if !webView, isFileOfAccount,
            metadata.isRenameable {
             editingActions.append(NCContextMenuActions.rename(
                 metadata: metadata,
@@ -100,18 +102,18 @@ class NCContextMenuViewer: NSObject {
             })
         }
 
-        if !webView,
+        if !webView, isFileOfAccount,
            metadata.isCopyableMovable {
             editingActions.append(NCContextMenuActions.moveOrCopy(metadatas: [metadata], account: metadata.account, controller: controller))
         }
 
-        if !webView,
+        if !webView, isFileOfAccount,
            metadata.isModifiableWithQuickLook,
            NCNetworking.shared.isOnline || utilityFileSystem.fileSizeIfExists(metadata) {
             editingActions.append(makeModifyWithQuickLook())
         }
 
-        if !webView,
+        if !webView, isFileOfAccount,
            metadata.canSetAsAvailableOffline {
             savingActions.append(NCContextMenuActions.setAvailableOffline(metadatas: [metadata], isAnyOffline: isOffline, controller: controller))
         }
@@ -128,7 +130,7 @@ class NCContextMenuViewer: NSObject {
             savingActions.append(NCContextMenuActions.saveAsScan(metadata: metadata, sceneIdentifier: controller.sceneIdentifier))
         }
 
-        if !webView,
+        if !webView, isFileOfAccount,
            metadata.isDeletable {
             deleteActions.append(NCContextMenuActions.delete(metadata: metadata, controller: controller, presentViewController: viewController))
         }
