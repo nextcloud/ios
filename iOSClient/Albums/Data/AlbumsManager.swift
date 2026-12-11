@@ -179,17 +179,28 @@ final class AlbumsManager: @unchecked Sendable {
         let instanceId = album.isShared && !missing.isEmpty ? await instanceId(for: album.account) : nil
 
         // Album entries carry no path: each missing photo costs a request, so send several at once.
-        try await withThrowingTaskGroup(of: tableMetadata.self) { group in
+        // Realm objects are not Sendable: the tasks return only the ocId of the metadata they saved.
+        let fetchedOcIds = try await withThrowingTaskGroup(of: String.self) { group in
             var pending = missing.makeIterator()
+            var ocIds: [String] = []
             for _ in 0..<max(1, NCBrandOptions.shared.httpMaximumConnectionsPerHost) {
                 guard let file = pending.next() else { break }
-                group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId) }
+                group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId).ocId }
             }
-            while let metadata = try await group.next() {
-                metadatasByFileId[metadata.fileId] = metadata
+            while let ocId = try await group.next() {
+                ocIds.append(ocId)
                 if let file = pending.next() {
-                    group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId) }
+                    group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId).ocId }
                 }
+            }
+            return ocIds
+        }
+        if !fetchedOcIds.isEmpty {
+            let fetched = await NCManageDatabase.shared.getMetadatasAsync(
+                predicate: NSPredicate(format: "ocId IN %@", fetchedOcIds)
+            )
+            for metadata in fetched {
+                metadatasByFileId[metadata.fileId] = metadata
             }
         }
         try Task.checkCancellation()
