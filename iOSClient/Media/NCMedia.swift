@@ -91,6 +91,19 @@ class NCMedia: UIViewController {
         }
         return item
     }()
+    internal lazy var buttonMapBarItem: UIBarButtonItem = {
+        let action = UIAction(title: NSLocalizedString("_photo_map_", comment: ""), image: UIImage(systemName: "map")) { [weak self] _ in
+            guard let self, let controller = self.controller else { return }
+            self.navigationController?.pushViewController(PhotoMapViewController(controller: controller), animated: true)
+        }
+        let item = UIBarButtonItem(image: UIImage(systemName: "map"), primaryAction: action)
+        item.menuRepresentation = action
+        item.accessibilityLabel = action.title
+        if #available(iOS 27.1, *) {
+            item.axisBehavior = .horizontalOnly
+        }
+        return item
+    }()
     internal var lastVisibleDateRange: (first: IndexPath, last: IndexPath)?
 
     internal lazy var searchActivityIndicator: UIActivityIndicatorView = {
@@ -197,6 +210,12 @@ class NCMedia: UIViewController {
                 guard let userInfo = notification.userInfo,
                    let account = userInfo["account"] as? String else {
                     return
+                }
+
+                // The map, the places and a place's photos belong to the previous account.
+                let sourceController = userInfo["controller"] as? NCMainTabBarController
+                if sourceController == nil || sourceController === self.controller {
+                    self.navigationController?.popToRootViewController(animated: false)
                 }
 
                 let mediaLayout = self.database.getLayoutForView(account: account, key: self.global.layoutViewMedia, serverUrl: "")

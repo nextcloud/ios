@@ -25,7 +25,7 @@ class NCMediaNavigationController: NCMainNavigationController {
 
         // Rebuild from Media's state, not UIKit's derived leftBarButtonItems.
         // Moving items into groups can change that getter during Select/Cancel.
-        var items: [UIBarButtonItem] = [media.buttonDateBarItem]
+        var items: [UIBarButtonItem] = [media.buttonDateBarItem, media.buttonMapBarItem]
         if media === viewControllers.first, controller != nil, !media.isEditMode {
             items.insert(sidebarButtonItem, at: 0)
         }
@@ -35,6 +35,12 @@ class NCMediaNavigationController: NCMainNavigationController {
         media.navigationItem.leadingItemGroups = items.map { item in
             UIBarButtonItemGroup(barButtonItems: [item], representativeItem: nil)
         }
+    }
+
+    override func updateNavigationMenu() async {
+        // The map and the place screens pushed from Media set their own bar items.
+        guard topViewController is NCMedia else { return }
+        await super.updateNavigationMenu()
     }
 
     override func setNavigationRightItems() async {

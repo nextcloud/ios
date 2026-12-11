@@ -11,7 +11,8 @@ struct PhotosGridView: View {
 
     let photos: [AlbumPhoto]
     let albumTitle: String
-    let onRemovePhoto: (AlbumPhoto) -> Void
+    /// nil when photos cannot be removed, as in a place.
+    let onRemovePhoto: ((AlbumPhoto) -> Void)?
 
     @State private var photoToRemove: AlbumPhoto?
     @State private var openingPhoto: AlbumPhoto?
@@ -20,7 +21,7 @@ struct PhotosGridView: View {
         controller: NCMainTabBarController,
         photos: [AlbumPhoto],
         albumTitle: String,
-        onRemovePhoto: @escaping (AlbumPhoto) -> Void
+        onRemovePhoto: ((AlbumPhoto) -> Void)?
     ) {
         self.controller = controller
         self.photos = photos
@@ -99,13 +100,15 @@ struct PhotosGridView: View {
                             }
                             .disabled(openingPhoto != nil)
                             .contextMenu {
-                                Button(role: .destructive) {
-                                    photoToRemove = photo
-                                } label: {
-                                    Label(
-                                        NSLocalizedString("_remove_from_album_", comment: ""),
-                                        systemImage: "minus.circle"
-                                    )
+                                if onRemovePhoto != nil {
+                                    Button(role: .destructive) {
+                                        photoToRemove = photo
+                                    } label: {
+                                        Label(
+                                            NSLocalizedString("_remove_from_album_", comment: ""),
+                                            systemImage: "minus.circle"
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -133,7 +136,7 @@ struct PhotosGridView: View {
             presenting: photoToRemove
         ) { photo in
             Button(NSLocalizedString("_remove_from_album_", comment: ""), role: .destructive) {
-                onRemovePhoto(photo)
+                onRemovePhoto?(photo)
             }
             Button(NSLocalizedString("_cancel_", comment: ""), role: .cancel) {}
         } message: { _ in

@@ -79,11 +79,29 @@ struct AlbumDetailsScreen: View {
     @ViewBuilder
     private func content() -> some View {
         if viewModel.isLoading && !viewModel.hasCachedPhotos {
-            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The same message Media shows while it searches.
+            ContentUnavailableView {
+                Label {
+                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
+                } icon: {
+                    Image(systemName: viewModel.isPlace ? "mappin.and.ellipse" : "photo")
+                        .foregroundStyle(.tint)
+                }
+            }
         } else if let error = viewModel.errorMessage {
-            ScrollView {
-                Text(error)
-                    .frame(maxWidth: .infinity)
+            // Pull to refresh keeps working, so the scroll view spans the screen.
+            GeometryReader { proxy in
+                ScrollView {
+                    ContentUnavailableView {
+                        Label {
+                            Text(error)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                    .frame(minHeight: proxy.size.height)
+                }
             }
             .refreshable { viewModel.onPulledToRefresh() }
         } else if viewModel.photos.isEmpty {
@@ -96,7 +114,7 @@ struct AlbumDetailsScreen: View {
                 controller: controller,
                 photos: viewModel.photos,
                 albumTitle: viewModel.screenTitle,
-                onRemovePhoto: { photo in
+                onRemovePhoto: viewModel.isPlace ? nil : { photo in
                     Task { @MainActor in
                         await viewModel.removePhoto(photo)
                     }

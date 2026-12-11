@@ -26,8 +26,10 @@ struct AlbumsGridView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    let ownAlbums = albums.filter { !$0.isShared }
+                    let ownAlbums = albums.filter { $0.collection == .albums }
                     let sharedAlbums = albums.filter(\.isShared)
+                    // Places have their own screen, titled "Places": no heading.
+                    let places = albums.filter { $0.collection == .places }
 
                     if !ownAlbums.isEmpty {
                         section(NSLocalizedString("_albums_list_own_albums_heading_", comment: ""), albums: ownAlbums, columnCount: columnCount)
@@ -36,16 +38,21 @@ struct AlbumsGridView: View {
                         section(NSLocalizedString("_albums_list_shared_albums_heading_", comment: ""), albums: sharedAlbums, columnCount: columnCount)
                             .padding(.top, ownAlbums.isEmpty ? 0 : 16)
                     }
+                    if !places.isEmpty {
+                        section(nil, albums: places, columnCount: columnCount)
+                    }
                 }
                 .padding()
             }
         }
     }
 
-    private func section(_ title: String, albums: [Album], columnCount: Int) -> some View {
+    private func section(_ title: String?, albums: [Album], columnCount: Int) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title)
-                .font(.system(size: 21, weight: .bold))
+            if let title {
+                Text(title)
+                    .font(.system(size: 21, weight: .bold))
+            }
 
             LazyVGrid(columns: columns(count: columnCount), spacing: 20) {
                 ForEach(albums, id: \.id) { album in

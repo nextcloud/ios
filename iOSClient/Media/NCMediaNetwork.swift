@@ -220,6 +220,7 @@ final class NCMediaNetwork {
                     <size xmlns="http://owncloud.org/ns"/>
                     <has-preview xmlns="http://nextcloud.org/ns"/>
                     <metadata-files-live-photo xmlns="http://nextcloud.org/ns"/>
+                    <metadata-photos-gps xmlns="http://nextcloud.org/ns"/>
                     <\(captureDateProperty)/>
                 </d:prop>
             </d:select>

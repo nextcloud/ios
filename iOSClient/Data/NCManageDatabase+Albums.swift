@@ -60,18 +60,24 @@ final class TableAlbum: Object {
 
 extension NCManageDatabase {
     /// An empty database returns an empty list; nil means the Realm read failed.
-    func getAlbums(account: String) -> [NKPhotoAlbum]? {
+    /// The account's albums or, with `places`, the places the Photos app groups photos into.
+    /// Both are stored in the same table; the collection comes from each entry's path.
+    func getAlbums(account: String, places: Bool = false) -> [NKPhotoAlbum]? {
         core.performRealmRead { realm in
             realm.objects(TableAlbum.self).filter("account == %@", account).map(\.album)
+                .filter { ($0.collection == .places) == places }
         }
     }
 
-    /// Reconcile this account's albums without replacing cached photo references.
-    func replaceAlbums(_ albums: [NKPhotoAlbum], account: String) {
+    /// Reconcile this account's albums, or its places, without replacing cached photo references.
+    func replaceAlbums(_ albums: [NKPhotoAlbum], account: String, places: Bool = false) {
         core.performRealmWrite { realm in
-            let albums = albums.filter { $0.account == account }
+            let albums = albums.filter { $0.account == account && ($0.collection == .places) == places }
             let ids = albums.map(\.id)
-            realm.delete(realm.objects(TableAlbum.self).filter("account == %@ AND NOT (primaryKey IN %@)", account, ids))
+            let removed = realm.objects(TableAlbum.self)
+                .filter("account == %@ AND NOT (primaryKey IN %@)", account, ids)
+                .filter { ($0.album.collection == .places) == places }
+            realm.delete(removed)
             for album in albums {
                 if let existing = realm.object(ofType: TableAlbum.self, forPrimaryKey: album.id) {
                     existing.update(from: album)

@@ -556,6 +556,9 @@
 		F75A6439307DFA2C0059B78E /* NoPhotosEmptyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641F307DFA2C0059B78E /* NoPhotosEmptyView.swift */; };
 		F75A643A307DFA2C0059B78E /* AlbumDetailsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641D307DFA2C0059B78E /* AlbumDetailsViewModel.swift */; };
 		A1B5A0C32F3C000100D0A1B1 /* AlbumSharingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */; };
+		A1B5A0D22F3C000100D0A1B1 /* PhotoMapViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D12F3C000100D0A1B1 /* PhotoMapViewController.swift */; };
+		A1B5A0D42F3C000100D0A1B1 /* PhotoMapAnnotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D32F3C000100D0A1B1 /* PhotoMapAnnotation.swift */; };
+		A1B5A0D62F3C000100D0A1B1 /* PlacesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */; };
 		A1B5A0C42F3C000100D0A1B1 /* AlbumSharingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */; };
 		F75A643B307DFA2C0059B78E /* NCMediaViewRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A642D307DFA2C0059B78E /* NCMediaViewRepresentable.swift */; };
 		F75A643C307DFA2C0059B78E /* AlbumsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A6413307DFA2C0059B78E /* AlbumsManager.swift */; };
@@ -1749,6 +1752,9 @@
 		F75A641C307DFA2C0059B78E /* AlbumDetailsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumDetailsScreen.swift; sourceTree = "<group>"; };
 		F75A641D307DFA2C0059B78E /* AlbumDetailsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumDetailsViewModel.swift; sourceTree = "<group>"; };
 		A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumSharingSheet.swift; sourceTree = "<group>"; };
+		A1B5A0D12F3C000100D0A1B1 /* PhotoMapViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMapViewController.swift; sourceTree = "<group>"; };
+		A1B5A0D32F3C000100D0A1B1 /* PhotoMapAnnotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMapAnnotation.swift; sourceTree = "<group>"; };
+		A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesScreen.swift; sourceTree = "<group>"; };
 		A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumSharingViewModel.swift; sourceTree = "<group>"; };
 		F75A641E307DFA2C0059B78E /* MediaSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaSelectionSheet.swift; sourceTree = "<group>"; };
 		F75A641F307DFA2C0059B78E /* NoPhotosEmptyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoPhotosEmptyView.swift; sourceTree = "<group>"; };
@@ -3079,6 +3085,23 @@
 			path = Alerts;
 			sourceTree = "<group>";
 		};
+		A1B5A0D72F3C000100D0A1B1 /* Map */ = {
+			isa = PBXGroup;
+			children = (
+				A1B5A0D32F3C000100D0A1B1 /* PhotoMapAnnotation.swift */,
+				A1B5A0D12F3C000100D0A1B1 /* PhotoMapViewController.swift */,
+			);
+			path = Map;
+			sourceTree = "<group>";
+		};
+		A1B5A0D82F3C000100D0A1B1 /* Places */ = {
+			isa = PBXGroup;
+			children = (
+				A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */,
+			);
+			path = Places;
+			sourceTree = "<group>";
+		};
 		A1B5A0C52F3C000100D0A1B1 /* Sharing */ = {
 			isa = PBXGroup;
 			children = (
@@ -3138,6 +3161,7 @@
 				F75A641B307DFA2C0059B78E /* Alerts */,
 				F75A6422307DFA2C0059B78E /* Details */,
 				A1B5A0C52F3C000100D0A1B1 /* Sharing */,
+				A1B5A0D82F3C000100D0A1B1 /* Places */,
 				F75A6429307DFA2C0059B78E /* List */,
 				F75A642C307DFA2C0059B78E /* Navigation */,
 				F75A642F307DFA2C0059B78E /* PhotoSelection */,
@@ -3799,6 +3823,7 @@
 			children = (
 				F720B5B72507B9A5008C94E5 /* Cell */,
 				F77A6B2F301112C5007103E6 /* Section header */,
+				A1B5A0D72F3C000100D0A1B1 /* Map */,
 				F7501C302212E57400FB1415 /* NCMedia.storyboard */,
 				F7501C312212E57400FB1415 /* NCMedia.swift */,
 				F7BD09FF2C468925003A4A6D /* NCMedia+CollectionViewDataSource.swift */,
@@ -5458,6 +5483,9 @@
 				F75A6439307DFA2C0059B78E /* NoPhotosEmptyView.swift in Sources */,
 				F75A643A307DFA2C0059B78E /* AlbumDetailsViewModel.swift in Sources */,
 				A1B5A0C32F3C000100D0A1B1 /* AlbumSharingSheet.swift in Sources */,
+				A1B5A0D22F3C000100D0A1B1 /* PhotoMapViewController.swift in Sources */,
+				A1B5A0D42F3C000100D0A1B1 /* PhotoMapAnnotation.swift in Sources */,
+				A1B5A0D62F3C000100D0A1B1 /* PlacesScreen.swift in Sources */,
 				A1B5A0C42F3C000100D0A1B1 /* AlbumSharingViewModel.swift in Sources */,
 				F75A643B307DFA2C0059B78E /* NCMediaViewRepresentable.swift in Sources */,
 				F75A643C307DFA2C0059B78E /* AlbumsManager.swift in Sources */,

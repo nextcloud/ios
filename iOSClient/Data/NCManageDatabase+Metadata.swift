@@ -989,7 +989,11 @@ extension NCManageDatabase {
                 // that is still waiting to reach the server.
                 let favoriteChanged = file.favorite != metadata.favorite
                     && metadata.status != NCGlobal.shared.metadataStatusWaitFavorite
+                // Photos cached before the search asked for GPS learn their position for the map.
+                let locationChanged = (file.latitude != 0 || file.longitude != 0)
+                    && (file.latitude != metadata.latitude || file.longitude != metadata.longitude)
                 guard file.etag != metadata.etag ||
+                      locationChanged ||
                       file.date != metadata.date as Date ||
                       captureDate != metadata.datePhotosOriginal as Date ||
                       favoriteChanged ||
@@ -1005,6 +1009,10 @@ extension NCManageDatabase {
                 }
                 if permissionsChanged {
                     metadata.permissions = file.permissions
+                }
+                if locationChanged {
+                    metadata.latitude = file.latitude
+                    metadata.longitude = file.longitude
                 }
                 if let date = file.creationDate {
                     metadata.creationDate = date as NSDate
