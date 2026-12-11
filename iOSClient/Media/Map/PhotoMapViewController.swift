@@ -119,11 +119,11 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate {
         navigationController?.pushViewController(hostingController, animated: true)
     }
 
-    private func openViewer(at annotation: PhotoMapAnnotation) {
+    private func openViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation]) {
         guard let controller else { return }
         let model = NCMediaViewerModel(
             currentMetadata: annotation.metadata,
-            ocIds: annotations.map(\.metadata.ocId),
+            ocIds: photos.map(\.metadata.ocId),
             account: controller.account,
             loader: NCMediaViewerLoader()
         )
@@ -158,10 +158,20 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate {
     func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
         mapView.deselectAnnotation(annotation, animated: false)
         if let cluster = annotation as? MKClusterAnnotation {
-            // Zoom in on the group; it splits into single photos once they no longer overlap.
-            mapView.showAnnotations(cluster.memberAnnotations, animated: true)
+            let members = Set(cluster.memberAnnotations.compactMap { ($0 as? PhotoMapAnnotation)?.metadata.ocId })
+            let photos = annotations.filter { members.contains($0.metadata.ocId) }
+            guard let first = photos.first else { return }
+            let span = photos.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.coordinate), size: MKMapSize())) }
+            let diagonal = MKMapPoint(x: span.minX, y: span.minY).distance(to: MKMapPoint(x: span.maxX, y: span.maxY))
+            if diagonal < 50 || mapView.visibleMapRect.width < span.width * 4 {
+                // Taken at the same spot: zooming in would never split them, so show them.
+                openViewer(at: first, among: photos)
+            } else {
+                // Zoom in on the group; it splits into single photos once they no longer overlap.
+                mapView.showAnnotations(cluster.memberAnnotations, animated: true)
+            }
         } else if let photo = annotation as? PhotoMapAnnotation {
-            openViewer(at: photo)
+            openViewer(at: photo, among: annotations)
         }
     }
 }

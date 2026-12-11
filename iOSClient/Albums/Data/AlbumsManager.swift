@@ -155,47 +155,76 @@ final class AlbumsManager: @unchecked Sendable {
     /// The album's photos as the account's own files, added to the cache when missing.
     @MainActor
     private func fetchAlbumMetadatas(_ album: NKPhotoAlbum) async throws -> [tableMetadata] {
-        let files: [NKFile] = try await withCheckedThrowingContinuation { continuation in
+        let listed: [NKFile] = try await withCheckedThrowingContinuation { continuation in
             NextcloudKit.shared.fetchAlbumPhotos(for: album.name, account: album.account, collection: album.collection) { result in
                 continuation.resume(with: result)
             }
         }
         try Task.checkCancellation()
-        let database = NCManageDatabase.shared
-        var metadatas: [tableMetadata] = []
         var seenFileIds: Set<String> = []
-        var instanceId: String?
-        for file in files where file.account == album.account && !file.directory && !file.fileId.isEmpty {
-            guard seenFileIds.insert(file.fileId).inserted else { continue }
-            // Album DAV paths must never replace the original file's path in tableMetadata.
-            let metadata: tableMetadata
-            if let existing = await database.getMetadataAsync(predicate: NSPredicate(format: "account == %@ AND fileId == %@", album.account, file.fileId)) {
-                metadata = existing
-            } else {
-                let result = await NextcloudKit.shared.getFileFromFileIdAsync(fileId: file.fileId, account: album.account)
-                guard result.error == .success else { throw result.error }
-                let original: NKFile
-                if let found = result.file, found.account == album.account, found.fileId == file.fileId {
-                    original = found
-                } else if album.isShared {
-                    // Another user's photo is not among the account's files: it can only be read
-                    // through the album, whose DAV entries carry no ocId.
-                    if instanceId == nil { instanceId = await self.instanceId(for: album.account) }
-                    guard let instanceId else { throw NKError.invalidData }
-                    var albumFile = file
-                    albumFile.ocId = NCUtility().paddedFileId(file.fileId) + instanceId
-                    original = albumFile
-                } else {
-                    throw NKError.invalidData
-                }
-                metadata = await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(original)
-                try Task.checkCancellation()
-                guard !metadata.ocId.isEmpty else { throw NKError.invalidData }
-                await database.addMetadataAsync(metadata)
-            }
-            metadatas.append(metadata)
+        let files = listed.filter {
+            $0.account == album.account && !$0.directory && !$0.fileId.isEmpty && seenFileIds.insert($0.fileId).inserted
         }
-        return metadatas
+        let cached = await NCManageDatabase.shared.getMetadatasAsync(
+            predicate: NSPredicate(format: "account == %@ AND fileId IN %@", album.account, Array(seenFileIds))
+        )
+        var metadatasByFileId = Dictionary(cached.map { ($0.fileId, $0) }, uniquingKeysWith: { first, _ in first })
+        let missing = files.filter { metadatasByFileId[$0.fileId] == nil }
+        let instanceId = album.isShared && !missing.isEmpty ? await instanceId(for: album.account) : nil
+
+        // Album entries carry no path: each missing photo costs a request, so send several at once.
+        try await withThrowingTaskGroup(of: tableMetadata.self) { group in
+            var pending = missing.makeIterator()
+            for _ in 0..<max(1, NCBrandOptions.shared.httpMaximumConnectionsPerHost) {
+                guard let file = pending.next() else { break }
+                group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId) }
+            }
+            while let metadata = try await group.next() {
+                metadatasByFileId[metadata.fileId] = metadata
+                if let file = pending.next() {
+                    group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId) }
+                }
+            }
+        }
+        try Task.checkCancellation()
+        return files.compactMap { metadatasByFileId[$0.fileId] }
+    }
+
+    /// The cover of a place, which is not cached: only its last photo, not every photo it holds.
+    func placeCover(_ album: NKPhotoAlbum) async -> tableMetadata? {
+        guard let lastPhotoId = album.lastPhotoId, !lastPhotoId.isEmpty, lastPhotoId != "-1" else { return nil }
+        if let cached = await NCManageDatabase.shared.getMetadataAsync(
+            predicate: NSPredicate(format: "account == %@ AND fileId == %@", album.account, lastPhotoId)
+        ) {
+            return cached
+        }
+        var file = NKFile()
+        file.fileId = lastPhotoId
+        file.account = album.account
+        return try? await metadata(for: file, in: album, instanceId: nil)
+    }
+
+    /// The account's own file behind an album entry, added to the cache.
+    /// Album DAV paths must never replace the original file's path in tableMetadata.
+    private func metadata(for file: NKFile, in album: NKPhotoAlbum, instanceId: String?) async throws -> tableMetadata {
+        let result = await NextcloudKit.shared.getFileFromFileIdAsync(fileId: file.fileId, account: album.account)
+        guard result.error == .success else { throw result.error }
+        let original: NKFile
+        if let found = result.file, found.account == album.account, found.fileId == file.fileId {
+            original = found
+        } else if album.isShared, let instanceId {
+            // Another user's photo is not among the account's files: it can only be read
+            // through the album, whose DAV entries carry no ocId.
+            var albumFile = file
+            albumFile.ocId = NCUtility().paddedFileId(file.fileId) + instanceId
+            original = albumFile
+        } else {
+            throw NKError.invalidData
+        }
+        let metadata = await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(original)
+        guard !metadata.ocId.isEmpty else { throw NKError.invalidData }
+        await NCManageDatabase.shared.addMetadataAsync(metadata)
+        return metadata
     }
 
     /// The server's ocId suffix, from a cached file of the account or from its home folder.
