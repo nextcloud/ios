@@ -83,11 +83,13 @@ class NCMediaNavigationController: NCMainNavigationController {
                 completion([])
                 return
             }
+            // Same icon as the web Photos app. Before iOS 27, keep it apart from the date picker's "calendar".
+            let onThisDayImage = if #available(iOS 27, *) { "calendar.day" } else { "calendar.badge.clock" }
             let items: [(NCMediaFilter, String, String)] = [
                 (.photos, "_photos_", "photo"),
                 (.videos, "_videos_", "video"),
                 (.favorites, "_favorites_", "star"),
-                (.onThisDay, "_on_this_day_", "clock.arrow.circlepath")
+                (.onThisDay, "_on_this_day_", onThisDayImage)
             ]
             let actions = items.map { filter, title, image in
                 UIAction(title: NSLocalizedString(title, comment: ""), image: self.utility.loadImage(named: image), state: media.filter == filter ? .on : .off) { _ in
