@@ -87,7 +87,7 @@ class NCFilesNavigationController: NCMainNavigationController {
 
                 if account.alias.isEmpty {
                     name = account.displayName
-                    url = (URL(string: account.urlBase)?.host ?? "")
+                    url = account.serverLabel(among: accounts)
                 } else {
                     name = account.alias
                 }

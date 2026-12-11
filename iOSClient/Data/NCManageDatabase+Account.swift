@@ -116,6 +116,21 @@ class tableAccount: Object {
         self.userId = codableObject.userId
         self.urlBase = codableObject.urlBase
     }
+
+    /// The server's host, with its port when another of the accounts uses the same host on another port.
+    func serverLabel(among accounts: [tableAccount]) -> String {
+        guard let url = URL(string: urlBase), let host = url.host else { return "" }
+
+        let sharesHostOnAnotherPort = accounts.contains { other in
+            let otherURL = URL(string: other.urlBase)
+
+            return otherURL?.host == host && otherURL?.port != url.port
+        }
+
+        guard sharesHostOnAnotherPort, let port = url.port else { return host }
+
+        return "\(host):\(port)"
+    }
 }
 
 struct tableAccountCodable: Codable {

@@ -165,7 +165,7 @@ extension NCAccountRequest: UITableViewDataSource {
 
             if account.alias.isEmpty {
                 userLabel?.text = account.user.uppercased()
-                urlLabel?.text = (URL(string: account.urlBase)?.host ?? "")
+                urlLabel?.text = account.serverLabel(among: accounts)
             } else {
                 userLabel?.text = account.alias.uppercased()
             }
