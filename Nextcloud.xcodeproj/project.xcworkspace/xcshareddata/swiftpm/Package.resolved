@@ -204,8 +204,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nextcloud/NextcloudKit",
       "state" : {
-        "branch" : "feat/photo-places",
-        "revision" : "fb8ca0312ace93eda60d614041a942cd1fb07731"
+        "branch" : "main",
+        "revision" : "211167519cb6aacf9a6bc43b0cc1dffb9842bd9f"
       }
     },
     {
