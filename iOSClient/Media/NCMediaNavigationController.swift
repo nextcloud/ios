@@ -420,7 +420,8 @@ class NCMediaNavigationController: NCMainNavigationController {
                 account: controller.account,
                 sourcePath: metadata.serverUrlFileName,
                 albumName: album.name,
-                fileName: metadata.fileName
+                fileName: metadata.fileName,
+                collection: album.collection
             ) { result in
                 switch result {
                 case .success:

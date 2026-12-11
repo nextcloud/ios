@@ -26,36 +26,51 @@ struct AlbumsGridView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(NSLocalizedString("_albums_list_own_albums_heading_", comment: ""))
-                        .font(.system(size: 21, weight: .bold))
+                    let ownAlbums = albums.filter { !$0.isShared }
+                    let sharedAlbums = albums.filter(\.isShared)
 
-                    LazyVGrid(columns: columns(count: columnCount), spacing: 20) {
-                        ForEach(albums, id: \.id) { album in
-                            Button {
-                                onAlbumClicked(album)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    AlbumGridItemView(album: album)
+                    if !ownAlbums.isEmpty {
+                        section(NSLocalizedString("_albums_list_own_albums_heading_", comment: ""), albums: ownAlbums, columnCount: columnCount)
+                    }
+                    if !sharedAlbums.isEmpty {
+                        section(NSLocalizedString("_albums_list_shared_albums_heading_", comment: ""), albums: sharedAlbums, columnCount: columnCount)
+                            .padding(.top, ownAlbums.isEmpty ? 0 : 16)
+                    }
+                }
+                .padding()
+            }
+        }
+    }
 
-                                    Text(album.name)
-                                        .font(.system(size: 15, weight: .medium))
-                                        .foregroundColor(.primary)
-                                        .lineLimit(1)
+    private func section(_ title: String, albums: [Album], columnCount: Int) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(title)
+                .font(.system(size: 21, weight: .bold))
 
-                                    if let subtitle = makeSubtitle(for: album), !subtitle.isEmpty {
-                                        Text(subtitle)
-                                            .font(.system(size: 13))
-                                            .foregroundColor(Color(UIColor.systemGray))
-                                            .lineLimit(2, reservesSpace: true)
-                                            .multilineTextAlignment(.leading)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                }
+            LazyVGrid(columns: columns(count: columnCount), spacing: 20) {
+                ForEach(albums, id: \.id) { album in
+                    Button {
+                        onAlbumClicked(album)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            AlbumGridItemView(album: album)
+
+                            Text(album.displayName)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+
+                            if let subtitle = makeSubtitle(for: album), !subtitle.isEmpty {
+                                Text(subtitle)
+                                    .font(.system(size: 13))
+                                    .foregroundColor(Color(UIColor.systemGray))
+                                    .lineLimit(2, reservesSpace: true)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
                 }
-                .padding()
             }
         }
     }
@@ -89,6 +104,9 @@ struct AlbumsGridView: View {
                 count
             )
         )
+        if album.isShared, let owner = album.collaboratorList.first {
+            parts.append(String.localizedStringWithFormat(NSLocalizedString("_albums_shared_by_", comment: ""), owner.label))
+        }
         return parts.joined(separator: " · ")
     }
 }

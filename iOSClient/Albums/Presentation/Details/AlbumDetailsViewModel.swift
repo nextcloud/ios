@@ -19,6 +19,8 @@ class AlbumDetailsViewModel: ObservableObject {
 
     @Published var account: String
     @Published private(set) var screenTitle: String
+    /// Shared albums can only be left: renaming and deleting belong to the owner.
+    var isShared: Bool { album.isShared }
     @Published private(set) var photos: [AlbumPhoto] = []
     @Published private(set) var isLoading: Bool = false
     @Published private(set) var hasCachedPhotos: Bool = false
@@ -42,7 +44,7 @@ class AlbumDetailsViewModel: ObservableObject {
         self.controller = controller
         self.album = album
         self.navigator = navigator
-        self.screenTitle = album.name
+        self.screenTitle = album.displayName
         registerPublishers()
         loadAlbumPhotos()
 
@@ -160,7 +162,7 @@ class AlbumDetailsViewModel: ObservableObject {
         isLoadingPopupVisible = true
 
         let deletedAlbum = album
-        NextcloudKit.shared.deleteAlbum(albumName: deletedAlbum.name, account: account) { [weak self] result in
+        NextcloudKit.shared.deleteAlbum(albumName: deletedAlbum.name, account: account, collection: deletedAlbum.collection) { [weak self] result in
             Task { @MainActor [weak self] in
                 self?.isLoadingPopupVisible = false
                 switch result {
@@ -170,7 +172,7 @@ class AlbumDetailsViewModel: ObservableObject {
                     AlbumsManager.shared.syncAlbums(for: account)
                     self?.navigator.pop()
                 case .failure(let error):
-                    await showErrorBanner(windowScene: self?.windowScene, error: error, context: .delete(fileName: deletedAlbum.name))
+                    await showErrorBanner(windowScene: self?.windowScene, error: error, context: .delete(fileName: deletedAlbum.displayName))
                 }
             }
         }
@@ -225,7 +227,7 @@ class AlbumDetailsViewModel: ObservableObject {
             // The album's DAV filename can differ from the original metadata filename.
             // Resolve it when deleting instead of persisting a second photo representation.
             let files: [NKFile] = try await withCheckedThrowingContinuation { continuation in
-                NextcloudKit.shared.fetchAlbumPhotos(for: album.name, account: account) { result in
+                NextcloudKit.shared.fetchAlbumPhotos(for: album.name, account: account, collection: album.collection) { result in
                     continuation.resume(with: result)
                 }
             }
@@ -234,7 +236,7 @@ class AlbumDetailsViewModel: ObservableObject {
             }) else {
                 return .success // Already removed from this album on the server.
             }
-            try await NextcloudKit.shared.deletePhotoFromAlbumAsync(albumName: album.name, fileName: membership.fileName, account: account)
+            try await NextcloudKit.shared.deletePhotoFromAlbumAsync(albumName: album.name, fileName: membership.fileName, account: account, collection: album.collection)
             return .success
 
         } catch let nkError as NKError {
@@ -265,7 +267,7 @@ class AlbumDetailsViewModel: ObservableObject {
             do {
                 let renamed = try await AlbumsManager.shared.renameAlbum(originalAlbum, to: name)
                 self.album = renamed
-                self.screenTitle = renamed.name
+                self.screenTitle = renamed.displayName
                 self.newAlbumName = ""
                 self.loadAlbumPhotos()
             } catch {
@@ -304,7 +306,8 @@ class AlbumDetailsViewModel: ObservableObject {
                 account: account,
                 sourcePath: metadata.serverUrlFileName,
                 albumName: album.name,
-                fileName: metadata.fileName
+                fileName: metadata.fileName,
+                collection: album.collection
             ) { [weak self] result in
                 Task { @MainActor [weak self] in
                     defer { group.leave() }

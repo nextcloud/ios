@@ -111,10 +111,19 @@ struct PhotoGridItemView: View {
 
         let results = await NextcloudKit.shared.downloadPreviewAsync(fileId: fileId, etag: etag, account: account)
         guard !Task.isCancelled else { return nil }
+        var data = results.error == .success ? results.responseData?.data : nil
+        // Another user's photo in a shared album has no preview of its own for this account:
+        // the Photos app serves it to the album's collaborators.
+        if data == nil,
+           metadata.isSharedAlbumPhoto,
+           let url = URL(string: "\(urlBase)/index.php/apps/photos/api/v1/preview/\(fileId)?x=512&y=512") {
+            // No etag: the Photos app answers 304 to the file's etag, and nothing is cached yet.
+            let photosResults = await NextcloudKit.shared.downloadPreviewAsync(url: url, account: account)
+            guard !Task.isCancelled else { return nil }
+            data = photosResults.error == .success ? photosResults.responseData?.data : nil
+        }
 
-        guard results.error == .success,
-              let data = results.responseData?.data,
-              let image = UIImage(data: data) else {
+        guard let data, let image = UIImage(data: data) else {
             return nil
         }
 

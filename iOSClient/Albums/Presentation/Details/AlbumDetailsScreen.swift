@@ -41,11 +41,11 @@ struct AlbumDetailsScreen: View {
             }
         )
         .alert(
-            NSLocalizedString("_albums_delete_album_popup_title_", comment: ""),
+            NSLocalizedString(viewModel.isShared ? "_albums_leave_album_popup_title_" : "_albums_delete_album_popup_title_", comment: ""),
             isPresented: $viewModel.isDeleteAlbumPopupVisible,
             actions: {
                 Button(
-                    NSLocalizedString("_delete_", comment: ""),
+                    NSLocalizedString(viewModel.isShared ? "_albums_leave_album_btn_" : "_delete_", comment: ""),
                     role: .destructive,
                     action: viewModel.onDeleteAlbumPopupConfirm
                 )
@@ -56,7 +56,7 @@ struct AlbumDetailsScreen: View {
                 )
             },
             message: {
-                Text(NSLocalizedString("_albums_delete_album_popup_desc_", comment: ""))
+                Text(NSLocalizedString(viewModel.isShared ? "_albums_leave_album_popup_desc_" : "_albums_delete_album_popup_desc_", comment: ""))
             }
         )
         .onAppear {
