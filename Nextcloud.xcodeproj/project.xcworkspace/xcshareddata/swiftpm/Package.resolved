@@ -204,8 +204,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nextcloud/NextcloudKit",
       "state" : {
-        "branch" : "feat/shared-albums",
-        "revision" : "6a972b1a285381bf3f1e5812d2c64637bf58312a"
+        "branch" : "main",
+        "revision" : "f6eb6f93e795c3a6f1b3d62224272d2149c161b9"
       }
     },
     {

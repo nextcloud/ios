@@ -7176,7 +7176,7 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/nextcloud/NextcloudKit";
 			requirement = {
-				branch = "feat/shared-albums";
+				branch = main;
 				kind = branch;
 			};
 		};
