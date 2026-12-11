@@ -222,6 +222,14 @@ class NCMedia: UIViewController {
                 self.layoutType = mediaLayout.layout
                 self.preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
 
+                // Leave selection mode: the selected photos belong to the previous account.
+                if self.isEditMode {
+                    self.setEditMode(false)
+                }
+                // The filter is a temporary view, not a setting: the new account starts on the whole timeline.
+                self.filter = .all
+                await (self.navigationController as? NCMediaNavigationController)?.updateNavigationMenu()
+
                 self.imageCache.removeAll()
                 self.dataSource.clearCompactMetadatas()
                 self.setTitleDate()
