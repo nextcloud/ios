@@ -979,9 +979,14 @@ extension NCManageDatabase {
 
                 let captureDate = file.datePhotosOriginal ?? file.date
                 let permissionsChanged = !file.permissions.isEmpty && file.permissions != metadata.permissions
+                // Marking a file as favorite does not change its etag. Keep a local change
+                // that is still waiting to reach the server.
+                let favoriteChanged = file.favorite != metadata.favorite
+                    && metadata.status != NCGlobal.shared.metadataStatusWaitFavorite
                 guard file.etag != metadata.etag ||
                       file.date != metadata.date as Date ||
                       captureDate != metadata.datePhotosOriginal as Date ||
+                      favoriteChanged ||
                       permissionsChanged else {
                     continue
                 }
@@ -989,6 +994,9 @@ extension NCManageDatabase {
                 metadata.etag = file.etag
                 metadata.date = file.date as NSDate
                 metadata.datePhotosOriginal = captureDate as NSDate
+                if favoriteChanged {
+                    metadata.favorite = file.favorite
+                }
                 if permissionsChanged {
                     metadata.permissions = file.permissions
                 }

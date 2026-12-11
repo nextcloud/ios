@@ -29,6 +29,7 @@ final class NCMediaNetwork {
                          dateSort: DateSort,
                          paginate: Bool,
                          limit: Int,
+                         favoritesOnly: Bool = false,
                          taskHandler: @escaping (_ task: URLSessionTask) -> Void = { _ in },
                          update: @escaping (_ files: [NKFile]) async -> Void,
                          finish: @escaping () -> Void) async {
@@ -44,7 +45,8 @@ final class NCMediaNetwork {
 
         if dateSort == .modified {
             let body = getRequestBodySearchMedia(href: href, elementDate: modifiedProperty,
-                                                 lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit))
+                                                 lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
+                                                 favoritesOnly: favoritesOnly)
             _ = await search(urlBase: nkSession.urlBase, account: account, body: body, paginate: paginate, taskHandler: taskHandler) { files in
                 await update(files.sorted { $0.date > $1.date })
             }
@@ -59,7 +61,8 @@ final class NCMediaNetwork {
         var capturedSucceeded = true
         if capturedFirstDate >= capturedLastDate {
             let capturedBody = getRequestBodySearchMedia(href: href, elementDate: Self.captureDateProperty,
-                                                         lessDate: String(capturedFirstDate), greaterDate: String(capturedLastDate), limit: String(limit))
+                                                         lessDate: String(capturedFirstDate), greaterDate: String(capturedLastDate), limit: String(limit),
+                                                         favoritesOnly: favoritesOnly)
             capturedSucceeded = await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, taskHandler: taskHandler, update: {
                 files.append(contentsOf: $0)
             })
@@ -77,7 +80,7 @@ final class NCMediaNetwork {
         // If the capture-date search failed, this searches all files by modification date.
         let fallbackBody = getRequestBodySearchMedia(href: href, elementDate: modifiedProperty,
                                                      lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
-                                                     missingCaptureDate: capturedSucceeded)
+                                                     missingCaptureDate: capturedSucceeded, favoritesOnly: favoritesOnly)
         // If this search fails, keep the captured results instead of dropping the whole page.
         let fallbackSucceeded = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, taskHandler: taskHandler, update: {
             files.append(contentsOf: $0)
@@ -147,7 +150,8 @@ final class NCMediaNetwork {
                                             lessDate: String,
                                             greaterDate: String,
                                             limit: String,
-                                            missingCaptureDate: Bool = false) -> String {
+                                            missingCaptureDate: Bool = false,
+                                            favoritesOnly: Bool = false) -> String {
         let escapedHref = href.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
@@ -163,6 +167,13 @@ final class NCMediaNetwork {
                 </d:lte>
             </d:or>
             """ : ""
+        // Let the server skip everything else, instead of paging through the whole library for a favorite.
+        let favoriteFilter = favoritesOnly ? """
+            <d:eq>
+                <d:prop><oc:favorite/></d:prop>
+                <d:literal>1</d:literal>
+            </d:eq>
+            """ : ""
         let request = """
         <?xml version=\"1.0\"?>
         <d:searchrequest xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\" xmlns:nc=\"http://nextcloud.org/ns\">
@@ -177,6 +188,7 @@ final class NCMediaNetwork {
                     <id xmlns="http://owncloud.org/ns"/>
                     <fileid xmlns="http://owncloud.org/ns"/>
                     <permissions xmlns="http://owncloud.org/ns"/>
+                    <favorite xmlns="http://owncloud.org/ns"/>
                     <d:getetag/>
                     <d:getlastmodified />
                     <upload_time xmlns="http://nextcloud.org/ns"/>
@@ -231,6 +243,7 @@ final class NCMediaNetwork {
                         </d:gte>
                     </d:and>
                     \(captureDateFilter)
+                    \(favoriteFilter)
                 </d:and>
             </d:where>
 
