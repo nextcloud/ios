@@ -18,6 +18,7 @@ extension NCMedia {
 
         let account = self.session.account
         let dateSort = self.dateSort
+        let filter = self.filter
 
         guard !Task.isCancelled else {
             return
@@ -37,7 +38,7 @@ extension NCMedia {
         let mediaPredicate = NCMedia.getMediaPredicate(
             session: self.session,
             mediaPath: tblAccount.mediaPath,
-            filter: self.filter,
+            filter: filter,
             dateSort: dateSort
         )
 
@@ -51,9 +52,11 @@ extension NCMedia {
             dateSort: dateSort
         )
 
+        // A load started for another filter must not replace this one's results.
         guard !Task.isCancelled,
               self.session.account == account,
-              self.dateSort == dateSort else {
+              self.dateSort == dateSort,
+              self.filter == filter else {
             return
         }
 
@@ -90,6 +93,7 @@ extension NCMedia {
             await MainActor.run {
                 guard !Task.isCancelled,
                       self.dateSort == dateSort,
+                      self.filter == filter,
                       self.session.account == account,
                       forced || (
                           self.isViewActived &&
@@ -200,9 +204,13 @@ extension NCMedia {
     func searchMediaUI(_ distant: Bool = false) async {
         let shouldContinue = await MainActor.run { () -> Bool in
             guard self.isViewActived,
-                  !self.searchMediaInProgress,
                   !self.isPinchGestureActive,
                   !self.isEditMode || self.allowsSearchWhileSelecting else {
+                return false
+            }
+            // The running search can be for the previous account or filter: search again once it ends.
+            guard !self.searchMediaInProgress else {
+                self.searchMediaPending = true
                 return false
             }
             self.searchMediaInProgress = true
@@ -217,6 +225,10 @@ extension NCMedia {
 
         await MainActor.run {
             self.searchMediaInProgress = false
+            if self.searchMediaPending {
+                self.searchMediaPending = false
+                self.searchNewMedia()
+            }
         }
     }
 
@@ -320,10 +332,18 @@ extension NCMedia {
             await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort, fromLatest: true)
             return
         }
-        if (dateSort == .modified && hasFilter && (distant || lastDateNew == .distantPast))
-            || (dateSort == .captured && firstDateNew != .distantFuture && lastDateNew == .distantPast) {
+        let reachedBottom = lastDateNew == .distantPast
+        if (dateSort == .modified && hasFilter && (distant || reachedBottom))
+            || (dateSort == .captured && reachedBottom && (hasFilter || firstDateNew != .distantFuture)) {
             await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort)
-            return
+            // A filtered list can show its first and last item at once: still look for new and deleted media.
+            guard hasFilter,
+                  !Task.isCancelled,
+                  self.isViewActived,
+                  self.session.account == account,
+                  self.dateSort == dateSort else {
+                return
+            }
         }
 
         // SEARCH NEW MEDIA
@@ -395,7 +415,11 @@ extension NCMedia {
         let filter = self.filter
         let visibleOldestDate = fromLatest ? nil : self.dataSource.compactMetadatas.last?.date
         var upperDate = Date.distantFuture
-        if !fromLatest {
+        if !fromLatest, filter.isFilteredByServer {
+            // The first pass reads only the latest page of matches: continue from the oldest one shown,
+            // as older matches can be anywhere in the cached timeline.
+            upperDate = visibleOldestDate ?? .distantFuture
+        } else if !fromLatest {
             let predicate = NCMedia.getMediaPredicate(session: self.session, mediaPath: mediaPath, filter: .all)
             let cachedMedia = await self.database.getMediaCompactMetadatasAsync(predicate: predicate, dateSort: dateSort)
             upperDate = cachedMedia.last?.date ?? .distantFuture
@@ -411,7 +435,7 @@ extension NCMedia {
               self.dateSort == dateSort,
               self.filter == filter {
             var receivedFiles: [NKFile] = []
-            await NCMediaNetwork().searchMediaPage(
+            let reachedLimit = await NCMediaNetwork().searchMediaPage(
                 path: mediaPath,
                 firstDate: upperDate,
                 lastDate: .distantPast,
@@ -453,7 +477,7 @@ extension NCMedia {
                 }
                 return filter.includes(classFile: file.classFile, livePhotoFile: file.livePhotoFile, favorite: file.favorite, date: dateSort.date(for: file))
             }
-            if foundMatchingMedia || receivedFiles.count < limit {
+            if foundMatchingMedia || !reachedLimit {
                 return
             }
 
@@ -479,7 +503,8 @@ extension NCMedia {
             max(self.collectionView.visibleCells.count * 3, 300)
         }
 
-        await NCMediaNetwork().searchMediaPage(
+        var receivedFiles: [NKFile] = []
+        let reachedLimit = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
             lastDate: lastDate,
@@ -488,31 +513,40 @@ extension NCMedia {
             paginate: false,
             limit: limit) { _ in
             } update: { files in
-                guard !Task.isCancelled,
-                      self.session.account == account,
-                      self.dateSort == dateSort else {
-                    return
-                }
-
-                await self.updateMediaMetadatas(
-                    files: files,
-                    firstDate: firstDate as NSDate,
-                    lastDate: lastDate as NSDate,
-                    mediaPath: mediaPath,
-                    account: account,
-                    dateSort: dateSort,
-                    verifyDeletions: dateSort == .modified
-                ) {
-                    guard !Task.isCancelled,
-                          self.session.account == account else {
-                        return
-                    }
-
-                    if self.isViewActived {
-                        update()
-                    }
-                }
+                receivedFiles.append(contentsOf: files)
             } finish: { }
+
+        guard !Task.isCancelled,
+              self.session.account == account,
+              self.dateSort == dateSort else {
+            return
+        }
+
+        // A full page stops at its oldest file: older cached files were not searched,
+        // so their absence does not mean they were deleted.
+        var searchedLastDate = lastDate
+        if reachedLimit, let oldestFile = receivedFiles.last {
+            searchedLastDate = max(lastDate, dateSort.date(for: oldestFile))
+        }
+
+        await self.updateMediaMetadatas(
+            files: receivedFiles,
+            firstDate: firstDate as NSDate,
+            lastDate: searchedLastDate as NSDate,
+            mediaPath: mediaPath,
+            account: account,
+            dateSort: dateSort,
+            verifyDeletions: dateSort == .modified
+        ) {
+            guard !Task.isCancelled,
+                  self.session.account == account else {
+                return
+            }
+
+            if self.isViewActived {
+                update()
+            }
+        }
     }
 
     /// Verifies the media currently visible in the collection against the server,
@@ -749,7 +783,8 @@ extension NCMedia {
         case .videos:
             format = showOnlyPredicateVideo
         case .favorites:
-            format = showBothPredicate + " AND favorite == true"
+            // Usually only a Live Photo's picture is a favorite: its video is needed for the Live badge, and never shown.
+            format = showBothPredicate + " AND (favorite == true OR (classFile == '\(NKTypeClassFile.video.rawValue)' AND livePhotoFile != ''))"
         case .onThisDay:
             format = showBothPredicate
         }
@@ -918,7 +953,9 @@ public class NCMediaDataSource: NSObject {
             guard currentMetadata.ocId == otherMetadata.ocId,
                   currentMetadata.etag == otherMetadata.etag,
                   currentMetadata.date == otherMetadata.date,
-                  currentMetadata.isLivePhoto == otherMetadata.isLivePhoto else {
+                  currentMetadata.isLivePhoto == otherMetadata.isLivePhoto,
+                  // The real size arrives after the search: the aspect ratio layout needs it.
+                  currentMetadata.imageSize == otherMetadata.imageSize else {
                 return false
             }
         }

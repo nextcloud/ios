@@ -30,6 +30,19 @@ extension NCMedia {
             // Reload so thumbnails match the new cell size.
             self.collectionViewReloadData()
             self.setTitleDate()
+            // A release can switch columns after the gesture ended.
+            if !self.isPinchGestureActive {
+                self.updateImageCacheWindow(force: true)
+            }
+        }
+
+        switch gestureRecognizer.state {
+        case .ended, .cancelled, .failed:
+            // The pinch stopped the search for new media and the thumbnails follow the cell size: restart both.
+            updateImageCacheWindow(force: true)
+            searchNewMedia()
+        default:
+            break
         }
     }
 }

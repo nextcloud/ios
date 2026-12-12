@@ -36,6 +36,8 @@ final class NCColumnsPinchTransition {
     /// The last column change of this pinch added columns: the grid on screen is the denser one
     /// the fingers asked for, so releasing must keep it, not go back to fewer columns.
     private var lastChangeAddedColumns = false
+    /// The column change a release is settling towards, applied when the animation ends.
+    private var pendingSwitch: (() -> Void)?
 
     func handle(_ gestureRecognizer: UIPinchGestureRecognizer,
                 in collectionView: UICollectionView,
@@ -44,6 +46,8 @@ final class NCColumnsPinchTransition {
                 changeColumns: @escaping (Int) -> Void) {
         switch gestureRecognizer.state {
         case .began:
+            // A new pinch during the last release's animation: switch now, not later under the fingers.
+            finishPendingSwitch()
             gestureRecognizer.scale = 1
             lastChangeAddedColumns = false
 
@@ -54,7 +58,8 @@ final class NCColumnsPinchTransition {
             end(gestureRecognizer, in: collectionView, numberOfColumns: numberOfColumns, maxColumns: maxColumns, velocity: gestureRecognizer.velocity, changeColumns: changeColumns)
 
         case .cancelled, .failed:
-            end(gestureRecognizer, in: collectionView, numberOfColumns: numberOfColumns, maxColumns: maxColumns, velocity: 0, changeColumns: changeColumns)
+            // An interrupted pinch (a call, another gesture) is not a choice: keep the grid on screen.
+            settle(collectionView, scale: 1, around: lastLocation, completion: nil)
 
         default:
             break
@@ -129,18 +134,27 @@ final class NCColumnsPinchTransition {
 
             if goToFewerColumns {
                 // Grow until the cells are as big as with `target` columns, then redraw with it.
-                settle(collectionView, scale: widthRatio, around: location) { [weak self, weak collectionView] in
+                pendingSwitch = { [weak self, weak collectionView] in
                     guard let self, let collectionView else {
                         return
                     }
                     self.switchColumns(to: target, widthRatio: widthRatio, in: collectionView, location: location, changeColumns: changeColumns)
                     self.zoom(collectionView, scale: 1, around: location)
                 }
+                settle(collectionView, scale: widthRatio, around: location) { [weak self] in
+                    self?.finishPendingSwitch()
+                }
                 return
             }
         }
 
         settle(collectionView, scale: 1, around: location, completion: nil)
+    }
+
+    private func finishPendingSwitch() {
+        let pending = pendingSwitch
+        pendingSwitch = nil
+        pending?()
     }
 
     /// Animates the grid, and the fading picture with it, to `scale`.

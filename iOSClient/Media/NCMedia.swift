@@ -64,6 +64,8 @@ class NCMedia: UIViewController {
     var buildDataSourceTask: Task<Void, Never>?
 
     var datasourceMediaInProgress: Bool = false
+    /// A search was asked for while another was running.
+    var searchMediaPending = false
     var searchMediaInProgress: Bool = false {
         didSet {
             guard oldValue != searchMediaInProgress else {
@@ -221,6 +223,13 @@ class NCMedia: UIViewController {
                 let mediaLayout = self.database.getLayoutForView(account: account, key: self.global.layoutViewMedia, serverUrl: "")
                 self.layoutType = mediaLayout.layout
                 self.preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
+                // Columns are saved per account: read the new account's.
+                self.numberOfColumns = 0
+                self.buildMediaPhotoVideo(columnCount: self.getColumnCount())
+                self.collectionView.collectionViewLayout.invalidateLayout()
+
+                // Stop the previous account's searches.
+                await self.networkRemoveAll()
 
                 // Leave selection mode: the selected photos belong to the previous account.
                 if self.isEditMode {

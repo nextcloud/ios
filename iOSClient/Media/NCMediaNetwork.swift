@@ -21,7 +21,10 @@ final class NCMediaNetwork {
         }
     }
 
+    /// Returns whether the server had at least `limit` files in the range: then the page does not reach `lastDate`,
+    /// and files older than its last one were not searched. Hidden files count, as the server counts them.
     @MainActor
+    @discardableResult
     func searchMediaPage(path: String,
                          firstDate: Date,
                          lastDate: Date,
@@ -32,11 +35,11 @@ final class NCMediaNetwork {
                          filter: NCMediaFilter = .all,
                          taskHandler: @escaping (_ task: URLSessionTask) -> Void = { _ in },
                          update: @escaping (_ files: [NKFile]) async -> Void,
-                         finish: @escaping () -> Void) async {
+                         finish: @escaping () -> Void) async -> Bool {
         defer { finish() }
 
         guard let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: account) else {
-            return
+            return false
         }
         let href = "/files/" + nkSession.userId + path
         let modifiedProperty = "d:" + NCGlobal.shared.mediaPropOrder
@@ -55,10 +58,10 @@ final class NCMediaNetwork {
             let body = getRequestBodySearchMedia(href: href, elementDate: modifiedProperty,
                                                  lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
                                                  favoritesOnly: favoritesOnly, days: modifiedDays)
-            _ = await search(urlBase: nkSession.urlBase, account: account, body: body, paginate: paginate, taskHandler: taskHandler) { files in
+            let count = await search(urlBase: nkSession.urlBase, account: account, body: body, paginate: paginate, taskHandler: taskHandler) { files in
                 await update(files.sorted { $0.date > $1.date })
             }
-            return
+            return (count ?? 0) >= limit
         }
 
         // DAV can sort by either property, but cannot order by a fallback expression.
@@ -67,15 +70,18 @@ final class NCMediaNetwork {
         let capturedLastDate = max(1, Int64(lastDate.timeIntervalSince1970.rounded(.up)))
         var files: [NKFile] = []
         var capturedSucceeded = true
+        var capturedCount = 0
         if capturedFirstDate >= capturedLastDate {
             let capturedBody = getRequestBodySearchMedia(href: href, elementDate: Self.captureDateProperty,
                                                          lessDate: String(capturedFirstDate), greaterDate: String(capturedLastDate), limit: String(limit),
                                                          favoritesOnly: favoritesOnly, days: capturedDays)
-            capturedSucceeded = await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, taskHandler: taskHandler, update: {
+            let count = await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, taskHandler: taskHandler, update: {
                 files.append(contentsOf: $0)
             })
+            capturedSucceeded = count != nil
+            capturedCount = count ?? 0
             guard !Task.isCancelled else {
-                return
+                return false
             }
             if !capturedSucceeded {
                 // Some servers cannot order by indexed metadata (nextcloud/server#64383).
@@ -90,13 +96,13 @@ final class NCMediaNetwork {
                                                      lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
                                                      missingCaptureDate: capturedSucceeded, favoritesOnly: favoritesOnly, days: modifiedDays)
         // If this search fails, keep the captured results instead of dropping the whole page.
-        let fallbackSucceeded = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, taskHandler: taskHandler, update: {
+        let fallbackCount = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, taskHandler: taskHandler, update: {
             files.append(contentsOf: $0)
         })
         guard !Task.isCancelled else {
-            return
+            return false
         }
-        if !fallbackSucceeded {
+        if fallbackCount == nil {
             nkLog(warning: "Media search by modification date failed")
         }
 
@@ -105,20 +111,23 @@ final class NCMediaNetwork {
         let uniqueFiles = files.filter { seenOcIds.insert($0.ocId).inserted }
         let sortedFiles = uniqueFiles.sorted { dateSort.date(for: $0) > dateSort.date(for: $1) }
         await update(Array(sortedFiles.prefix(limit)))
+        return capturedCount >= limit || (fallbackCount ?? 0) >= limit || sortedFiles.count >= limit
     }
 
+    /// Returns how many files the server sent, hidden ones included, or nil if the search failed.
     @MainActor
     private func search(urlBase: String,
                         account: String,
                         body: String,
                         paginate: Bool,
                         taskHandler: @escaping (URLSessionTask) -> Void,
-                        update: ([NKFile]) async -> Void) async -> Bool {
+                        update: ([NKFile]) async -> Void) async -> Int? {
         let nkComm = NextcloudKit.shared.nkCommonInstance
         let httpBody = Data(body.utf8)
         var paginateToken: String?
         let paginateCount = 200
         var paginateOffset = 0
+        var count = 0
 
         while !Task.isCancelled {
             let options = NKRequestOptions(timeout: 180,
@@ -131,8 +140,9 @@ final class NCMediaNetwork {
 
             let results = await NextcloudKit.shared.searchAsync(serverUrl: urlBase, httpBody: httpBody, showHiddenFiles: true, includeHiddenFiles: [], account: account, options: options, taskHandler: taskHandler)
             guard results.error == .success, let files = results.files, !Task.isCancelled else {
-                return false
+                return nil
             }
+            count += files.count
 
             // Server offsets include hidden files.
             await update(files.filter { !NCMediaNetwork.isHiddenFile($0) })
@@ -140,12 +150,12 @@ final class NCMediaNetwork {
             guard paginate,
                   nkComm.findHeader("x-nc-paginate", allHeaderFields: headers) == "true",
                   files.count == paginateCount else {
-                return true
+                return count
             }
             paginateToken = nkComm.findHeader("x-nc-paginate-token", allHeaderFields: headers) ?? paginateToken
             paginateOffset += paginateCount
         }
-        return false
+        return nil
     }
 
     static func isHiddenFile(_ file: NKFile) -> Bool {
