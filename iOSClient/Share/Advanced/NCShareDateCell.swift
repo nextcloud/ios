@@ -38,6 +38,8 @@ class NCShareDateCell: UITableViewCell {
 
         textField.isAccessibilityElement = false
         textField.accessibilityElementsHidden = true
+        textField.inputAssistantItem.leadingBarButtonGroups = []
+        textField.inputAssistantItem.trailingBarButtonGroups = []
         textField.inputAccessoryView = toolbar.wrappedSafeAreaContainer
         textField.inputView = picker
 
