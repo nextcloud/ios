@@ -97,6 +97,18 @@ extension NCManageDatabase {
         }
     }
 
+    /// The albums whose saved photos still match the server's: same last photo and as many photos.
+    /// Read before `replaceAlbums`, which updates the last photo.
+    func albumIdsWithCurrentPhotos(_ albums: [NKPhotoAlbum]) -> Set<String> {
+        core.performRealmRead { realm in
+            Set(albums.filter { album in
+                guard let entry = realm.object(ofType: TableAlbum.self, forPrimaryKey: album.id),
+                      entry.photosLoaded else { return false }
+                return entry.lastPhotoId == album.lastPhotoId && entry.photos.count == album.itemCount
+            }.map(\.id))
+        } ?? []
+    }
+
     func replaceAlbumPhotos(_ photos: [tableMetadata], album: NKPhotoAlbum) {
         core.performRealmWrite { realm in
             guard let entry = realm.object(ofType: TableAlbum.self, forPrimaryKey: album.id) else { return }

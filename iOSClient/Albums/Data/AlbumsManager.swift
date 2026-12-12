@@ -40,7 +40,8 @@ final class AlbumsManager: @unchecked Sendable {
     private func refreshAlbums(for account: String) async throws -> [NKPhotoAlbum] {
         let subject = albumsSubject(for: account)
         let database = NCManageDatabase.shared
-        subject.send(database.getAlbums(account: account).map { .success($0) } ?? .loading)
+        // An empty cache is not a result yet: show the loading state, and an error if the list fails.
+        subject.send(Self.cachedState(database.getAlbums(account: account)) ?? .loading)
 
         let request = UUID()
         albumRequests[account] = request
@@ -78,10 +79,12 @@ final class AlbumsManager: @unchecked Sendable {
                     pendingRenames[account]?[previousHref] = nil
                 }
             }
+            // Only albums that changed need their photos listed again: one request each, plus one per new photo.
+            let currentIds = database.albumIdsWithCurrentPhotos(albums)
             database.replaceAlbums(albums, account: account)
             subject.send(.success(database.getAlbums(account: account) ?? albums))
             photoSyncTasks[account] = Task { @MainActor in
-                for album in albums {
+                for album in albums where !currentIds.contains(album.id) {
                     guard !Task.isCancelled else { return }
                     _ = try? await self.refreshAlbumPhotos(album)
                 }
@@ -91,7 +94,7 @@ final class AlbumsManager: @unchecked Sendable {
             // An obsolete response must not change the state of a newer refresh.
             guard albumRequests[account] == request, !(error is CancellationError) else { throw CancellationError() }
             let error = (error as? NKError) ?? NKError(error: error)
-            subject.send(database.getAlbums(account: account).map { .success($0) } ?? .failure(error))
+            subject.send(Self.cachedState(database.getAlbums(account: account)) ?? .failure(error))
             throw error
         }
     }
@@ -115,11 +118,22 @@ final class AlbumsManager: @unchecked Sendable {
         }
         invalidatePhotoRequest(for: album)
         pendingRenames[album.account, default: [:]][album.href] = name
-        let albums = try await refreshAlbums(for: album.account)
-        guard let renamed = albums.first(where: { $0.account == album.account && $0.name == name }) else {
-            throw NKError.invalidData
-        }
-        return renamed
+        // The server has renamed it: a list that cannot be read now must not undo that here.
+        let albums = try? await refreshAlbums(for: album.account)
+        return albums?.first(where: { $0.account == album.account && $0.name == name }) ?? self.album(album, renamedTo: name)
+    }
+
+    /// The album under its new name, until the server's list confirms it.
+    private func album(_ album: NKPhotoAlbum, renamedTo name: String) -> NKPhotoAlbum {
+        let hasTrailingSlash = album.href.hasSuffix("/")
+        let path = hasTrailingSlash ? String(album.href.dropLast()) : album.href
+        let parent = path.lastIndex(of: "/").map { String(path[...$0]) } ?? ""
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove("/")
+        let encodedName = name.addingPercentEncoding(withAllowedCharacters: allowed) ?? name
+        return NKPhotoAlbum(account: album.account, href: parent + encodedName + (hasTrailingSlash ? "/" : ""),
+                            lastPhotoId: album.lastPhotoId, itemCount: album.itemCount, location: album.location,
+                            dateRange: album.dateRange, collaboratorList: album.collaboratorList)
     }
 
     /// Saves who the album is shared with and returns the album as the server now has it,
@@ -127,11 +141,13 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor
     func updateCollaborators(_ collaborators: [NKPhotoAlbumCollaborator], of album: NKPhotoAlbum) async throws -> NKPhotoAlbum {
         try await NextcloudKit.shared.updateAlbumCollaboratorsAsync(albumName: album.name, collaborators: collaborators, account: album.account)
-        let albums = try await refreshAlbums(for: album.account)
-        guard let updated = albums.first(where: { $0.href == album.href }) else {
-            throw NKError.invalidData
-        }
-        return updated
+        // The server has saved them: if its list cannot be read now, the next change must still start
+        // from this list, or it would drop the people just added.
+        let albums = try? await refreshAlbums(for: album.account)
+        return albums?.first(where: { $0.href == album.href })
+            ?? NKPhotoAlbum(account: album.account, href: album.href, lastPhotoId: album.lastPhotoId,
+                            itemCount: album.itemCount, location: album.location, dateRange: album.dateRange,
+                            collaboratorList: collaborators)
     }
 
     /// The detail screen and background synchronization share the same persistence path.
@@ -182,17 +198,20 @@ final class AlbumsManager: @unchecked Sendable {
 
         // Album entries carry no path: each missing photo costs a request, so send several at once.
         // Realm objects are not Sendable: the tasks return only the ocId of the metadata they saved.
-        let fetchedOcIds = try await withThrowingTaskGroup(of: String.self) { group in
+        // A photo that cannot be read now is left out, not the whole album: it is tried again next time.
+        let fetchedOcIds = await withTaskGroup(of: String?.self) { group in
             var pending = missing.makeIterator()
             var ocIds: [String] = []
             for _ in 0..<max(1, NCBrandOptions.shared.httpMaximumConnectionsPerHost) {
                 guard let file = pending.next() else { break }
-                group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId).ocId }
+                group.addTask { try? await self.metadata(for: file, in: album, instanceId: instanceId).ocId }
             }
-            while let ocId = try await group.next() {
-                ocIds.append(ocId)
-                if let file = pending.next() {
-                    group.addTask { try await self.metadata(for: file, in: album, instanceId: instanceId).ocId }
+            while let ocId = await group.next() {
+                if let ocId {
+                    ocIds.append(ocId)
+                }
+                if !Task.isCancelled, let file = pending.next() {
+                    group.addTask { try? await self.metadata(for: file, in: album, instanceId: instanceId).ocId }
                 }
             }
             return ocIds
@@ -209,8 +228,9 @@ final class AlbumsManager: @unchecked Sendable {
         return files.compactMap { metadatasByFileId[$0.fileId] }
     }
 
-    /// The cover of a place, which is not cached: only its last photo, not every photo it holds.
-    func placeCover(_ album: NKPhotoAlbum) async -> tableMetadata? {
+    /// An album's or a place's last photo, the one the Photos app shows as its cover,
+    /// read on its own instead of listing every photo the album holds.
+    func lastPhoto(of album: NKPhotoAlbum) async -> tableMetadata? {
         guard let lastPhotoId = album.lastPhotoId, !lastPhotoId.isEmpty, lastPhotoId != "-1" else { return nil }
         if let cached = await NCManageDatabase.shared.getMetadataAsync(
             predicate: NSPredicate(format: "account == %@ AND fileId == %@", album.account, lastPhotoId)
@@ -376,6 +396,12 @@ final class AlbumsManager: @unchecked Sendable {
         photoRequests[album.id] = nil
     }
 
+    /// Cached albums to show, or nil when none are cached.
+    private static func cachedState(_ albums: [NKPhotoAlbum]?) -> LoadableState<[NKPhotoAlbum]>? {
+        guard let albums, !albums.isEmpty else { return nil }
+        return .success(albums)
+    }
+
     private func albumsSubject(for account: String) -> CurrentValueSubject<LoadableState<[NKPhotoAlbum]>, Never> {
         lock.lock()
         defer { lock.unlock() }
@@ -385,7 +411,7 @@ final class AlbumsManager: @unchecked Sendable {
         }
 
         let cached = NCManageDatabase.shared.getAlbums(account: account)
-        let initialState: LoadableState<[NKPhotoAlbum]> = cached.map { .success($0) } ?? .idle
+        let initialState: LoadableState<[NKPhotoAlbum]> = Self.cachedState(cached) ?? .idle
         let albumsSubject = CurrentValueSubject<LoadableState<[NKPhotoAlbum]>, Never>(initialState)
         albumsSubjects[account] = albumsSubject
         return albumsSubject
