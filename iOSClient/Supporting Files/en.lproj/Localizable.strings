@@ -51,6 +51,7 @@
 "_overwrite_"               = "Overwrite";
 "_create_"                  = "Create";
 "_create_folder_"           = "Create folder";
+"_folder_name_tab_or_line_break_" = "Use spaces instead of tabs or line breaks in the folder name.";
 "_create_folder_e2ee_"      = "Create encrypted folder";
 "_close_"                   = "Close";
 "_sidebar_navigation_"      = "Open navigation";
