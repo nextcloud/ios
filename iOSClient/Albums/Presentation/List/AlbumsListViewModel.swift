@@ -68,26 +68,9 @@ class AlbumsListViewModel: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] name in
                 guard let self = self else { return }
-                self.newAlbumNameError = self.validateAlbumName(name).first
+                self.newAlbumNameError = AlbumsManager.albumNameError(name)
             }
             .store(in: &cancellables)
-    }
-
-    private func validateAlbumName(_ name: String) -> [String] {
-
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if trimmed.isEmpty {
-            return [NSLocalizedString("_albums_list_album_name_validation_nonempty_", comment: "")]
-        } else if trimmed.count < 3 {
-            return [NSLocalizedString("_albums_list_album_name_validation_min_length_", comment: "")]
-        } else if trimmed.count > 30 {
-            return [NSLocalizedString("_albums_list_album_name_validation_max_length_", comment: "")]
-        } else if trimmed.contains("/") || trimmed.contains("\\") {
-            return [NSLocalizedString("_albums_list_album_name_validation_specials_", comment: "")]
-        }
-
-        return []
     }
 
     // MARK: - Events
@@ -120,9 +103,8 @@ class AlbumsListViewModel: ObservableObject {
 
         // Trim and validate before proceeding (defensive for iOS 17 timing)
         let trimmedName = newAlbumName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let errors = validateAlbumName(trimmedName)
-        if let firstError = errors.first {
-            newAlbumNameError = firstError
+        if let error = AlbumsManager.albumNameError(trimmedName) {
+            newAlbumNameError = error
             return
         }
 
@@ -180,43 +162,15 @@ class AlbumsListViewModel: ObservableObject {
             return
         }
 
-        // Batch copy operations and navigate only once after a final sync to avoid iOS 17 navigation race conditions
-        let group = DispatchGroup()
-        var hadAnySuccess = false
-
-        for photo in selectedPhotos {
-            guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(photo) else {
-                Task {
-                    await showErrorBanner(windowScene: self.windowScene, text: "_media_not_available_")
-                }
-                continue
-            }
-            group.enter()
-
-            NextcloudKit.shared.copyPhotoToAlbum(account: account, sourcePath: metadata.serverUrlFileName, albumName: album.name, fileName: metadata.fileName) { result in
-                switch result {
-                case .success:
-                    hadAnySuccess = true
-                case .failure(let error):
-                    Task {
-                        await showErrorBanner(windowScene: self.windowScene, error: error)
-                    }
-                }
-                group.leave()
-            }
-        }
-
-        group.notify(queue: .main) { [weak self] in
-            guard let self = self else { return }
-            if hadAnySuccess {
-                Task { @MainActor in
-                    AlbumsManager.shared.invalidatePhotoRequest(for: album)
-                    AlbumsManager.shared.syncAlbums(for: self.account) { _ in
-                        self.onAlbumClicked(album)
-                    }
+        // Navigate only once, after the final sync, to avoid iOS 17 navigation race conditions.
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            if await AlbumsManager.shared.addPhotos(selectedPhotos, to: album, windowScene: self.windowScene) {
+                AlbumsManager.shared.syncAlbums(for: self.account) { _ in
+                    self.onAlbumClicked(album)
                 }
             } else {
-                onAlbumClicked(album)
+                self.onAlbumClicked(album)
             }
         }
     }

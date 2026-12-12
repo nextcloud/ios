@@ -8,10 +8,6 @@ import Combine
 import NextcloudKit
 import UIKit
 
-protocol AlbumActionHandler: AnyObject {
-    func deleteMetadataFromAlbum(_ selectedMetadatas: [tableMetadata])
-}
-
 class AlbumDetailsViewModel: ObservableObject {
     private weak var controller: NCMainTabBarController?
     private var album: Album
@@ -50,12 +46,6 @@ class AlbumDetailsViewModel: ObservableObject {
         self.screenTitle = album.displayName
         registerPublishers()
         loadAlbumPhotos()
-
-        NotificationCenter.default.addObserver(forName: NSNotification.Name("deletePhotosFromAlbum"), object: nil, queue: .main) { [weak self] notification in
-            if let metadatas = notification.userInfo?["metadatas"] as? [tableMetadata] {
-                self?.deleteMetadataFromAlbum(metadatas)
-            }
-        }
     }
 
     // MARK: - Album name validation
@@ -64,26 +54,9 @@ class AlbumDetailsViewModel: ObservableObject {
             .removeDuplicates()
             .sink { [weak self] name in
                 guard let self = self else { return }
-                self.newAlbumNameError = self.validateAlbumName(name).first
+                self.newAlbumNameError = AlbumsManager.albumNameError(name)
             }
             .store(in: &cancellables)
-    }
-
-    private func validateAlbumName(_ name: String) -> [String] {
-
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        if trimmed.isEmpty {
-            return [NSLocalizedString("_albums_list_album_name_validation_nonempty_", comment: "")]
-        } else if trimmed.count < 3 {
-            return [NSLocalizedString("_albums_list_album_name_validation_min_length_", comment: "")]
-        } else if trimmed.count > 30 {
-            return [NSLocalizedString("_albums_list_album_name_validation_max_length_", comment: "")]
-        } else if trimmed.contains("/") || trimmed.contains("\\") {
-            return [NSLocalizedString("_albums_list_album_name_validation_specials_", comment: "")]
-        }
-
-        return []
     }
 
     // MARK: - Popups
@@ -113,9 +86,8 @@ class AlbumDetailsViewModel: ObservableObject {
 
     func onRenameAlbumPopupConfirm() {
         let trimmedName = newAlbumName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let errors = validateAlbumName(trimmedName)
-        if let firstError = errors.first {
-            newAlbumNameError = firstError
+        if let error = AlbumsManager.albumNameError(trimmedName) {
+            newAlbumNameError = error
             return
         }
 
@@ -303,55 +275,14 @@ class AlbumDetailsViewModel: ObservableObject {
             return
         }
 
-        self.isLoadingPopupVisible = true
-        let group = DispatchGroup()
-        var hadAnySuccess = false
-
-        for photo in selectedPhotos {
-            guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(photo) else {
-                Task {
-                    await showErrorBanner(windowScene: self.windowScene, text: "_media_not_available_")
-                }
-                continue
-            }
-            group.enter()
-
-            NextcloudKit.shared.copyPhotoToAlbum(
-                account: account,
-                sourcePath: metadata.serverUrlFileName,
-                albumName: album.name,
-                fileName: metadata.fileName,
-                collection: album.collection
-            ) { [weak self] result in
-                Task { @MainActor [weak self] in
-                    defer { group.leave() }
-                    switch result {
-                    case .success:
-                        hadAnySuccess = true
-                    case .failure(let error):
-                        await showErrorBanner(windowScene: self?.windowScene, error: error)
-                    }
-                }
-            }
-        }
-
-        group.notify(queue: .main) { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isLoadingPopupVisible = false
-                guard hadAnySuccess else { return }
-                AlbumsManager.shared.invalidatePhotoRequest(for: self.album)
-                self.loadAlbumPhotos()
-                AlbumsManager.shared.syncAlbums(for: self.account)
-            }
-        }
-    }
-}
-
-extension AlbumDetailsViewModel: AlbumActionHandler {
-    func deleteMetadataFromAlbum(_ selectedMetadatas: [tableMetadata]) {
-        Task {
-            await self.deletePhotos(with: selectedMetadatas)
+        isLoadingPopupVisible = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let added = await AlbumsManager.shared.addPhotos(selectedPhotos, to: self.album, windowScene: self.windowScene)
+            self.isLoadingPopupVisible = false
+            guard added else { return }
+            self.loadAlbumPhotos()
+            AlbumsManager.shared.syncAlbums(for: self.account)
         }
     }
 }

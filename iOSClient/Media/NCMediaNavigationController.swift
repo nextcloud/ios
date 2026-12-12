@@ -475,44 +475,11 @@ class NCMediaNavigationController: NCMainNavigationController {
             return
         }
 
-        var completed = 0
-        var succeeded = 0
-        let total = selectedPhotos.count
-        func finishIfDone() {
-            completed += 1
-            guard completed == total, succeeded > 0 else { return }
-            AlbumsManager.shared.invalidatePhotoRequest(for: album)
+        Task { @MainActor in
+            let windowScene = controller.viewIfLoaded?.window?.windowScene
+            guard await AlbumsManager.shared.addPhotos(selectedPhotos, to: album, windowScene: windowScene) else { return }
             AlbumsManager.shared.syncAlbums(for: controller.account)
             showAlbumAndNotify(album, controller: controller)
-        }
-
-        for photo in selectedPhotos {
-            guard let metadata = NCManageDatabase.shared.getMetadataFromOcId(photo) else {
-                Task {
-                    await showErrorBanner(windowScene: controller.viewIfLoaded?.window?.windowScene, text: "_media_not_available_")
-                }
-                finishIfDone()
-                continue
-            }
-
-            NextcloudKit.shared.copyPhotoToAlbum(
-                account: controller.account,
-                sourcePath: metadata.serverUrlFileName,
-                albumName: album.name,
-                fileName: metadata.fileName,
-                collection: album.collection
-            ) { result in
-                switch result {
-                case .success:
-                    succeeded += 1
-                    finishIfDone()
-                case .failure(let error):
-                    Task {
-                        await showErrorBanner(windowScene: controller.viewIfLoaded?.window?.windowScene, error: error)
-                    }
-                    finishIfDone()
-                }
-            }
         }
     }
 
