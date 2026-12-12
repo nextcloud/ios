@@ -23,6 +23,8 @@ final class NCMediaNetwork {
 
     /// Returns whether the server had at least `limit` files in the range: then the page does not reach `lastDate`,
     /// and files older than its last one were not searched. Hidden files count, as the server counts them.
+    /// `complete` is false when a search failed or was skipped: the page can be shown, but files missing from it
+    /// may still exist, so it cannot show what was deleted. nil when nothing could be searched.
     @MainActor
     @discardableResult
     func searchMediaPage(path: String,
@@ -33,9 +35,9 @@ final class NCMediaNetwork {
                          paginate: Bool,
                          limit: Int,
                          filter: NCMediaFilter = .all,
-                         update: @escaping (_ files: [NKFile]) async -> Void) async -> Bool {
+                         update: @escaping (_ files: [NKFile]) async -> Void) async -> (reachedLimit: Bool, complete: Bool)? {
         guard let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: account) else {
-            return false
+            return nil
         }
         let href = "/files/" + nkSession.userId + path
         let modifiedProperty = "d:" + NCGlobal.shared.mediaPropOrder
@@ -57,7 +59,8 @@ final class NCMediaNetwork {
             let count = await search(urlBase: nkSession.urlBase, account: account, body: body, paginate: paginate) { files in
                 await update(files.sorted { $0.date > $1.date })
             }
-            return (count ?? 0) >= limit
+            // A search that fails on a later page has already sent its first pages.
+            return ((count ?? 0) >= limit, count != nil)
         }
 
         // DAV can sort by either property, but cannot order by a fallback expression.
@@ -78,7 +81,7 @@ final class NCMediaNetwork {
             capturedSucceeded = count != nil
             capturedCount = count ?? 0
             guard !Task.isCancelled else {
-                return false
+                return nil
             }
             if !capturedSucceeded {
                 // Some servers cannot order by indexed metadata (nextcloud/server#64383).
@@ -97,7 +100,7 @@ final class NCMediaNetwork {
             files.append(contentsOf: $0)
         })
         guard !Task.isCancelled else {
-            return false
+            return nil
         }
         if fallbackCount == nil {
             nkLog(warning: "Media search by modification date failed")
@@ -109,10 +112,11 @@ final class NCMediaNetwork {
         let sortedFiles = uniqueFiles.sorted { dateSort.date(for: $0) > dateSort.date(for: $1) }
         // Both searches failed: report nothing, or the caller would take every cached file as deleted.
         guard (searchesCaptured && capturedSucceeded) || fallbackCount != nil else {
-            return false
+            return nil
         }
         await update(Array(sortedFiles.prefix(limit)))
-        return capturedCount >= limit || (fallbackCount ?? 0) >= limit || sortedFiles.count >= limit
+        let reachedLimit = capturedCount >= limit || (fallbackCount ?? 0) >= limit || sortedFiles.count >= limit
+        return (reachedLimit, searchesCaptured && capturedSucceeded && fallbackCount != nil)
     }
 
     /// Returns how many files the server sent, hidden ones included, or nil if the search failed.

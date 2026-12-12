@@ -57,7 +57,14 @@ class NCMedia: UIViewController {
     var searchMediaTask: Task<Void, Never>?
     var buildDataSourceTask: Task<Void, Never>?
 
-    var datasourceMediaInProgress: Bool = false
+    var datasourceMediaInProgress: Bool = false {
+        didSet {
+            // Same as below: an empty timeline must not keep "Search in progress" once loading ends.
+            if oldValue, !datasourceMediaInProgress, dataSource.isEmpty() {
+                collectionViewReloadData()
+            }
+        }
+    }
     /// A search was asked for while another was running.
     var searchMediaPending = false
     var searchMediaInProgress: Bool = false {

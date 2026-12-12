@@ -21,14 +21,18 @@ extension NCMedia: NCTransferDelegate {
         }
 
         // The debouncer runs the block in its own task: start the search there and keep it in
-        // searchMediaTask, so a filter, sort or account change can still cancel it.
+        // searchMediaTask, so a filter, sort or account change can still cancel it. A transfer must not
+        // cancel a running search, or a long upload would restart it forever: queue another run instead.
         Task { [weak self] in
             guard let self else {
                 return
             }
 
             await self.debouncerSearch.call {
-                self.searchMediaTask?.cancel()
+                guard !self.searchMediaInProgress else {
+                    self.searchMediaPending = true
+                    return
+                }
                 self.searchMediaTask = Task { [weak self] in
                     await self?.searchMediaUI()
                 }

@@ -251,9 +251,7 @@ extension NCMedia {
                 return
             }
         } else if dateSort == .captured, hasFilter, visibleCells.isEmpty {
-            // The cached timeline holds both media types: continue from its oldest item instead of
-            // searching it again from the top, page by page, on every refresh.
-            await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort)
+            await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort, fromLatest: true)
             return
         }
         let reachedBottom = lastDateNew == .distantPast
@@ -359,7 +357,7 @@ extension NCMedia {
               self.dateSort == dateSort,
               self.filter == filter {
             var receivedFiles: [NKFile] = []
-            let reachedLimit = await NCMediaNetwork().searchMediaPage(
+            let result = await NCMediaNetwork().searchMediaPage(
                 path: mediaPath,
                 firstDate: upperDate,
                 lastDate: .distantPast,
@@ -400,7 +398,7 @@ extension NCMedia {
                 }
                 return filter.includes(classFile: file.classFile, livePhotoFile: file.livePhotoFile, favorite: file.favorite, date: dateSort.date(for: file))
             }
-            if foundMatchingMedia || !reachedLimit {
+            if foundMatchingMedia || result?.reachedLimit != true {
                 return
             }
 
@@ -427,8 +425,7 @@ extension NCMedia {
         }
 
         var receivedFiles: [NKFile] = []
-        var received = false
-        let reachedLimit = await NCMediaNetwork().searchMediaPage(
+        let result = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
             lastDate: lastDate,
@@ -436,12 +433,11 @@ extension NCMedia {
             dateSort: dateSort,
             paginate: false,
             limit: limit) { files in
-                received = true
                 receivedFiles.append(contentsOf: files)
             }
 
-        // A failed search is not an empty one: nothing can be said about deletions.
-        guard received,
+        // A failed search is not an empty one, and an incomplete one can't show what was deleted.
+        guard let result,
               !Task.isCancelled,
               self.session.account == account,
               self.dateSort == dateSort else {
@@ -451,7 +447,7 @@ extension NCMedia {
         // A full page stops at its oldest file: older cached files were not searched,
         // so their absence does not mean they were deleted.
         var searchedLastDate = lastDate
-        if reachedLimit, let oldestFile = receivedFiles.last {
+        if result.reachedLimit, let oldestFile = receivedFiles.last {
             searchedLastDate = max(lastDate, dateSort.date(for: oldestFile))
         }
 
@@ -462,7 +458,7 @@ extension NCMedia {
             mediaPath: mediaPath,
             account: account,
             dateSort: dateSort,
-            verifyDeletions: dateSort == .modified
+            verifyDeletions: result.complete && dateSort == .modified
         ) {
             guard !Task.isCancelled,
                   self.session.account == account else {
@@ -487,8 +483,7 @@ extension NCMedia {
         // Compare the whole requested range at once: by page, a file deleted at either edge of the
         // visible range, or a range now empty on the server, would never be compared.
         var receivedFiles: [NKFile] = []
-        var received = false
-        let reachedLimit = await NCMediaNetwork().searchMediaPage(
+        let result = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
             lastDate: lastDate,
@@ -496,10 +491,10 @@ extension NCMedia {
             dateSort: dateSort,
             paginate: true,
             limit: limit) { files in
-                received = true
                 receivedFiles.append(contentsOf: files)
             }
-        guard received,
+        // A failed search is not an empty one, and an incomplete one can't show what was deleted.
+        guard let result,
               !Task.isCancelled,
               self.session.account == account,
               self.dateSort == dateSort else {
@@ -507,7 +502,7 @@ extension NCMedia {
         }
         // Past the limit, files older than the last one received were not searched.
         var checkedLastDate = lastDate
-        if reachedLimit, let oldestFile = receivedFiles.last {
+        if result.reachedLimit, let oldestFile = receivedFiles.last {
             checkedLastDate = max(lastDate, dateSort.date(for: oldestFile))
         }
 
@@ -517,7 +512,8 @@ extension NCMedia {
             lastDate: checkedLastDate as NSDate,
             mediaPath: mediaPath,
             account: account,
-            dateSort: dateSort
+            dateSort: dateSort,
+            verifyDeletions: result.complete
         ) {
             guard !Task.isCancelled,
                   self.session.account == account else {
