@@ -130,10 +130,9 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             account: account,
             dateSort: .modified,
             paginate: false,
-            limit: Self.latestPhotosCount) { _ in
-        } update: { newFiles in
+            limit: Self.latestPhotosCount) { newFiles in
             files.append(contentsOf: newFiles)
-        } finish: { }
+        }
 
         guard !files.isEmpty, self.controller?.account == account else { return }
         _ = await NCManageDatabase.shared.syncPlaceholderMetadatasAsync(files: files, metadatas: [])

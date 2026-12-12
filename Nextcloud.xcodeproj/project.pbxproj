@@ -553,7 +553,6 @@
 		F75A6435307DFA2C0059B78E /* PhotoSelectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A642E307DFA2C0059B78E /* PhotoSelectionSheet.swift */; };
 		F75A6436307DFA2C0059B78E /* AlbumsNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A642A307DFA2C0059B78E /* AlbumsNavigator.swift */; };
 		F75A6437307DFA2C0059B78E /* NCLoadingAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641A307DFA2C0059B78E /* NCLoadingAlert.swift */; };
-		F75A6438307DFA2C0059B78E /* MediaSelectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641E307DFA2C0059B78E /* MediaSelectionSheet.swift */; };
 		F75A6439307DFA2C0059B78E /* NoPhotosEmptyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641F307DFA2C0059B78E /* NoPhotosEmptyView.swift */; };
 		F75A643A307DFA2C0059B78E /* AlbumDetailsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75A641D307DFA2C0059B78E /* AlbumDetailsViewModel.swift */; };
 		A1B5A0C32F3C000100D0A1B1 /* AlbumSharingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */; };
@@ -1768,7 +1767,6 @@
 		A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagPhotosScreen.swift; sourceTree = "<group>"; };
 		A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesScreen.swift; sourceTree = "<group>"; };
 		A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlbumSharingViewModel.swift; sourceTree = "<group>"; };
-		F75A641E307DFA2C0059B78E /* MediaSelectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaSelectionSheet.swift; sourceTree = "<group>"; };
 		F75A641F307DFA2C0059B78E /* NoPhotosEmptyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoPhotosEmptyView.swift; sourceTree = "<group>"; };
 		F75A6420307DFA2C0059B78E /* PhotoGridItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoGridItemView.swift; sourceTree = "<group>"; };
 		F75A6421307DFA2C0059B78E /* PhotosGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosGridView.swift; sourceTree = "<group>"; };
@@ -3148,7 +3146,6 @@
 			children = (
 				F75A641C307DFA2C0059B78E /* AlbumDetailsScreen.swift */,
 				F75A641D307DFA2C0059B78E /* AlbumDetailsViewModel.swift */,
-				F75A641E307DFA2C0059B78E /* MediaSelectionSheet.swift */,
 				F75A641F307DFA2C0059B78E /* NoPhotosEmptyView.swift */,
 				F75A6420307DFA2C0059B78E /* PhotoGridItemView.swift */,
 				F75A6421307DFA2C0059B78E /* PhotosGridView.swift */,
@@ -5514,7 +5511,6 @@
 				F75A6435307DFA2C0059B78E /* PhotoSelectionSheet.swift in Sources */,
 				F75A6436307DFA2C0059B78E /* AlbumsNavigator.swift in Sources */,
 				F75A6437307DFA2C0059B78E /* NCLoadingAlert.swift in Sources */,
-				F75A6438307DFA2C0059B78E /* MediaSelectionSheet.swift in Sources */,
 				F75A6439307DFA2C0059B78E /* NoPhotosEmptyView.swift in Sources */,
 				F75A643A307DFA2C0059B78E /* AlbumDetailsViewModel.swift in Sources */,
 				A1B5A0C32F3C000100D0A1B1 /* AlbumSharingSheet.swift in Sources */,

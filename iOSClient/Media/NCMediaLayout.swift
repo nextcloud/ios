@@ -44,36 +44,6 @@ public class NCMediaLayout: UICollectionViewLayout {
             invalidateIfNotEqual(oldValue, newValue: minimumColumnSpacing)
         }
     }
-    public var minimumInteritemSpacing: Float = .zero {
-        didSet {
-            invalidateIfNotEqual(oldValue, newValue: minimumInteritemSpacing)
-        }
-    }
-    public var headerHeight: Float = .zero {
-        didSet {
-            invalidateIfNotEqual(oldValue, newValue: headerHeight)
-        }
-    }
-    public var footerHeight: Float = .zero {
-        didSet {
-            invalidateIfNotEqual(oldValue, newValue: footerHeight)
-        }
-    }
-    public var headerInset: UIEdgeInsets = .zero {
-        didSet {
-            invalidateIfNotEqual(oldValue, newValue: headerInset)
-        }
-    }
-    public var footerInset: UIEdgeInsets = .zero {
-        didSet {
-            invalidateIfNotEqual(oldValue, newValue: footerInset)
-        }
-    }
-    public var sectionInset: UIEdgeInsets = .zero {
-        didSet {
-            invalidateIfNotEqual(oldValue, newValue: sectionInset)
-        }
-    }
     public override var collectionViewContentSize: CGSize {
         guard let collectionView else {
             return .zero
@@ -126,6 +96,8 @@ public class NCMediaLayout: UICollectionViewLayout {
     }
     private var preparedLayouts = [String: PreparedLayout]()
     private var preparedLayoutsDataVersion: String?
+    /// Kept only for the current width: a rotation or a window resize would otherwise add a full copy each time.
+    private var preparedLayoutsWidth: CGFloat = 0
 
     // MARK: - UICollectionViewLayout Methods
     public override func prepare() {
@@ -147,9 +119,10 @@ public class NCMediaLayout: UICollectionViewLayout {
         preparedSignature = signature
 
         let dataVersion = delegate.getLayoutDataVersion()
-        if dataVersion != preparedLayoutsDataVersion {
+        if dataVersion != preparedLayoutsDataVersion || collectionView.bounds.width != preparedLayoutsWidth {
             preparedLayouts.removeAll()
             preparedLayoutsDataVersion = dataVersion
+            preparedLayoutsWidth = collectionView.bounds.width
         }
         if dataVersion != nil, let prepared = preparedLayouts[signature] {
             restore(prepared)

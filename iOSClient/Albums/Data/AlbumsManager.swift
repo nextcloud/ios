@@ -5,6 +5,7 @@
 
 import Foundation
 import Combine
+import UIKit
 import NextcloudKit
 
 // Subject access is locked; refresh state is isolated to the main actor.
@@ -241,6 +242,72 @@ final class AlbumsManager: @unchecked Sendable {
         file.fileId = lastPhotoId
         file.account = album.account
         return try? await metadata(for: file, in: album, instanceId: nil)
+    }
+
+    // MARK: - Adding photos
+
+    /// Copies the photos into the album, showing an error for each one that fails.
+    /// Returns whether at least one was added; the album's cached photos are then out of date.
+    @MainActor
+    func addPhotos(_ ocIds: [String], to album: NKPhotoAlbum, windowScene: UIWindowScene?) async -> Bool {
+        // Send several copies at once, as many as the server accepts in parallel.
+        let added = await withTaskGroup(of: Bool.self) { group in
+            var pending = ocIds.makeIterator()
+            var added = false
+            for _ in 0..<max(1, NCBrandOptions.shared.httpMaximumConnectionsPerHost) {
+                guard let ocId = pending.next() else { break }
+                group.addTask { await self.addPhoto(ocId, to: album, windowScene: windowScene) }
+            }
+            while let result = await group.next() {
+                added = added || result
+                if let ocId = pending.next() {
+                    group.addTask { await self.addPhoto(ocId, to: album, windowScene: windowScene) }
+                }
+            }
+            return added
+        }
+        if added {
+            invalidatePhotoRequest(for: album)
+        }
+        return added
+    }
+
+    private func addPhoto(_ ocId: String, to album: NKPhotoAlbum, windowScene: UIWindowScene?) async -> Bool {
+        guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(ocId) else {
+            await showErrorBanner(windowScene: windowScene, text: "_media_not_available_")
+            return false
+        }
+        let result: Result<String, NKError> = await withCheckedContinuation { continuation in
+            NextcloudKit.shared.copyPhotoToAlbum(account: album.account,
+                                                 sourcePath: metadata.serverUrlFileName,
+                                                 albumName: album.name,
+                                                 fileName: metadata.fileName,
+                                                 collection: album.collection) {
+                continuation.resume(returning: $0)
+            }
+        }
+        switch result {
+        case .success:
+            return true
+        case .failure(let error):
+            await showErrorBanner(windowScene: windowScene, error: error)
+            return false
+        }
+    }
+
+    /// Why a name cannot be used for an album, or nil when it can.
+    static func albumNameError(_ name: String) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return NSLocalizedString("_albums_list_album_name_validation_nonempty_", comment: "")
+        } else if trimmed.count < 3 {
+            return NSLocalizedString("_albums_list_album_name_validation_min_length_", comment: "")
+        } else if trimmed.count > 30 {
+            return NSLocalizedString("_albums_list_album_name_validation_max_length_", comment: "")
+        } else if trimmed.contains("/") || trimmed.contains("\\") {
+            return NSLocalizedString("_albums_list_album_name_validation_specials_", comment: "")
+        }
+        return nil
     }
 
     // MARK: - Tags

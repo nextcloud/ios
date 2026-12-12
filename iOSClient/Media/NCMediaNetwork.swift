@@ -33,11 +33,7 @@ final class NCMediaNetwork {
                          paginate: Bool,
                          limit: Int,
                          filter: NCMediaFilter = .all,
-                         taskHandler: @escaping (_ task: URLSessionTask) -> Void = { _ in },
-                         update: @escaping (_ files: [NKFile]) async -> Void,
-                         finish: @escaping () -> Void) async -> Bool {
-        defer { finish() }
-
+                         update: @escaping (_ files: [NKFile]) async -> Void) async -> Bool {
         guard let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: account) else {
             return false
         }
@@ -58,7 +54,7 @@ final class NCMediaNetwork {
             let body = getRequestBodySearchMedia(href: href, elementDate: modifiedProperty,
                                                  lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
                                                  favoritesOnly: favoritesOnly, days: modifiedDays)
-            let count = await search(urlBase: nkSession.urlBase, account: account, body: body, paginate: paginate, taskHandler: taskHandler) { files in
+            let count = await search(urlBase: nkSession.urlBase, account: account, body: body, paginate: paginate) { files in
                 await update(files.sorted { $0.date > $1.date })
             }
             return (count ?? 0) >= limit
@@ -75,7 +71,7 @@ final class NCMediaNetwork {
             let capturedBody = getRequestBodySearchMedia(href: href, elementDate: Self.captureDateProperty,
                                                          lessDate: String(capturedFirstDate), greaterDate: String(capturedLastDate), limit: String(limit),
                                                          favoritesOnly: favoritesOnly, days: capturedDays)
-            let count = await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, taskHandler: taskHandler, update: {
+            let count = await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, update: {
                 files.append(contentsOf: $0)
             })
             capturedSucceeded = count != nil
@@ -96,7 +92,7 @@ final class NCMediaNetwork {
                                                      lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
                                                      missingCaptureDate: capturedSucceeded, favoritesOnly: favoritesOnly, days: modifiedDays)
         // If this search fails, keep the captured results instead of dropping the whole page.
-        let fallbackCount = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, taskHandler: taskHandler, update: {
+        let fallbackCount = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, update: {
             files.append(contentsOf: $0)
         })
         guard !Task.isCancelled else {
@@ -120,7 +116,6 @@ final class NCMediaNetwork {
                         account: String,
                         body: String,
                         paginate: Bool,
-                        taskHandler: @escaping (URLSessionTask) -> Void,
                         update: ([NKFile]) async -> Void) async -> Int? {
         let nkComm = NextcloudKit.shared.nkCommonInstance
         let httpBody = Data(body.utf8)
@@ -138,7 +133,7 @@ final class NCMediaNetwork {
                                            paginateCount: paginateCount,
                                            queue: .global(qos: .utility))
 
-            let results = await NextcloudKit.shared.searchAsync(serverUrl: urlBase, httpBody: httpBody, showHiddenFiles: true, includeHiddenFiles: [], account: account, options: options, taskHandler: taskHandler)
+            let results = await NextcloudKit.shared.searchAsync(serverUrl: urlBase, httpBody: httpBody, showHiddenFiles: true, includeHiddenFiles: [], account: account, options: options)
             guard results.error == .success, let files = results.files, !Task.isCancelled else {
                 return nil
             }

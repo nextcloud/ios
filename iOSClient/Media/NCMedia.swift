@@ -54,12 +54,6 @@ class NCMedia: UIViewController {
     let debouncerLoadDataSource = NCDebouncer(delay: .seconds(3), maxEventCount: 10)
     let debouncerSearch = NCDebouncer(delay: .seconds(2), maxEventCount: 10)
 
-    struct CollectionViewScrollAnchor {
-        let ocId: String
-        let deltaX: CGFloat
-        let deltaY: CGFloat
-    }
-
     var searchMediaTask: Task<Void, Never>?
     var buildDataSourceTask: Task<Void, Never>?
 
@@ -172,7 +166,6 @@ class NCMedia: UIViewController {
         collectionView.dropDelegate = self
         collectionView.accessibilityIdentifier = "NCMedia"
 
-        layout.sectionInset = UIEdgeInsets(top: 0, left: 2, bottom: 0, right: 2)
         layout.overlaysSectionHeader = true
         collectionView.collectionViewLayout = layout
         let mediaLayout = database.getLayoutForView(account: session.account, key: global.layoutViewMedia, serverUrl: "", layoutType: global.mediaLayoutRatio)
