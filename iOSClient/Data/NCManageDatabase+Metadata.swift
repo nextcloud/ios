@@ -961,8 +961,9 @@ extension NCManageDatabase {
         files: [NKFile],
         metadatas: [tableMetadata]
     ) async -> (inserted: Int, updated: Int, deleted: [tableMetadata]) {
+        // A range now empty on the server: every cached file in it is a deletion candidate.
         guard !files.isEmpty else {
-            return (0, 0, [])
+            return (0, 0, metadatas)
         }
 
         let filesByOcId = Dictionary(files.map { ($0.ocId, $0) }, uniquingKeysWith: { _, new in new })
@@ -992,7 +993,12 @@ extension NCManageDatabase {
                 // Photos cached before the search asked for GPS learn their position for the map.
                 let locationChanged = (file.latitude != 0 || file.longitude != 0)
                     && (file.latitude != metadata.latitude || file.longitude != metadata.longitude)
+                // Moved or renamed on the server: actions on this file must use its new path, or a delete
+                // would miss it, or hit another file that took the old name. Leave local changes in progress.
+                let pathChanged = (file.serverUrl != metadata.serverUrl || file.fileName != metadata.fileName)
+                    && metadata.status == NCGlobal.shared.metadataStatusNormal
                 guard file.etag != metadata.etag ||
+                      pathChanged ||
                       locationChanged ||
                       file.date != metadata.date as Date ||
                       captureDate != metadata.datePhotosOriginal as Date ||
@@ -1004,6 +1010,13 @@ extension NCManageDatabase {
                 metadata.etag = file.etag
                 metadata.date = file.date as NSDate
                 metadata.datePhotosOriginal = captureDate as NSDate
+                if pathChanged {
+                    metadata.fileName = file.fileName
+                    metadata.fileNameView = file.fileName
+                    metadata.path = file.path
+                    metadata.serverUrl = file.serverUrl
+                    metadata.serverUrlFileName = NCUtilityFileSystem().createServerUrl(serverUrl: file.serverUrl, fileName: file.fileName)
+                }
                 if favoriteChanged {
                     metadata.favorite = file.favorite
                 }

@@ -203,7 +203,9 @@ extension NCMedia: UICollectionViewDataSource {
                     guard let visibleIndexPath = self.collectionView.indexPathsForVisibleItems.first(where: {
                         self.dataSource.getCompactMetadata(indexPath: $0)?.ocId == ocId
                     }),
-                    let cell = self.collectionView.cellForItem(at: visibleIndexPath) as? NCMediaCell, cell.identifier == ocId else {
+                    let cell = self.collectionView.cellForItem(at: visibleIndexPath) as? NCMediaCell, cell.identifier == ocId,
+                    // After a pinch the cell shows another size: don't put back the old one.
+                    ext == self.global.getSizeExtension(column: self.numberOfColumns, viewWidth: self.collectionView.bounds.width) else {
                         return
                     }
 
@@ -255,7 +257,9 @@ extension NCMedia: UICollectionViewDataSource {
         cell.identifier = ocId
         cell.imageStatus.image = nil
 
-        if cell.image.frame.width > 60 {
+        // The cell's own frame is still the one of its previous use: ask the layout for its new width.
+        let cellWidth = collectionView.layoutAttributesForItem(at: indexPath)?.frame.width ?? cell.bounds.width
+        if cellWidth > 60 {
             if compactMetadata.isVideo {
                 cell.imageStatus.image = playImage
             } else if compactMetadata.isLivePhoto {
@@ -316,7 +320,9 @@ extension NCMedia: UICollectionViewDataSource {
                       let currentCell = collectionView.cellForItem(
                         at: indexPath
                       ) as? NCMediaCell,
-                      currentCell.identifier == ocId else {
+                      currentCell.identifier == ocId,
+                      // After a pinch the cell shows another size: a slower, older one must not replace it.
+                      ext == self.global.getSizeExtension(column: self.numberOfColumns, viewWidth: collectionView.bounds.width) else {
                     return
                 }
 

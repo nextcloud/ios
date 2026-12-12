@@ -357,7 +357,7 @@ extension NCMedia {
               self.dateSort == dateSort,
               self.filter == filter {
             var receivedFiles: [NKFile] = []
-            let reachedLimit = await NCMediaNetwork().searchMediaPage(
+            let result = await NCMediaNetwork().searchMediaPage(
                 path: mediaPath,
                 firstDate: upperDate,
                 lastDate: .distantPast,
@@ -398,7 +398,7 @@ extension NCMedia {
                 }
                 return filter.includes(classFile: file.classFile, livePhotoFile: file.livePhotoFile, favorite: file.favorite, date: dateSort.date(for: file))
             }
-            if foundMatchingMedia || !reachedLimit {
+            if foundMatchingMedia || result?.reachedLimit != true {
                 return
             }
 
@@ -425,7 +425,7 @@ extension NCMedia {
         }
 
         var receivedFiles: [NKFile] = []
-        let reachedLimit = await NCMediaNetwork().searchMediaPage(
+        let result = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
             lastDate: lastDate,
@@ -436,7 +436,9 @@ extension NCMedia {
                 receivedFiles.append(contentsOf: files)
             }
 
-        guard !Task.isCancelled,
+        // A failed search is not an empty one, and an incomplete one can't show what was deleted.
+        guard let result,
+              !Task.isCancelled,
               self.session.account == account,
               self.dateSort == dateSort else {
             return
@@ -445,7 +447,7 @@ extension NCMedia {
         // A full page stops at its oldest file: older cached files were not searched,
         // so their absence does not mean they were deleted.
         var searchedLastDate = lastDate
-        if reachedLimit, let oldestFile = receivedFiles.last {
+        if result.reachedLimit, let oldestFile = receivedFiles.last {
             searchedLastDate = max(lastDate, dateSort.date(for: oldestFile))
         }
 
@@ -456,7 +458,7 @@ extension NCMedia {
             mediaPath: mediaPath,
             account: account,
             dateSort: dateSort,
-            verifyDeletions: dateSort == .modified
+            verifyDeletions: result.complete && dateSort == .modified
         ) {
             guard !Task.isCancelled,
                   self.session.account == account else {
@@ -478,7 +480,10 @@ extension NCMedia {
                                      dateSort: NCMediaNetwork.DateSort,
                                      limit: Int,
                                      update: @escaping () -> Void) async {
-        await NCMediaNetwork().searchMediaPage(
+        // Compare the whole requested range at once: by page, a file deleted at either edge of the
+        // visible range, or a range now empty on the server, would never be compared.
+        var receivedFiles: [NKFile] = []
+        let result = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
             lastDate: lastDate,
@@ -486,33 +491,39 @@ extension NCMedia {
             dateSort: dateSort,
             paginate: true,
             limit: limit) { files in
-                guard !Task.isCancelled,
-                      self.session.account == account,
-                      self.dateSort == dateSort else {
-                    return
-                }
-
-                let pageFirstDate = files.first.map { dateSort.date(for: $0) } ?? firstDate
-                let pageLastDate = files.last.map { dateSort.date(for: $0) } ?? lastDate
-
-                await self.updateMediaMetadatas(
-                    files: files,
-                    firstDate: pageFirstDate as NSDate,
-                    lastDate: pageLastDate as NSDate,
-                    mediaPath: mediaPath,
-                    account: account,
-                    dateSort: dateSort
-                ) {
-                    guard !Task.isCancelled,
-                          self.session.account == account else {
-                        return
-                    }
-
-                    if self.isViewActived {
-                        update()
-                    }
-                }
+                receivedFiles.append(contentsOf: files)
             }
+        // A failed search is not an empty one, and an incomplete one can't show what was deleted.
+        guard let result,
+              !Task.isCancelled,
+              self.session.account == account,
+              self.dateSort == dateSort else {
+            return
+        }
+        // Past the limit, files older than the last one received were not searched.
+        var checkedLastDate = lastDate
+        if result.reachedLimit, let oldestFile = receivedFiles.last {
+            checkedLastDate = max(lastDate, dateSort.date(for: oldestFile))
+        }
+
+        await self.updateMediaMetadatas(
+            files: receivedFiles,
+            firstDate: firstDate as NSDate,
+            lastDate: checkedLastDate as NSDate,
+            mediaPath: mediaPath,
+            account: account,
+            dateSort: dateSort,
+            verifyDeletions: result.complete
+        ) {
+            guard !Task.isCancelled,
+                  self.session.account == account else {
+                return
+            }
+
+            if self.isViewActived {
+                update()
+            }
+        }
     }
 
     private func updateMediaMetadatas(files: [NKFile],
@@ -882,6 +893,7 @@ public class NCMediaDataSource: NSObject {
     func clearCompactMetadatas() {
         compactMetadatas.removeAll()
         sections.removeAll()
+        imageCacheWindowItems.removeAll()
     }
 
     func isEmpty() -> Bool {
@@ -976,6 +988,10 @@ public class NCMediaDataSource: NSObject {
 
         compactMetadatas.removeAll { metadata in
             ocIds.contains(metadata.ocId)
+        }
+        // Kept in step with compactMetadatas: the preload window is found by the same index.
+        imageCacheWindowItems.removeAll { item in
+            ocIds.contains(item.ocId)
         }
 
         sections = sections.compactMap { section in

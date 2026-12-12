@@ -21,6 +21,7 @@ class AlbumDetailsViewModel: ObservableObject {
     var isPlace: Bool { album.collection == .places }
     @Published private(set) var photos: [AlbumPhoto] = []
     @Published private(set) var isLoading: Bool = false
+    private var loadGeneration = 0
     @Published private(set) var hasCachedPhotos: Bool = false
     @Published private(set) var errorMessage: String?
     @Published var isLoadingPopupVisible: Bool = false
@@ -101,9 +102,9 @@ class AlbumDetailsViewModel: ObservableObject {
     }
 
     private func loadAlbumPhotos() {
-
-        guard !isLoading else { return }
-
+        // A newer load (after an edit or a pull to refresh) replaces a running one instead of being dropped.
+        loadGeneration += 1
+        let generation = loadGeneration
         let requestedAlbum = album
         let cached = NCManageDatabase.shared.getAlbumPhotos(album: requestedAlbum)
         if let cached {
@@ -115,16 +116,22 @@ class AlbumDetailsViewModel: ObservableObject {
 
         Task { @MainActor [weak self] in
             guard let self else { return }
-            defer { self.isLoading = false }
+            defer {
+                if generation == self.loadGeneration {
+                    self.isLoading = false
+                }
+            }
             do {
                 let photos = try await AlbumsManager.shared.refreshAlbumPhotos(requestedAlbum)
-                guard self.account == requestedAlbum.account, self.album.id == requestedAlbum.id else { return }
+                guard generation == self.loadGeneration,
+                      self.account == requestedAlbum.account, self.album.id == requestedAlbum.id else { return }
                 self.photos = photos
                 self.hasCachedPhotos = true
             } catch is CancellationError {
                 // A newer refresh or a successful edit superseded this response.
             } catch {
-                guard self.account == requestedAlbum.account, self.album.id == requestedAlbum.id else { return }
+                guard generation == self.loadGeneration,
+                      self.account == requestedAlbum.account, self.album.id == requestedAlbum.id else { return }
                 if !self.hasCachedPhotos {
                     self.errorMessage = NSLocalizedString("_albums_photos_error_msg_", comment: "")
                 }
@@ -159,7 +166,7 @@ class AlbumDetailsViewModel: ObservableObject {
         isLoadingPopupVisible = true
         defer { isLoadingPopupVisible = false }
 
-        let error = await deletePhotoFromAlbum(photo, metadata: photo.metadata)
+        let error = await deletePhotoFromAlbum(photo)
         guard error == .success else {
             await showErrorBanner(windowScene: windowScene, error: error)
             return
@@ -171,33 +178,12 @@ class AlbumDetailsViewModel: ObservableObject {
     }
 
     @MainActor
-    func deletePhotos(with metadatas: [tableMetadata]) async {
-        guard !isLoadingPopupVisible else { return }
-        isLoadingPopupVisible = true
-        defer {
-            isLoadingPopupVisible = false
-            AlbumsManager.shared.syncAlbums(for: account)
-        }
-
-        for metadata in metadatas where metadata.account == account {
-            guard let photo = photos.first(where: { $0.metadata.fileId == metadata.fileId }) else { continue }
-            let error = await deletePhotoFromAlbum(photo, metadata: metadata)
-            guard error == .success else {
-                await showErrorBanner(windowScene: windowScene, error: error)
-                return
-            }
-            photos.removeAll { $0.id == photo.id }
-            persistPhotosAfterRemoval()
-        }
-    }
-
-    @MainActor
     private func persistPhotosAfterRemoval() {
         AlbumsManager.shared.invalidatePhotoRequest(for: album)
         NCManageDatabase.shared.replaceAlbumPhotos(photos.map(\.metadata), album: album)
     }
 
-    func deletePhotoFromAlbum(_ photo: AlbumPhoto, metadata: tableMetadata) async -> NKError {
+    private func deletePhotoFromAlbum(_ photo: AlbumPhoto) async -> NKError {
         do {
             // The album's DAV filename can differ from the original metadata filename.
             // Resolve it when deleting instead of persisting a second photo representation.
@@ -219,7 +205,7 @@ class AlbumDetailsViewModel: ObservableObject {
                 return .success
             }
 
-            if nkError.errorCode == NCGlobal.shared.errorForbidden && metadata.isLivePhotoVideo {
+            if nkError.errorCode == NCGlobal.shared.errorForbidden && photo.metadata.isLivePhotoVideo {
                 return .success
             }
 

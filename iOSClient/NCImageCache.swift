@@ -214,7 +214,6 @@ private actor MediaWindowCache {
     private var lastCacheCenterIndex: Int?
     private var lastCacheExtension: String?
     private var cacheWindowTask: Task<Void, Never>?
-    private var missingImageCacheKeys: Set<String> = []
 
     private var cacheWindowRadius: Int {
         maximumCachedImages / 2
@@ -237,7 +236,6 @@ private actor MediaWindowCache {
         cacheWindowTask = nil
         lastCacheCenterIndex = nil
         lastCacheExtension = nil
-        missingImageCacheKeys.removeAll()
     }
 
     func update(
@@ -276,56 +274,25 @@ private actor MediaWindowCache {
     }
 
     private func load(imageCacheWindowItems: [NCImageCache.ImageCacheWindowItem], centerIndex: Int, ext: String, session: NCSession.Session) async {
-        let itemCount = imageCacheWindowItems.count
         guard imageCacheWindowItems.indices.contains(centerIndex) else {
             return
         }
         let lowerBound = max(0, centerIndex - cacheWindowRadius)
-        let upperBound = min(
-            itemCount,
-            centerIndex + cacheWindowRadius + 1
-        )
-        let items = Array(imageCacheWindowItems[lowerBound..<upperBound])
+        let upperBound = min(imageCacheWindowItems.count, centerIndex + cacheWindowRadius + 1)
+        // From the center outwards: after a jump, the items on screen load first.
+        let indices = (lowerBound..<upperBound).sorted { abs($0 - centerIndex) < abs($1 - centerIndex) }
         let userId = session.userId
         let urlBase = session.urlBase
 
-        var cacheHits = 0
-        var diskReads = 0
-        var knownMissingImages = 0
-        var newMissingImages = 0
-        var loadedImages = 0
-
-        print(
-            "[MEDIA CACHE] START center: \(centerIndex) " +
-            "range: \(lowerBound)..<\(upperBound) " +
-            "items: \(items.count) ext: \(ext)"
-        )
-
-        for item in items {
+        for index in indices {
             guard !Task.isCancelled else {
-                print(
-                    "[MEDIA CACHE] CANCELLED center: \(centerIndex) " +
-                    "hits: \(cacheHits) diskReads: \(diskReads) " +
-                    "knownMissing: \(knownMissingImages) " +
-                    "newMissing: \(newMissingImages) loaded: \(loadedImages)"
-                )
                 return
             }
-
-            let key = imageCacheKey(ocId: item.ocId, etag: item.etag, ext: ext)
-
-            if missingImageCacheKeys.contains(key) {
-                knownMissingImages += 1
-                continue
-            }
-
+            let item = imageCacheWindowItems[index]
             if imageCache.getImageCache(ocId: item.ocId, etag: item.etag, ext: ext) != nil {
-                cacheHits += 1
                 continue
             }
-
-            diskReads += 1
-
+            // A preview not on disk yet is tried again next time: the cell may have downloaded it since.
             let image = await Task.detached(priority: .utility) {
                 autoreleasepool {
                     // Decode here, not on the main thread when the cell first draws it.
@@ -333,37 +300,12 @@ private actor MediaWindowCache {
                     return image?.preparingForDisplay() ?? image
                 }
             }.value
-
             guard !Task.isCancelled else {
-                print(
-                    "[MEDIA CACHE] CANCELLED center: \(centerIndex) " +
-                    "hits: \(cacheHits) diskReads: \(diskReads) " +
-                    "knownMissing: \(knownMissingImages) " +
-                    "newMissing: \(newMissingImages) loaded: \(loadedImages)"
-                )
                 return
             }
-
-            guard let image else {
-                missingImageCacheKeys.insert(key)
-                newMissingImages += 1
-                continue
+            if let image {
+                imageCache.addImageCache(ocId: item.ocId, etag: item.etag, image: image, ext: ext)
             }
-
-            imageCache.addImageCache(ocId: item.ocId, etag: item.etag, image: image, ext: ext)
-
-            loadedImages += 1
         }
-
-        print(
-            "[MEDIA CACHE] END center: \(centerIndex) " +
-            "hits: \(cacheHits) diskReads: \(diskReads) " +
-            "knownMissing: \(knownMissingImages) " +
-            "newMissing: \(newMissingImages) loaded: \(loadedImages)"
-        )
-    }
-
-    private func imageCacheKey(ocId: String, etag: String, ext: String) -> String {
-        "\(ocId)-\(etag)-\(ext)"
     }
 }
