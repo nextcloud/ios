@@ -38,6 +38,8 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
     @Published var selectedLogLevel: NKLogLevel = .normal
     // State variable for storing the selected cache deletion interval.
     @Published var selectedInterval: CacheDeletionInterval = .never
+    // Disk space taken by the cache, formatted; nil while it is being computed.
+    @Published var cacheSize: String?
     // Root View Controller
     @Published var controller: NCMainTabBarController?
     // Get session
@@ -127,35 +129,51 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
         keychain.cleanUpDay = selectedInterval.rawValue
     }
 
-    /// Clears cache
+    /// Clears the cache: cancels every transfer, empties the cached database tables, removes downloaded
+    /// and offline files, and asks the open screens to load their content again from the server.
     func clearCache() {
         Task { @MainActor in
             NCActivityIndicator.shared.startActivity(backgroundView: self.controller?.view, style: .large, blurEffect: true)
+            let account = self.session.account
 
-            // Cancel all networking tasks
-            NCNetworking.shared.cancelAllTask()
+            // Wait until the transfers are cancelled, so none of them writes a file or a row after it is removed.
+            await NCNetworking.shared.cancelAllTask()
 
-            try? await Task.sleep(for: .seconds(1))
+            NCNetworking.shared.removeServerErrorAccount(account)
+            await NCManageDatabase.shared.clearDBCache()
+            URLCache.shared.removeAllCachedResponses()
 
-            NCNetworking.shared.removeServerErrorAccount(self.session.account)
-            NCManageDatabase.shared.clearDBCache()
-            do {
-                try await NCLocalDatabase.shared.clearDBCache()
-            } catch {
-                nkLog(error: "Unable to clear the local GRDB cache: \(error)")
+            // Removing many downloaded files can take seconds: do it off the main thread to keep the UI responsive.
+            await Task.detached(priority: .userInitiated) {
+                let ufs = NCUtilityFileSystem()
+                ufs.removeGroupDirectoryProviderStorage()
+                ufs.removeGroupLibraryDirectory()
+                ufs.removeDocumentsDirectory()
+                ufs.removeTemporaryDirectory()
+                ufs.createDirectoryStandard()
+            }.value
+            await self.updateCacheSize()
+
+            // The thumbnails in memory come from the previews just removed, and the open lists still show
+            // files as downloaded or offline: drop the thumbnails and reload the lists.
+            NCImageCache.shared.removeAll()
+            await NCNetworking.shared.transferDispatcher.notifyAllDelegates { delegate in
+                delegate.transferReloadData(serverUrl: nil)
+                delegate.transferReloadDataSource(serverUrl: nil, requestData: true, status: nil)
             }
 
-            let ufs = NCUtilityFileSystem()
-            ufs.removeGroupDirectoryProviderStorage()
-            ufs.removeGroupLibraryDirectory()
-            ufs.removeDocumentsDirectory()
-            ufs.removeTemporaryDirectory()
-            ufs.createDirectoryStandard()
-
-            await NCService().startRequestServicesServer(account: self.session.account, controller: self.controller)
+            await NCService().startRequestServicesServer(account: account, controller: self.controller)
 
             NCActivityIndicator.shared.stop()
         }
+    }
+
+    /// Computes the disk space that Clear cache frees: downloaded files, previews and the HTTP cache.
+    @MainActor
+    func updateCacheSize() async {
+        let size = await NCUtilityFileSystem().cacheSizeAsync() + Int64(URLCache.shared.currentDiskUsage)
+        // Decimal units, as in Settings > General > iPhone Storage.
+        cacheSize = ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
     }
 
     /// Removes all accounts & exits the Nextcloud application if specified.
