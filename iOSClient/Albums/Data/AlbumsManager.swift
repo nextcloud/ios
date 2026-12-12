@@ -150,11 +150,19 @@ final class AlbumsManager: @unchecked Sendable {
         try await NextcloudKit.shared.updateAlbumCollaboratorsAsync(albumName: album.name, collaborators: collaborators, account: album.account)
         // The server has saved them: if its list cannot be read now, the next change must still start
         // from this list, or it would drop the people just added.
-        let albums = try? await refreshAlbums(for: album.account)
-        return albums?.first(where: { $0.href == album.href })
-            ?? NKPhotoAlbum(account: album.account, href: album.href, lastPhotoId: album.lastPhotoId,
+        var albums = try? await refreshAlbums(for: album.account)
+        // A new public link gets its token from the server, and only this list returns it. Without it the
+        // link can't be copied, and the next change would send it tokenless, replacing it with a new one.
+        if albums == nil, collaborators.contains(where: { $0.kind == .link && $0.id.isEmpty }) {
+            albums = try? await refreshAlbums(for: album.account)
+        }
+        if let updated = albums?.first(where: { $0.href == album.href }) {
+            return updated
+        }
+        // Still unknown: show the new link as not there yet rather than keep it tokenless.
+        return NKPhotoAlbum(account: album.account, href: album.href, lastPhotoId: album.lastPhotoId,
                             itemCount: album.itemCount, location: album.location, dateRange: album.dateRange,
-                            collaboratorList: collaborators)
+                            collaboratorList: collaborators.filter { $0.kind != .link || !$0.id.isEmpty })
     }
 
     /// The detail screen and background synchronization share the same persistence path.
