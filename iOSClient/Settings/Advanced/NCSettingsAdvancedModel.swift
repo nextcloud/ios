@@ -127,32 +127,43 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
         keychain.cleanUpDay = selectedInterval.rawValue
     }
 
-    /// Clears cache
+    /// Clears the cache: cancels every transfer, empties the cached database tables, removes downloaded
+    /// and offline files, and asks the open screens to load their content again from the server.
     func clearCache() {
         Task { @MainActor in
             NCActivityIndicator.shared.startActivity(backgroundView: self.controller?.view, style: .large, blurEffect: true)
+            let account = self.session.account
 
-            // Cancel all networking tasks
-            NCNetworking.shared.cancelAllTask()
+            // Wait until the transfers are cancelled, so none of them writes a file or a row after it is removed.
+            await NCNetworking.shared.cancelAllTask()
 
-            try? await Task.sleep(for: .seconds(1))
-
-            NCNetworking.shared.removeServerErrorAccount(self.session.account)
-            NCManageDatabase.shared.clearDBCache()
+            NCNetworking.shared.removeServerErrorAccount(account)
+            await NCManageDatabase.shared.clearDBCache()
             do {
                 try await NCLocalDatabase.shared.clearDBCache()
             } catch {
                 nkLog(error: "Unable to clear the local GRDB cache: \(error)")
             }
 
-            let ufs = NCUtilityFileSystem()
-            ufs.removeGroupDirectoryProviderStorage()
-            ufs.removeGroupLibraryDirectory()
-            ufs.removeDocumentsDirectory()
-            ufs.removeTemporaryDirectory()
-            ufs.createDirectoryStandard()
+            // Removing many downloaded files can take seconds: do it off the main thread to keep the UI responsive.
+            await Task.detached(priority: .userInitiated) {
+                let ufs = NCUtilityFileSystem()
+                ufs.removeGroupDirectoryProviderStorage()
+                ufs.removeGroupLibraryDirectory()
+                ufs.removeDocumentsDirectory()
+                ufs.removeTemporaryDirectory()
+                ufs.createDirectoryStandard()
+            }.value
 
-            await NCService().startRequestServicesServer(account: self.session.account, controller: self.controller)
+            // The thumbnails in memory come from the previews just removed, and the open lists show rows
+            // that are no longer in the database: drop them and reload from the server.
+            NCImageCache.shared.removeAll()
+            await NCNetworking.shared.transferDispatcher.notifyAllDelegates { delegate in
+                delegate.transferReloadData(serverUrl: nil)
+                delegate.transferReloadDataSource(serverUrl: nil, requestData: true, status: nil)
+            }
+
+            await NCService().startRequestServicesServer(account: account, controller: self.controller)
 
             NCActivityIndicator.shared.stop()
         }

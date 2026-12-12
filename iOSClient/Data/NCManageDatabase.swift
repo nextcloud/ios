@@ -199,22 +199,22 @@ final class NCManageDatabase: @unchecked Sendable {
         }
     }
 
-    func clearDBCache() {
-        self.clearTable(tableAvatar.self)
-        self.clearTable(tableChunk.self)
-        self.clearTable(tableDirectory.self)
-        self.clearTable(TableDownloadLimit.self)
-        self.clearTable(tableExternalSites.self)
-        self.clearTable(tableLivePhoto.self)
-        self.clearTable(tableLocalFile.self)
-        self.clearTable(tableMediaMetadataBackfill.self)
-        self.clearTable(tableMediaPreviewBackfill.self)
-        self.clearTable(tableMetadata.self)
-        self.clearTable(tableMetadataTag.self)
-        self.clearTable(tableRecommendedFiles.self)
-        self.clearTable(tableShare.self)
-        self.clearTable(tableTrash.self)
-        self.clearTable(TableAlbum.self)
+    func clearDBCache() async {
+        await self.clearTableAsync(tableAvatar.self)
+        await self.clearTableAsync(tableChunk.self)
+        await self.clearTableAsync(tableDirectory.self)
+        await self.clearTableAsync(TableDownloadLimit.self)
+        await self.clearTableAsync(tableExternalSites.self)
+        await self.clearTableAsync(tableLivePhoto.self)
+        await self.clearTableAsync(tableLocalFile.self)
+        await self.clearTableAsync(tableMediaMetadataBackfill.self)
+        await self.clearTableAsync(tableMediaPreviewBackfill.self)
+        await self.clearTableAsync(tableMetadata.self)
+        await self.clearTableAsync(tableMetadataTag.self)
+        await self.clearTableAsync(tableRecommendedFiles.self)
+        await self.clearTableAsync(tableShare.self)
+        await self.clearTableAsync(tableTrash.self)
+        await self.clearTableAsync(TableAlbum.self)
     }
 
     func clearDatabase(account: String) {

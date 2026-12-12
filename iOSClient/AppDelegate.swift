@@ -294,7 +294,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     func resetApplication() {
         let utilityFileSystem = NCUtilityFileSystem()
 
-        NCNetworking.shared.cancelAllTask()
+        // The process exits right after the reset, so the cancellation is not awaited.
+        Task {
+            await NCNetworking.shared.cancelAllTask()
+        }
 
         URLCache.shared.removeAllCachedResponses()
 
