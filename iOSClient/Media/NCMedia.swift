@@ -45,8 +45,10 @@ class NCMedia: UIViewController {
     var videoImage = UIImage()
     var pinchGesture: UIPinchGestureRecognizer = UIPinchGestureRecognizer()
 
+    /// Media pinches through the same column counts on every device, up to 8: on a phone the last
+    /// step is the densest overview. Only a narrow window (iPad or Mac) stops earlier.
     var maxColumns: Int {
-        max(1, Int(collectionView.bounds.width / 55))
+        max(1, Int(collectionView.bounds.width / 40))
     }
     let columnsPinchTransition = NCColumnsPinchTransition()
     var numberOfColumns: Int = 0
