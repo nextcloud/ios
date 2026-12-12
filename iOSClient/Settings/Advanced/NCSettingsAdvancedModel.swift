@@ -133,7 +133,9 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
     /// and offline files, and asks the open screens to load their content again from the server.
     func clearCache() {
         Task { @MainActor in
-            NCActivityIndicator.shared.startActivity(backgroundView: self.controller?.view, style: .large, blurEffect: true)
+            // Without a background view the indicator covers the whole window, Settings included, and blocks
+            // every tap until the cache is cleared: a file opened meanwhile could be downloaded and then removed.
+            NCActivityIndicator.shared.startActivity(style: .large, blurEffect: true)
             let account = self.session.account
 
             // Wait until the transfers are cancelled, so none of them writes a file or a row after it is removed.
@@ -143,7 +145,7 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
             await NCManageDatabase.shared.clearDBCache()
             URLCache.shared.removeAllCachedResponses()
 
-            // Removing many downloaded files can take seconds: do it off the main thread to keep the UI responsive.
+            // Removing many downloaded files can take seconds: do it off the main thread so the indicator keeps spinning.
             await Task.detached(priority: .userInitiated) {
                 let ufs = NCUtilityFileSystem()
                 ufs.removeGroupDirectoryProviderStorage()
@@ -162,9 +164,10 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
                 delegate.transferReloadDataSource(serverUrl: nil, requestData: true, status: nil)
             }
 
-            await NCService().startRequestServicesServer(account: account, controller: self.controller)
-
+            // The local cleanup is done. Unblock the UI before talking to the server, which may be slow or offline.
             NCActivityIndicator.shared.stop()
+
+            await NCService().startRequestServicesServer(account: account, controller: self.controller)
         }
     }
 
