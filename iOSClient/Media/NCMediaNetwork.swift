@@ -67,7 +67,8 @@ final class NCMediaNetwork {
         var files: [NKFile] = []
         var capturedSucceeded = true
         var capturedCount = 0
-        if capturedFirstDate >= capturedLastDate {
+        let searchesCaptured = capturedFirstDate >= capturedLastDate
+        if searchesCaptured {
             let capturedBody = getRequestBodySearchMedia(href: href, elementDate: Self.captureDateProperty,
                                                          lessDate: String(capturedFirstDate), greaterDate: String(capturedLastDate), limit: String(limit),
                                                          favoritesOnly: favoritesOnly, days: capturedDays)
@@ -106,6 +107,10 @@ final class NCMediaNetwork {
         var seenOcIds = Set<String>()
         let uniqueFiles = files.filter { seenOcIds.insert($0.ocId).inserted }
         let sortedFiles = uniqueFiles.sorted { dateSort.date(for: $0) > dateSort.date(for: $1) }
+        // Both searches failed: report nothing, or the caller would take every cached file as deleted.
+        guard (searchesCaptured && capturedSucceeded) || fallbackCount != nil else {
+            return false
+        }
         await update(Array(sortedFiles.prefix(limit)))
         return capturedCount >= limit || (fallbackCount ?? 0) >= limit || sortedFiles.count >= limit
     }
@@ -126,7 +131,7 @@ final class NCMediaNetwork {
 
         while !Task.isCancelled {
             let options = NKRequestOptions(timeout: 180,
-                                           taskDescription: NCGlobal.shared.taskDescriptionRetrievesProperties,
+                                           taskDescription: NCGlobal.shared.taskDescriptionMediaSearch,
                                            paginate: paginate,
                                            paginateToken: paginateToken,
                                            paginateOffset: paginateOffset,

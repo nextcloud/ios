@@ -251,7 +251,9 @@ extension NCMedia {
                 return
             }
         } else if dateSort == .captured, hasFilter, visibleCells.isEmpty {
-            await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort, fromLatest: true)
+            // The cached timeline holds both media types: continue from its oldest item instead of
+            // searching it again from the top, page by page, on every refresh.
+            await searchEarlierMedia(mediaPath: tblAccount.mediaPath, account: account, dateSort: dateSort)
             return
         }
         let reachedBottom = lastDateNew == .distantPast
@@ -425,6 +427,7 @@ extension NCMedia {
         }
 
         var receivedFiles: [NKFile] = []
+        var received = false
         let reachedLimit = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
@@ -433,10 +436,13 @@ extension NCMedia {
             dateSort: dateSort,
             paginate: false,
             limit: limit) { files in
+                received = true
                 receivedFiles.append(contentsOf: files)
             }
 
-        guard !Task.isCancelled,
+        // A failed search is not an empty one: nothing can be said about deletions.
+        guard received,
+              !Task.isCancelled,
               self.session.account == account,
               self.dateSort == dateSort else {
             return
@@ -478,7 +484,11 @@ extension NCMedia {
                                      dateSort: NCMediaNetwork.DateSort,
                                      limit: Int,
                                      update: @escaping () -> Void) async {
-        await NCMediaNetwork().searchMediaPage(
+        // Compare the whole requested range at once: by page, a file deleted at either edge of the
+        // visible range, or a range now empty on the server, would never be compared.
+        var receivedFiles: [NKFile] = []
+        var received = false
+        let reachedLimit = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
             lastDate: lastDate,
@@ -486,33 +496,38 @@ extension NCMedia {
             dateSort: dateSort,
             paginate: true,
             limit: limit) { files in
-                guard !Task.isCancelled,
-                      self.session.account == account,
-                      self.dateSort == dateSort else {
-                    return
-                }
-
-                let pageFirstDate = files.first.map { dateSort.date(for: $0) } ?? firstDate
-                let pageLastDate = files.last.map { dateSort.date(for: $0) } ?? lastDate
-
-                await self.updateMediaMetadatas(
-                    files: files,
-                    firstDate: pageFirstDate as NSDate,
-                    lastDate: pageLastDate as NSDate,
-                    mediaPath: mediaPath,
-                    account: account,
-                    dateSort: dateSort
-                ) {
-                    guard !Task.isCancelled,
-                          self.session.account == account else {
-                        return
-                    }
-
-                    if self.isViewActived {
-                        update()
-                    }
-                }
+                received = true
+                receivedFiles.append(contentsOf: files)
             }
+        guard received,
+              !Task.isCancelled,
+              self.session.account == account,
+              self.dateSort == dateSort else {
+            return
+        }
+        // Past the limit, files older than the last one received were not searched.
+        var checkedLastDate = lastDate
+        if reachedLimit, let oldestFile = receivedFiles.last {
+            checkedLastDate = max(lastDate, dateSort.date(for: oldestFile))
+        }
+
+        await self.updateMediaMetadatas(
+            files: receivedFiles,
+            firstDate: firstDate as NSDate,
+            lastDate: checkedLastDate as NSDate,
+            mediaPath: mediaPath,
+            account: account,
+            dateSort: dateSort
+        ) {
+            guard !Task.isCancelled,
+                  self.session.account == account else {
+                return
+            }
+
+            if self.isViewActived {
+                update()
+            }
+        }
     }
 
     private func updateMediaMetadatas(files: [NKFile],
@@ -882,6 +897,7 @@ public class NCMediaDataSource: NSObject {
     func clearCompactMetadatas() {
         compactMetadatas.removeAll()
         sections.removeAll()
+        imageCacheWindowItems.removeAll()
     }
 
     func isEmpty() -> Bool {
@@ -976,6 +992,10 @@ public class NCMediaDataSource: NSObject {
 
         compactMetadatas.removeAll { metadata in
             ocIds.contains(metadata.ocId)
+        }
+        // Kept in step with compactMetadatas: the preload window is found by the same index.
+        imageCacheWindowItems.removeAll { item in
+            ocIds.contains(item.ocId)
         }
 
         sections = sections.compactMap { section in

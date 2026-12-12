@@ -961,8 +961,9 @@ extension NCManageDatabase {
         files: [NKFile],
         metadatas: [tableMetadata]
     ) async -> (inserted: Int, updated: Int, deleted: [tableMetadata]) {
+        // A range now empty on the server: every cached file in it is a deletion candidate.
         guard !files.isEmpty else {
-            return (0, 0, [])
+            return (0, 0, metadatas)
         }
 
         let filesByOcId = Dictionary(files.map { ($0.ocId, $0) }, uniquingKeysWith: { _, new in new })

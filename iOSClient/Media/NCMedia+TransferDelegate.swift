@@ -20,19 +20,18 @@ extension NCMedia: NCTransferDelegate {
             }
         }
 
-        searchMediaTask?.cancel()
-
-        searchMediaTask = Task { [weak self] in
+        // The debouncer runs the block in its own task: start the search there and keep it in
+        // searchMediaTask, so a filter, sort or account change can still cancel it.
+        Task { [weak self] in
             guard let self else {
                 return
             }
 
             await self.debouncerSearch.call {
-                guard !Task.isCancelled else {
-                    return
+                self.searchMediaTask?.cancel()
+                self.searchMediaTask = Task { [weak self] in
+                    await self?.searchMediaUI()
                 }
-
-                await self.searchMediaUI()
             }
         }
     }

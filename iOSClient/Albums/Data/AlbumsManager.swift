@@ -121,7 +121,13 @@ final class AlbumsManager: @unchecked Sendable {
         pendingRenames[album.account, default: [:]][album.href] = name
         // The server has renamed it: a list that cannot be read now must not undo that here.
         let albums = try? await refreshAlbums(for: album.account)
-        return albums?.first(where: { $0.account == album.account && $0.name == name }) ?? self.album(album, renamedTo: name)
+        if let renamed = albums?.first(where: { $0.account == album.account && $0.name == name }) {
+            return renamed
+        }
+        // Move the cached album to its new name now, so its screen keeps finding its photos.
+        let renamed = self.album(album, renamedTo: name)
+        NCManageDatabase.shared.updateAlbum(renamed, previousHref: album.href)
+        return renamed
     }
 
     /// The album under its new name, until the server's list confirms it.

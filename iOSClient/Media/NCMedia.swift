@@ -390,7 +390,7 @@ class NCMedia: UIViewController {
         timerSearchNewMedia = nil
 
         let tasks = await networking.getAllDataTask()
-        for task in tasks.filter({ $0.taskDescription == global.taskDescriptionRetrievesProperties }) {
+        for task in tasks.filter({ $0.taskDescription == global.taskDescriptionMediaSearch }) {
             task.cancel()
         }
     }

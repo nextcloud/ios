@@ -95,6 +95,9 @@ public class NCMediaLayout: UICollectionViewLayout {
         let unionRects: [CGRect]
     }
     private var preparedLayouts = [String: PreparedLayout]()
+    /// Each layout holds a frame per item: keep only the few a pinch goes back and forth between.
+    private var preparedLayoutOrder = [String]()
+    private let maximumPreparedLayouts = 3
     private var preparedLayoutsDataVersion: String?
     /// Kept only for the current width: a rotation or a window resize would otherwise add a full copy each time.
     private var preparedLayoutsWidth: CGFloat = 0
@@ -121,10 +124,13 @@ public class NCMediaLayout: UICollectionViewLayout {
         let dataVersion = delegate.getLayoutDataVersion()
         if dataVersion != preparedLayoutsDataVersion || collectionView.bounds.width != preparedLayoutsWidth {
             preparedLayouts.removeAll()
+            preparedLayoutOrder.removeAll()
             preparedLayoutsDataVersion = dataVersion
             preparedLayoutsWidth = collectionView.bounds.width
         }
         if dataVersion != nil, let prepared = preparedLayouts[signature] {
+            preparedLayoutOrder.removeAll { $0 == signature }
+            preparedLayoutOrder.append(signature)
             restore(prepared)
             return
         }
@@ -310,6 +316,11 @@ public class NCMediaLayout: UICollectionViewLayout {
         }
 
         if dataVersion != nil {
+            preparedLayoutOrder.removeAll { $0 == signature }
+            preparedLayoutOrder.append(signature)
+            if preparedLayoutOrder.count > maximumPreparedLayouts {
+                preparedLayouts[preparedLayoutOrder.removeFirst()] = nil
+            }
             preparedLayouts[signature] = PreparedLayout(
                 columnCount: columnCount,
                 frameWidth: frameWidth,
