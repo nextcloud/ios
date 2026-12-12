@@ -36,8 +36,6 @@ final class NCColumnsPinchTransition {
     /// The last column change of this pinch added columns: the grid on screen is the denser one
     /// the fingers asked for, so releasing must keep it, not go back to fewer columns.
     private var lastChangeAddedColumns = false
-    /// The column change a release is settling towards, applied when the animation ends.
-    private var pendingSwitch: (() -> Void)?
 
     func handle(_ gestureRecognizer: UIPinchGestureRecognizer,
                 in collectionView: UICollectionView,
@@ -46,8 +44,6 @@ final class NCColumnsPinchTransition {
                 changeColumns: @escaping (Int) -> Void) {
         switch gestureRecognizer.state {
         case .began:
-            // A new pinch during the last release's animation: switch now, not later under the fingers.
-            finishPendingSwitch()
             gestureRecognizer.scale = 1
             lastChangeAddedColumns = false
 
@@ -133,28 +129,17 @@ final class NCColumnsPinchTransition {
             let goToFewerColumns = velocity > 0.5 || (velocity > -0.5 && progress > 0.5)
 
             if goToFewerColumns {
-                // Grow until the cells are as big as with `target` columns, then redraw with it.
-                pendingSwitch = { [weak self, weak collectionView] in
-                    guard let self, let collectionView else {
-                        return
-                    }
-                    self.switchColumns(to: target, widthRatio: widthRatio, in: collectionView, location: location, changeColumns: changeColumns)
-                    self.zoom(collectionView, scale: 1, around: location)
-                }
-                settle(collectionView, scale: widthRatio, around: location) { [weak self] in
-                    self?.finishPendingSwitch()
-                }
+                // One movement, as in Photos: redraw with `target` columns now, shown at the size the cells
+                // have under the fingers, and let it grow to its real size while the old picture fades out.
+                // Redrawing at the end of the animation instead showed a second jump after it.
+                switchColumns(to: target, widthRatio: widthRatio, in: collectionView, location: location, changeColumns: changeColumns)
+                zoom(collectionView, scale: scale / widthRatio, around: location)
+                settle(collectionView, scale: 1, around: location, completion: nil)
                 return
             }
         }
 
         settle(collectionView, scale: 1, around: location, completion: nil)
-    }
-
-    private func finishPendingSwitch() {
-        let pending = pendingSwitch
-        pendingSwitch = nil
-        pending?()
     }
 
     /// Animates the grid, and the fading picture with it, to `scale`.
