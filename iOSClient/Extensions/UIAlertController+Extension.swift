@@ -123,16 +123,20 @@ extension UIAlertController {
                     return
                 }
                 let folderName = text.trimmingCharacters(in: .whitespaces)
+                let hasTabOrLineBreak = text.contains { $0 == "\t" || $0.isNewline }
                 let isFileHidden = FileNameValidator.isFileHidden(text)
                 let textCheck = FileNameValidator.checkFileName(folderName, account: session.account, capabilities: capabilities)
                 let alreadyExists = NCManageDatabase.shared.getMetadata(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND fileNameView == %@", session.account, serverUrl, folderName)) != nil
 
-                okAction.isEnabled = !text.isEmpty && textCheck?.error == nil && alreadyExists == false
+                okAction.isEnabled = !text.isEmpty && !hasTabOrLineBreak && textCheck?.error == nil && alreadyExists == false
 
                 var message = ""
                 var messageColor = UIColor.label
 
-                if let errorMessage = textCheck?.error.localizedDescription {
+                if hasTabOrLineBreak {
+                    message = NSLocalizedString("_folder_name_tab_or_line_break_", value: "Use spaces instead of tabs or line breaks in the folder name.", comment: "")
+                    messageColor = .red
+                } else if let errorMessage = textCheck?.error.localizedDescription {
                     message = errorMessage
                     messageColor = .red
                 } else if isFileHidden {
