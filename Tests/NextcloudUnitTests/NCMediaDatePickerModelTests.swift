@@ -49,4 +49,19 @@ struct NCMediaDatePickerModelTests {
         model.selectMonth(11)
         #expect(model.selectedYearMonth == NCYearMonth(year: 2019, month: 11))
     }
+
+    @Test
+    func wheelSelectionsGoThroughTheSameRules() {
+        let model = NCMediaDatePickerModel(
+            availableYearMonths: yearMonths,
+            selectedYearMonth: NCYearMonth(year: 2026, month: 3)
+        )
+
+        model.selectedYear = 2019
+        #expect(model.selectedYear == 2019)
+        #expect(model.selectedMonth == 2)
+
+        model.selectedMonth = 11
+        #expect(model.selectedYearMonth == NCYearMonth(year: 2019, month: 11))
+    }
 }
