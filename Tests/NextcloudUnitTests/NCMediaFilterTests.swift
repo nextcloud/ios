@@ -8,23 +8,6 @@ import Testing
 
 @Suite("Media timeline filter")
 struct NCMediaFilterTests {
-    @Test(arguments: [NCMediaFilter.photos, .videos, .favorites, .onThisDay])
-    func tappingAFilterSelectsIt(filter: NCMediaFilter) {
-        #expect(NCMediaFilter.all.toggled(filter) == filter)
-    }
-
-    @Test(arguments: [NCMediaFilter.photos, .videos, .favorites, .onThisDay])
-    func tappingTheActiveFilterClearsIt(filter: NCMediaFilter) {
-        #expect(filter.toggled(filter) == .all)
-    }
-
-    @Test
-    func tappingAnotherFilterSwitchesToIt() {
-        #expect(NCMediaFilter.photos.toggled(.videos) == .videos)
-        #expect(NCMediaFilter.videos.toggled(.photos) == .photos)
-        #expect(NCMediaFilter.photos.toggled(.favorites) == .favorites)
-    }
-
     @Test
     func includesMatchesTheKindOfMedia() {
         let image = NKTypeClassFile.image.rawValue

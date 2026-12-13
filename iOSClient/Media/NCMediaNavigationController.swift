@@ -83,25 +83,38 @@ class NCMediaNavigationController: NCMainNavigationController {
         filterBarButtonItem.image = UIImage(systemName: image)
     }
 
-    /// Named rows rebuilt each time the menu opens. There is no "All" row:
-    /// tapping the active filter again shows everything.
+    /// Sort, filter and the other views of the Media timeline in one menu, laid out as in the Photos app:
+    /// the two sort orders side by side, then the filters with a check on the active one, then the views
+    /// that open their own screen. Rebuilt each time it opens.
     private func filterMenu() -> UIMenu {
         UIMenu(title: "", children: [UIDeferredMenuElement.uncached { [weak self] completion in
             guard let self, let media = self.topViewController as? NCMedia else {
                 completion([])
                 return
             }
-            // Same icon as the web Photos app. Before iOS 27, keep it apart from the date picker's "calendar".
-            let onThisDayImage = if #available(iOS 27, *) { "calendar.day" } else { "calendar.badge.clock" }
-            let items: [(NCMediaFilter, String, String)] = [
-                (.photos, "_photos_", "photo"),
-                (.videos, "_videos_", "video"),
-                (.favorites, "_favorites_", "star"),
-                (.onThisDay, "_on_this_day_", onThisDayImage)
-            ]
-            let actions = items.map { filter, title, image in
+            var sections: [UIMenuElement] = []
+
+            // A server that cannot sort by the date taken has only one order: no choice to show.
+            if media.supportsCaptureDateSort {
+                let modified = UIAction(title: NSLocalizedString("_media_date_modified_", comment: ""),
+                                        image: self.utility.loadImage(named: "clock"),
+                                        state: media.dateSort == .modified ? .on : .off) { _ in
+                    Task { await media.setDateSort(.modified) }
+                }
+                let captured = UIAction(title: NSLocalizedString("_media_date_captured_", comment: ""),
+                                        image: self.utility.loadImage(named: "camera"),
+                                        state: media.dateSort == .captured ? .on : .off) { _ in
+                    Task { await media.setDateSort(.captured) }
+                }
+                sections.append(UIMenu(options: [.displayInline, .singleSelection], preferredElementSize: .medium, children: [modified, captured]))
+            }
+
+            func filterAction(_ filter: NCMediaFilter, title: String, image: String) -> UIAction {
                 UIAction(title: NSLocalizedString(title, comment: ""), image: self.utility.loadImage(named: image), state: media.filter == filter ? .on : .off) { [weak self] _ in
-                    media.filter = media.filter.toggled(filter)
+                    // Tapping the active filter again clears it, also inside Media types.
+                    let selected: NCMediaFilter = media.filter == filter ? .all : filter
+                    guard media.filter != selected else { return }
+                    media.filter = selected
                     self?.updateFilterButton(for: media)
                     Task {
                         await media.networkRemoveAll()
@@ -110,17 +123,34 @@ class NCMediaNavigationController: NCMainNavigationController {
                     }
                 }
             }
-            // Tags open their own screen, so they are not a filter: a separate section.
-            let tags = UIAction(title: NSLocalizedString("_tags_", comment: ""), image: self.utility.loadImage(named: "tag")) { [weak self] _ in
-                self?.showTags()
-            }
+            // Same icon as the web Photos app. Before iOS 27, keep it apart from the date picker's "calendar".
+            let onThisDayImage = if #available(iOS 27, *) { "calendar.day" } else { "calendar.badge.clock" }
+            let mediaTypes = UIMenu(title: NSLocalizedString("_media_types_", comment: ""),
+                                    image: self.utility.loadImage(named: "photo.on.rectangle"),
+                                    options: .singleSelection,
+                                    children: [
+                                        filterAction(.photos, title: "_photos_", image: "photo"),
+                                        filterAction(.videos, title: "_videos_", image: "video")
+                                    ])
+            sections.append(UIMenu(title: NSLocalizedString("_filter_", comment: ""), options: [.displayInline, .singleSelection], children: [
+                filterAction(.all, title: "_all_items_", image: "square.grid.3x3"),
+                filterAction(.favorites, title: "_favorites_", image: "star"),
+                filterAction(.onThisDay, title: "_on_this_day_", image: onThisDayImage),
+                mediaTypes
+            ]))
+
+            // These open their own screen, so they are not filters: a separate section.
             let folders = UIAction(title: NSLocalizedString("_folders_", comment: ""), image: self.utility.loadImage(named: "folder")) { [weak self] _ in
                 self?.showFolder(path: "/", shared: false, title: NSLocalizedString("_folders_", comment: ""))
             }
             let sharedWithYou = UIAction(title: NSLocalizedString("_shared_with_you_", comment: ""), image: self.utility.loadImage(named: "shared.with.you")) { [weak self] _ in
                 self?.showFolder(path: "/", shared: true, title: NSLocalizedString("_shared_with_you_", comment: ""))
             }
-            completion(actions + [UIMenu(options: .displayInline, children: [folders, sharedWithYou, tags])])
+            let tags = UIAction(title: NSLocalizedString("_tags_", comment: ""), image: self.utility.loadImage(named: "tag")) { [weak self] _ in
+                self?.showTags()
+            }
+            sections.append(UIMenu(options: .displayInline, children: [folders, sharedWithYou, tags]))
+            completion(sections)
         }])
     }
 
@@ -181,21 +211,6 @@ class NCMediaNavigationController: NCMainNavigationController {
                 await media.loadDataSource()
                 await media.networkRemoveAll()
             }
-        }
-
-        let dateSortMenu = UIDeferredMenuElement.uncached { [weak media] completion in
-            guard let media, media.supportsCaptureDateSort else {
-                completion([])
-                return
-            }
-
-            let modified = UIAction(title: NSLocalizedString("_media_date_modified_", comment: ""), state: media.dateSort == .modified ? .on : .off) { _ in
-                Task { await media.setDateSort(.modified) }
-            }
-            let captured = UIAction(title: NSLocalizedString("_media_date_captured_", comment: ""), state: media.dateSort == .captured ? .on : .off) { _ in
-                Task { await media.setDateSort(.captured) }
-            }
-            completion([UIMenu(title: NSLocalizedString("_order_by_", comment: ""), image: UIImage(systemName: "arrow.up.arrow.down"), options: .singleSelection, children: [modified, captured])])
         }
 
         let viewLayoutMenu = UIMenu(title: "", options: .displayInline, children: [
@@ -344,7 +359,7 @@ class NCMediaNavigationController: NCMainNavigationController {
             options: .displayInline,
             children: actionsInEditMode
         )
-        return UIMenu(title: "", children: !media.isEditMode ? [select, dateSortMenu, viewLayoutMenu, viewFolderMedia, playMenu] : [cancel, selectAll, editModeMenu])
+        return UIMenu(title: "", children: !media.isEditMode ? [select, viewLayoutMenu, viewFolderMedia, playMenu] : [cancel, selectAll, editModeMenu])
     }
 
     // MARK: - Album related handling
