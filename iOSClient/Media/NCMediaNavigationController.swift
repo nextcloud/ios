@@ -116,7 +116,7 @@ class NCMediaNavigationController: NCMainNavigationController {
                     guard media.filter != selected else { return }
                     media.filter = selected
                     self?.updateFilterButton(for: media)
-                    Task {
+                    Task { @MainActor in
                         await media.networkRemoveAll()
                         await media.loadDataSource()
                         media.searchNewMedia()
@@ -207,9 +207,11 @@ class NCMediaNavigationController: NCMainNavigationController {
         let cancel = UIAction(title: NSLocalizedString("_cancel_", comment: ""),
                               image: utility.loadImage(named: "xmark", colors: [NCBrandColor.shared.iconImageColor], size: 24).withTintColor(NCBrandColor.shared.iconImageColor)) { _ in
             media.setEditMode(false)
-            Task {
+            Task { @MainActor in
                 await media.loadDataSource()
                 await media.networkRemoveAll()
+                // Searches stop while selecting: look again for new media.
+                media.searchNewMedia()
             }
         }
 
@@ -368,9 +370,11 @@ class NCMediaNavigationController: NCMainNavigationController {
               sourceController === controller,
               let media = topViewController as? NCMedia else { return }
         media.setEditMode(false)
-        Task {
+        Task { @MainActor in
             await media.loadDataSource()
             await media.networkRemoveAll()
+            // Searches stop while selecting: look again for new media.
+            media.searchNewMedia()
         }
     }
 
