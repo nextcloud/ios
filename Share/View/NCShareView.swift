@@ -290,7 +290,8 @@ struct NCShareView: View {
                         Text(verbatim: folder.name)
                             .cappedFont(.body, maxDynamicType: .accessibility2)
                             .foregroundStyle(Color(uiColor: .label))
-                            .lineLimit(1)
+                            // Deep rows leave little width: wrap instead of cutting the name in the middle.
+                            .lineLimit(2)
                         if depth == nil {
                             Text(verbatim: folder.path)
                                 .cappedFont(.caption2, maxDynamicType: .accessibility2)
@@ -301,7 +302,9 @@ struct NCShareView: View {
                     Spacer(minLength: 4)
                     Image(systemName: "checkmark")
                         .foregroundStyle(Color.accentColor)
-                        .frame(width: 50, height: 50)
+                        // The whole row is the tap target, so the checkmark only needs its own width.
+                        .frame(width: 24, height: 50)
+                        .padding(.trailing, 8)
                         .opacity(isSelected ? 1 : 0)
                         .accessibilityHidden(true)
                 }
