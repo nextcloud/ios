@@ -630,7 +630,8 @@ final class NCAudioViewerModel: ObservableObject {
             return
         }
 
-        let clampedSeconds = min(max(seconds, 0), max(duration, 0))
+        // The duration is 0 until it is loaded: a skip from the Lock Screen must not go back to the start.
+        let clampedSeconds = duration > 0 ? min(max(seconds, 0), duration) : max(seconds, 0)
 
         currentTime = clampedSeconds
 
@@ -826,6 +827,8 @@ final class NCAudioViewerModel: ObservableObject {
 
         default:
             // Buffering: playback was requested and continues by itself.
+            // The Lock Screen advances the position on its own, so it has to wait too.
+            NCAudioNowPlayingController.shared.updatePlayback(self, duration: duration, elapsedTime: currentTime, isPlaying: false)
             return
         }
 

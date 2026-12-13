@@ -64,9 +64,13 @@ final class NCAudioNowPlayingController {
 
         if metadata.artworkData != artworkData {
             artworkData = metadata.artworkData
-            artwork = nil
             artworkTask?.cancel()
             artworkTask = nil
+
+            // The previous artwork stays until the new one is decoded, so the Lock Screen never shows none.
+            if metadata.artworkData == nil {
+                artwork = nil
+            }
 
             if let data = metadata.artworkData {
                 artworkTask = Task { [weak self] in
