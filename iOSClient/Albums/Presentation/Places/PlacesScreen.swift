@@ -32,15 +32,18 @@ struct PlacesScreen: View {
                 }
             }
         } else if let errorMessage, places.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_places_", comment: ""))
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(.tint)
+            // Pull to refresh needs a scroll view, also when there is nothing to scroll.
+            ScrollView {
+                ContentUnavailableView {
+                    Label {
+                        Text(NSLocalizedString("_places_", comment: ""))
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                            .foregroundStyle(.tint)
+                    }
+                } description: {
+                    Text(errorMessage)
                 }
-            } description: {
-                Text(errorMessage)
             }
             .refreshable { await load() }
         } else if places.isEmpty {
