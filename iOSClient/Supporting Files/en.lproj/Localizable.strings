@@ -624,6 +624,8 @@
 "_no_assistant_installed_"  = "Assistant is not installed on this server. Ask your administrator to install the Assistant app";
 "_open_in_office_" = "Open in Office";
 "_select_date_" = "Select date";
+"_year_" = "Year";
+"_month_" = "Month";
 "_always_play_with_vlc_" = "Always play with VLC";
 "_account_not_available_" = "Account not available";
 "_autoupload_active_other_account_title_" = "Auto upload is already active";
