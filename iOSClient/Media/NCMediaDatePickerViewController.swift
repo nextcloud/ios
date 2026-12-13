@@ -94,6 +94,18 @@ final class NCMediaDatePickerModel: ObservableObject {
         selectedYearMonth = NCYearMonth(year: year, month: month)
     }
 
+    /// The selected year, for the year wheel; changing it goes through `selectYear(_:)`.
+    var selectedYear: Int {
+        get { selectedYearMonth?.year ?? 0 }
+        set { selectYear(newValue) }
+    }
+
+    /// The selected month, for the month wheel; changing it goes through `selectMonth(_:)`.
+    var selectedMonth: Int {
+        get { selectedYearMonth?.month ?? 0 }
+        set { selectMonth(newValue) }
+    }
+
     func selectMonth(_ month: Int) {
         guard let year = selectedYearMonth?.year else {
             return
@@ -135,27 +147,27 @@ struct NCMediaDatePickerView: View {
         VStack(spacing: 0) {
             ZStack {
                 Text(NSLocalizedString("_select_date_", comment: ""))
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.headline)
                     .lineLimit(1)
 
+                // The close button sits on the leading side, as in system sheets.
                 HStack {
-                    Spacer()
-
                     Button {
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 17, weight: .semibold))
+                        // A text label, hidden on screen, so VoiceOver reads "Close".
+                        Label(NSLocalizedString("_close_", comment: ""), systemImage: "xmark")
+                            .labelStyle(.iconOnly)
+                            .font(.headline)
                             .frame(width: 24, height: 24)
                     }
                     .modifier(NCMediaCloseButtonStyle())
-                    .frame(width: 44, height: 44)
-                    .accessibilityLabel(
-                        Text(NSLocalizedString("_close_", comment: ""))
-                    )
+                    .frame(minWidth: 44, minHeight: 44)
+
+                    Spacer()
                 }
             }
-            .frame(height: 52)
+            .frame(minHeight: 52)
             .padding(.horizontal, 16)
 
             HStack(spacing: 0) {
@@ -183,10 +195,7 @@ struct NCMediaDatePickerView: View {
     private var yearPicker: some View {
         Picker(
             NSLocalizedString("_year_", comment: ""),
-            selection: Binding(
-                get: { model.selectedYearMonth?.year ?? 0 },
-                set: { model.selectYear($0) }
-            )
+            selection: $model.selectedYear
         ) {
             ForEach(model.years, id: \.self) { year in
                 // Plain text, so the year is not shown with a grouping separator ("2,026").
@@ -203,10 +212,7 @@ struct NCMediaDatePickerView: View {
     private var monthPicker: some View {
         Picker(
             NSLocalizedString("_month_", comment: ""),
-            selection: Binding(
-                get: { model.selectedYearMonth?.month ?? 0 },
-                set: { model.selectMonth($0) }
-            )
+            selection: $model.selectedMonth
         ) {
             ForEach(model.months(in: model.selectedYearMonth?.year ?? 0), id: \.self) { month in
                 Text(model.monthTitle(month))
