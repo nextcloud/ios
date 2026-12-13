@@ -63,7 +63,9 @@ struct TagPhotosScreen: View {
             photos = try await AlbumsManager.shared.fetchTagPhotos(tag, account: controller.account)
             errorMessage = nil
         } catch {
-            errorMessage = (error as? NKError)?.errorDescription ?? error.localizedDescription
+            // The server's own text is in English and technical: log it, show a translated message.
+            nkLog(error: "Tag photos could not be loaded: \((error as? NKError)?.errorDescription ?? error.localizedDescription)")
+            errorMessage = NSLocalizedString("_albums_photos_error_msg_", comment: "")
         }
     }
 }

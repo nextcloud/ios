@@ -121,12 +121,14 @@ struct AddToAlbumsListView: View {
         if viewModel.isLoading {
             ProgressView(NSLocalizedString("_albums_list_loading_msg_", comment: ""))
         } else if let error = viewModel.errorMessage {
+            // Centered like the errors of the other Media and Albums screens.
             ScrollView(.vertical) {
-                VStack {
-                    Spacer()
+                ContentUnavailableView {
+                    Label(NSLocalizedString("_albums_", comment: ""), systemImage: "exclamationmark.triangle")
+                } description: {
                     Text(error)
-                    Spacer()
                 }
+                .containerRelativeFrame(.vertical)
             }
             .refreshable {
                 viewModel.onPulledToRefresh()

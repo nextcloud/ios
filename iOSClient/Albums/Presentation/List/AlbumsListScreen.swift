@@ -52,12 +52,14 @@ struct AlbumsListScreen: View {
         if viewModel.isLoading && viewModel.albums.isEmpty {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let error = viewModel.errorMessage {
+            // Centered like the errors of the other Media and Albums screens.
             ScrollView(.vertical) {
-                VStack {
-                    Spacer()
+                ContentUnavailableView {
+                    Label(NSLocalizedString("_albums_", comment: ""), systemImage: "exclamationmark.triangle")
+                } description: {
                     Text(error)
-                    Spacer()
                 }
+                .containerRelativeFrame(.vertical)
             }
             .refreshable { viewModel.onPulledToRefresh() }
         } else if viewModel.albums.isEmpty {
