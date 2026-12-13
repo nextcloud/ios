@@ -125,9 +125,11 @@ extension NCMedia: UICollectionViewDataSource {
         guard let cell = cell as? NCMediaCell else {
             return
         }
+        // Read it now: when the task runs, the cell can already show another photo.
+        let identifier = cell.identifier
 
         Task {
-            await NCTransferCoordinator.shared.cancel(identifier: cell.identifier)
+            await NCTransferCoordinator.shared.cancel(identifier: identifier)
         }
     }
 
