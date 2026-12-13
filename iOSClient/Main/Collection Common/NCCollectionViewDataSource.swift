@@ -73,6 +73,26 @@ class NCCollectionViewDataSource: NSObject {
         }
     }
 
+    /// Replaces the items with their current copies read from the database, keeping each one in its
+    /// section: used to show a local change (favorite, rename, pending delete) on search results.
+    /// Call `sortAgain` afterwards to rebuild the sorted lists.
+    func update(with current: [tableMetadata]) {
+        let currentByOcId = Dictionary(current.map { ($0.ocId, $0) }, uniquingKeysWith: { first, _ in first })
+        func updated(_ metadata: tableMetadata) -> tableMetadata {
+            guard let current = currentByOcId[metadata.ocId] else {
+                return metadata
+            }
+            // The section is given by the search, not stored.
+            current.section = metadata.section
+            return current
+        }
+
+        metadatas = metadatas.map(updated)
+        for metadataForSection in metadatasForSection {
+            metadataForSection.metadatas = metadataForSection.metadatas.map(updated)
+        }
+    }
+
     func setProviders(_ providers: [NKSearchProvider]) {
         self.providers = providers
     }
