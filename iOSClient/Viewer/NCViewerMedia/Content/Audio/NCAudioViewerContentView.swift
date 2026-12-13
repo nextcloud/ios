@@ -665,6 +665,14 @@ final class NCAudioViewerModel: ObservableObject {
         // Removes the Lock Screen controls, but only if this model owns them.
         NCAudioNowPlayingController.shared.deactivate(self)
         releasePlayer()
+
+        // The registry keeps this model until the app quits: do not keep the artwork with it.
+        // `configureNowPlaying` reads it again when the page is selected.
+        previewLoadTask?.cancel()
+        previewLoadTask = nil
+        fileNowPlayingMetadata = NCAudioNowPlayingMetadata()
+        nowPlayingFileName = nil
+        nowPlayingPreviewURL = nil
     }
 
     // MARK: - Private
