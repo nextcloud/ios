@@ -265,7 +265,8 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
                 mapView.showAnnotations(cluster.memberAnnotations, animated: true)
             }
         } else if let photo = annotation as? PhotoMapAnnotation {
-            openViewer(at: photo, among: annotations)
+            // A single pin is a single photo: the viewer shows only it, not every photo on the map.
+            openViewer(at: photo, among: [photo])
         }
     }
 }
