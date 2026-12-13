@@ -423,17 +423,25 @@ class NCMediaNavigationController: NCMainNavigationController {
              NCLoadingAlert.hide(loader)
              switch result {
              case .success(let account):
-                 AlbumsManager.shared.syncAlbums(for: account) { resultAlbums in
-                     if let newAlbum = resultAlbums.first(where: { $0.name == name }) {
-                         if selectedPhotos.isEmpty {
-                             showAlbumAndNotify(newAlbum, controller: controller)
-                         } else {
-                             addPhotosToAlbum(album: newAlbum, selectedPhotos: selectedPhotos, controller: controller)
+                 Task { @MainActor in
+                     do {
+                         let resultAlbums = try await AlbumsManager.shared.refreshAlbums(for: account)
+                         if let newAlbum = resultAlbums.first(where: { $0.name == name }) {
+                             if selectedPhotos.isEmpty {
+                                 showAlbumAndNotify(newAlbum, controller: controller)
+                             } else {
+                                 addPhotosToAlbum(album: newAlbum, selectedPhotos: selectedPhotos, controller: controller)
+                             }
+                             return
                          }
-                     } else {
-                         // Album not yet visible in the sync result; still notify UI to refresh
-                         NotificationCenter.default.post(name: NCMediaNavigationController.photosAddedToAlbumNotification, object: controller)
+                     } catch {
+                         // The album exists, but without the list its photos cannot be added: say so.
+                         if !(error is CancellationError) {
+                             await showErrorBanner(windowScene: controller.viewIfLoaded?.window?.windowScene, error: (error as? NKError) ?? NKError(error: error))
+                         }
                      }
+                     // Leave selection mode and show the albums as they are.
+                     NotificationCenter.default.post(name: NCMediaNavigationController.photosAddedToAlbumNotification, object: controller)
                  }
 
              case .failure(let error):
