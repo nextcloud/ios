@@ -399,10 +399,11 @@ class NCMediaNavigationController: NCMainNavigationController {
 
         alert.addAction(UIAlertAction(title: NSLocalizedString("_create_", comment: ""), style: .default) { _ in
             let text = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if text.isEmpty {
+            // The same rules as the New album field of the Albums screens.
+            if let nameError = AlbumsManager.albumNameError(text) {
                 let emptyAlert = UIAlertController(
                     title: NSLocalizedString("_albums_list_new_album_popup_title_", comment: ""),
-                    message: NSLocalizedString("_albums_list_new_album_popup_hint_", comment: ""),
+                    message: nameError,
                     preferredStyle: .alert
                 )
                 emptyAlert.addAction(UIAlertAction(title: NSLocalizedString("_ok_", comment: ""), style: .default))

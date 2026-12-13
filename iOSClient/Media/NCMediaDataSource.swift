@@ -62,7 +62,8 @@ extension NCMedia {
 
         self.buildDataSourceTask?.cancel()
 
-        self.buildDataSourceTask = Task(priority: .userInitiated) { [weak self] in
+        // Detached: a plain Task would inherit the main actor and sort the whole library on the main thread.
+        self.buildDataSourceTask = Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else {
                 return
             }

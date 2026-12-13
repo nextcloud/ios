@@ -103,7 +103,11 @@ struct PhotoGridItemView: View {
         let previewExt = NCGlobal.shared.previewExt512
         let utility = NCUtility()
 
-        if let cachedImage = utility.getImage(ocId: ocId, etag: etag, ext: previewExt, userId: userId, urlBase: urlBase) {
+        // Detached: reading and decoding the saved preview must not block scrolling.
+        let cachedImage = await Task.detached(priority: .userInitiated) {
+            utility.getImage(ocId: ocId, etag: etag, ext: previewExt, userId: userId, urlBase: urlBase)
+        }.value
+        if let cachedImage {
             return cachedImage
         }
 
