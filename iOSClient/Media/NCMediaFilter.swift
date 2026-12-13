@@ -6,8 +6,7 @@ import NextcloudKit
 
 /// The kind of media the Media timeline shows.
 ///
-/// The filter is picked from the palette in the Media options menu, which has no "All"
-/// item: tapping the active filter again clears it.
+/// The filter is picked in the Media filter menu, with a check on the active one.
 enum NCMediaFilter: Sendable, Equatable {
     case all
     case photos
@@ -40,11 +39,6 @@ enum NCMediaFilter: Sendable, Equatable {
             }
             return DateInterval(start: start, end: end)
         }
-    }
-
-    /// Returns the filter that is active after the user taps `filter` in the palette.
-    func toggled(_ filter: NCMediaFilter) -> NCMediaFilter {
-        self == filter ? .all : filter
     }
 
     /// Whether a file found on the server belongs in the timeline with this filter.

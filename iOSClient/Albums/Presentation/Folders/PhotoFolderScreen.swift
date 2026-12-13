@@ -110,6 +110,11 @@ struct PhotoFolderScreen: View {
     private func load() async {
         isLoading = true
         defer { isLoading = false }
+        // A folder opened before shows its last listing at once, while it is read again.
+        if folders.isEmpty, photos.isEmpty,
+           let cached = await AlbumsManager.shared.cachedPhotoFolder(path, shared: shared, account: controller.account) {
+            (folders, photos) = cached
+        }
         do {
             (folders, photos) = try await AlbumsManager.shared.fetchPhotoFolder(path, shared: shared, account: controller.account)
             errorMessage = nil

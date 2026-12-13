@@ -84,7 +84,7 @@ struct AlbumDetailsScreen: View {
                 Label {
                     Text(NSLocalizedString("_search_in_progress_", comment: ""))
                 } icon: {
-                    Image(systemName: viewModel.isPlace ? "mappin.and.ellipse" : "photo")
+                    Image(systemName: "photo")
                         .foregroundStyle(.tint)
                 }
             }

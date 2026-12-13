@@ -31,7 +31,7 @@ struct TagPhotosScreen: View {
                 Label {
                     Text(NSLocalizedString("_search_in_progress_", comment: ""))
                 } icon: {
-                    Image(systemName: "tag")
+                    Image(systemName: "photo")
                         .foregroundStyle(.tint)
                 }
             }

@@ -21,8 +21,13 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor let loadingAccounts = CurrentValueSubject<Set<String>, Never>([])
     // Successful server renames awaiting an authoritative album-list response.
     @MainActor private var pendingRenames: [String: [String: String]] = [:]
-    /// The photo picked as each folder's cover, so scrolling back to a folder needs no new listing.
-    @MainActor private var folderCoverIds: [String: String] = [:]
+    /// The photo picked as each folder's cover, saved across launches: picking it lists the whole
+    /// folder, seconds for thousands of photos. Keyed by folder, with the etag it was picked for.
+    private static let folderCoversDefaultsKey = "photoFolderCovers"
+    @MainActor private var folderCoverIds: [String: [String]] =
+        UserDefaults.standard.dictionary(forKey: AlbumsManager.folderCoversDefaultsKey) as? [String: [String]] ?? [:]
+    /// The last listing of each folder of the Folders view, shown at once when it opens again.
+    @MainActor private var photoFolders: [String: (folders: [NKPhotoFolderItem], photos: [AlbumPhoto])] = [:]
 
     private init() {}
 
@@ -368,12 +373,35 @@ final class AlbumsManager: @unchecked Sendable {
         guard result.error == .success, let items = result.items else { throw result.error }
         let folders = items.filter(\.isFolder)
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        let mediaIds = Set(items.filter { !$0.isFolder }.map(\.fileId))
-        guard !mediaIds.isEmpty else { return (folders, []) }
+        let media = items.filter { !$0.isFolder }
+        let mediaIds = Set(media.map(\.fileId))
+        let key = photoFolderKey(path, shared: shared, account: account)
+        guard !mediaIds.isEmpty else {
+            photoFolders[key] = (folders, [])
+            return (folders, [])
+        }
 
-        // The Photos endpoint names the photos; one listing of the folder describes them all.
         let session = NCSession.shared.getSession(account: account)
         let serverUrl = NCUtilityFileSystem().getHomeServer(session: session) + (path == "/" ? "" : path)
+
+        // Photos already saved in this folder with the same etag have not changed: then the folder
+        // need not be listed again, which for thousands of photos takes seconds.
+        let saved = await NCManageDatabase.shared.getMetadatasAsync(
+            predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND fileId IN %@", account, serverUrl, Array(mediaIds))
+        )
+        let savedById = Dictionary(saved.map { ($0.fileId, $0) }, uniquingKeysWith: { first, _ in first })
+        let unchanged = media.compactMap { item -> tableMetadata? in
+            guard let etag = item.etag, let metadata = savedById[item.fileId],
+                  Self.sameEtag(metadata.etag, etag) else { return nil }
+            return metadata
+        }
+        if unchanged.count == media.count {
+            let photos = unchanged.map { AlbumPhoto(metadata: $0) }
+            photoFolders[key] = (folders, photos)
+            return (folders, photos)
+        }
+
+        // The Photos endpoint names the photos; one listing of the folder describes them all.
         let listing = await NextcloudKit.shared.readFileOrFolderAsync(serverUrlFileName: serverUrl, depth: "1", account: account)
         guard listing.error == .success, let files = listing.files else { throw listing.error }
         var metadatas: [tableMetadata] = []
@@ -381,7 +409,35 @@ final class AlbumsManager: @unchecked Sendable {
             metadatas.append(await NCManageDatabaseCreateMetadata().convertFileToMetadataAsync(file))
         }
         await NCManageDatabase.shared.addMetadatasAsync(metadatas)
-        return (folders, metadatas.map { AlbumPhoto(metadata: $0) })
+        let photos = metadatas.map { AlbumPhoto(metadata: $0) }
+        photoFolders[key] = (folders, photos)
+        return (folders, photos)
+    }
+
+    /// The folder as it was last read in this session or, the first time, the photos and videos
+    /// saved in it, to show while it is read again.
+    @MainActor
+    func cachedPhotoFolder(_ path: String, shared: Bool, account: String) async -> (folders: [NKPhotoFolderItem], photos: [AlbumPhoto])? {
+        if let cached = photoFolders[photoFolderKey(path, shared: shared, account: account)] {
+            return cached
+        }
+        let session = NCSession.shared.getSession(account: account)
+        let serverUrl = NCUtilityFileSystem().getHomeServer(session: session) + (path == "/" ? "" : path)
+        let saved = await NCManageDatabase.shared.getMetadatasAsync(
+            predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND classFile IN %@",
+                                   account, serverUrl, [NKTypeClassFile.image.rawValue, NKTypeClassFile.video.rawValue])
+        )
+        return saved.isEmpty ? nil : ([], saved.map { AlbumPhoto(metadata: $0) })
+    }
+
+    private func photoFolderKey(_ path: String, shared: Bool, account: String) -> String {
+        "\(account)-\(shared)-\(path)"
+    }
+
+    /// Etags compared without the quotes some responses keep around them.
+    private static func sameEtag(_ lhs: String, _ rhs: String) -> Bool {
+        let quotes = CharacterSet(charactersIn: "\"")
+        return lhs.trimmingCharacters(in: quotes) == rhs.trimmingCharacters(in: quotes)
     }
 
     /// A folder's cover: its first photo, or else the first photo of its first subfolder, as the web does.
@@ -389,8 +445,9 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor
     func folderCover(_ folder: NKPhotoFolderItem, shared: Bool, account: String) async -> tableMetadata? {
         let key = folderCoverKey(folder, shared: shared, account: account)
-        if let fileId = folderCoverIds[key] {
-            return await cachedMetadata(fileId: fileId, account: account)
+        let folderKey = photoFolderKey(folder.path, shared: shared, account: account)
+        if let saved = folderCoverIds[folderKey], saved.count == 2, saved[0] == key {
+            return await cachedMetadata(fileId: saved[1], account: account)
         }
         let result = await NextcloudKit.shared.getPhotoFolder(path: folder.path, shared: shared, account: account)
         guard result.error == .success, let items = result.items else { return nil }
@@ -399,7 +456,9 @@ final class AlbumsManager: @unchecked Sendable {
             photo = await NextcloudKit.shared.getPhotoFolder(path: subfolder.path, shared: shared, account: account).items?.first { !$0.isFolder }
         }
         guard let photo else { return nil }
-        folderCoverIds[key] = photo.fileId
+        // One entry per folder: a new etag replaces the old pick.
+        folderCoverIds[folderKey] = [key, photo.fileId]
+        UserDefaults.standard.set(folderCoverIds, forKey: Self.folderCoversDefaultsKey)
         return await cachedMetadata(fileId: photo.fileId, account: account)
     }
 
