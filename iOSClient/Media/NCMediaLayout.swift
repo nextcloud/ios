@@ -85,8 +85,6 @@ public class NCMediaLayout: UICollectionViewLayout {
     /// during a pinch costs nothing.
     private struct PreparedLayout {
         let columnCount: Int
-        let frameWidth: Float
-        let itemWidth: Float
         let columnHeights: [Float]
         let sectionItemFrames: [[CGRect]]
         let allElements: [(kind: String?, indexPath: IndexPath, frame: CGRect)]
@@ -323,8 +321,6 @@ public class NCMediaLayout: UICollectionViewLayout {
             }
             preparedLayouts[signature] = PreparedLayout(
                 columnCount: columnCount,
-                frameWidth: frameWidth,
-                itemWidth: itemWidth,
                 columnHeights: columnHeights,
                 sectionItemFrames: sectionItemFrames,
                 allElements: allElements,
@@ -337,8 +333,6 @@ public class NCMediaLayout: UICollectionViewLayout {
 
     private func restore(_ prepared: PreparedLayout) {
         columnCount = prepared.columnCount
-        frameWidth = prepared.frameWidth
-        itemWidth = prepared.itemWidth
         columnHeights = prepared.columnHeights
         sectionItemFrames = prepared.sectionItemFrames
         allElements = prepared.allElements

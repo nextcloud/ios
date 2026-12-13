@@ -95,9 +95,7 @@ struct PhotosGridView: View {
                         .buttonStyle(.plain)
                     }
 
-                    if let header {
-                        header
-                    }
+                    header
 
                     LazyVGrid(columns: columns(for: geometry.size.width), spacing: 1) {
                         ForEach(sortedPhotos) { photo in

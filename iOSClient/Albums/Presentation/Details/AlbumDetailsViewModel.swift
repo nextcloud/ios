@@ -86,8 +86,7 @@ class AlbumDetailsViewModel: ObservableObject {
     }
 
     func onRenameAlbumPopupConfirm() {
-        let trimmedName = newAlbumName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let error = AlbumsManager.albumNameError(trimmedName) {
+        if let error = AlbumsManager.albumNameError(newAlbumName) {
             newAlbumNameError = error
             return
         }
@@ -101,7 +100,7 @@ class AlbumDetailsViewModel: ObservableObject {
         loadAlbumPhotos(force: true)
     }
 
-    /// Reads the photos again unless the saved ones still match the album, or `force` asks for it.
+    /// Whether the saved photos still match the album's photo count and last photo.
     static func photos(_ photos: [tableMetadata], match album: NKPhotoAlbum) -> Bool {
         guard let itemCount = album.itemCount, photos.count == itemCount else { return false }
         guard itemCount > 0 else { return true }

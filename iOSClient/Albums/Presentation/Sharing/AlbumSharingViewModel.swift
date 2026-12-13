@@ -57,9 +57,8 @@ final class AlbumSharingViewModel: ObservableObject {
 
     func setPublicLink(_ isOn: Bool) {
         guard isOn != hasPublicLink else { return }
-        let others = album.collaboratorList.filter { $0.kind != .link }
         // The server creates the token for a link sent without one.
-        save(isOn ? others + [.newPublicLink()] : others)
+        save(isOn ? people + [.newPublicLink()] : people)
     }
 
     private func save(_ collaborators: [NKPhotoAlbumCollaborator]) {

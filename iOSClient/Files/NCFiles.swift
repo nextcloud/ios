@@ -41,7 +41,7 @@ class NCFiles: NCCollectionViewCommon {
                    let account = userInfo["account"] as? String,
                    self.controller?.account == account {
                     // re-tint the + button
-                    self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility(animation: false)
+                    self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
                 }
             }
         }
@@ -74,7 +74,7 @@ class NCFiles: NCCollectionViewCommon {
                     }
                     let session = NCSession.shared.getSession(account: account)
                     self.mainNavigationController?.menuPlus?.resetMenu()
-                    self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility(animation: false)
+                    self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
 
                     self.serverUrl = self.utilityFileSystem.getHomeServer(session: session)
                     self.navigationController?.popToRootViewController(animated: false)
@@ -164,7 +164,7 @@ class NCFiles: NCCollectionViewCommon {
         if let metadataFolder {
             nkLog(info: "Inside metadata folder with permissions: \(metadataFolder.permissions)")
         }
-        self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility(animation: false)
+        self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility()
 
         let metadatas = await self.database.getMetadatasAsyncDataSource(withServerUrl: self.serverUrl,
                                                                         withUserId: self.session.userId,
