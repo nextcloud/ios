@@ -357,6 +357,7 @@ final class NCGlobal: Sendable {
     let taskDescriptionSynchronization      = "synchronization"
     /// Media's own searches, which it cancels when it leaves or changes filter without touching other work.
     let taskDescriptionMediaSearch          = "mediaSearch"
+    let taskDescriptionMediaMapSearch       = "mediaMapSearch"
 
     // LOG TAG
     //

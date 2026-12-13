@@ -35,6 +35,7 @@ final class NCMediaNetwork {
                          paginate: Bool,
                          limit: Int,
                          filter: NCMediaFilter = .all,
+                         taskDescription: String = NCGlobal.shared.taskDescriptionMediaSearch,
                          update: @escaping (_ files: [NKFile]) async -> Void) async -> (reachedLimit: Bool, complete: Bool)? {
         guard let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: account) else {
             return nil
@@ -56,7 +57,7 @@ final class NCMediaNetwork {
             let body = getRequestBodySearchMedia(href: href, elementDate: modifiedProperty,
                                                  lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
                                                  favoritesOnly: favoritesOnly, days: modifiedDays)
-            let count = await search(urlBase: nkSession.urlBase, account: account, body: body, paginate: paginate) { files in
+            let count = await search(urlBase: nkSession.urlBase, account: account, body: body, paginate: paginate, taskDescription: taskDescription) { files in
                 await update(files.sorted { $0.date > $1.date })
             }
             // A search that fails on a later page has already sent its first pages.
@@ -75,7 +76,7 @@ final class NCMediaNetwork {
             let capturedBody = getRequestBodySearchMedia(href: href, elementDate: Self.captureDateProperty,
                                                          lessDate: String(capturedFirstDate), greaterDate: String(capturedLastDate), limit: String(limit),
                                                          favoritesOnly: favoritesOnly, days: capturedDays)
-            let count = await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, update: {
+            let count = await search(urlBase: nkSession.urlBase, account: account, body: capturedBody, paginate: paginate, taskDescription: taskDescription, update: {
                 files.append(contentsOf: $0)
             })
             capturedSucceeded = count != nil
@@ -96,7 +97,7 @@ final class NCMediaNetwork {
                                                      lessDate: modifiedFirstDate, greaterDate: modifiedLastDate, limit: String(limit),
                                                      missingCaptureDate: capturedSucceeded, favoritesOnly: favoritesOnly, days: modifiedDays)
         // If this search fails, keep the captured results instead of dropping the whole page.
-        let fallbackCount = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, update: {
+        let fallbackCount = await search(urlBase: nkSession.urlBase, account: account, body: fallbackBody, paginate: paginate, taskDescription: taskDescription, update: {
             files.append(contentsOf: $0)
         })
         guard !Task.isCancelled else {
@@ -125,6 +126,7 @@ final class NCMediaNetwork {
                         account: String,
                         body: String,
                         paginate: Bool,
+                        taskDescription: String,
                         update: ([NKFile]) async -> Void) async -> Int? {
         let nkComm = NextcloudKit.shared.nkCommonInstance
         let httpBody = Data(body.utf8)
@@ -135,7 +137,7 @@ final class NCMediaNetwork {
 
         while !Task.isCancelled {
             let options = NKRequestOptions(timeout: 180,
-                                           taskDescription: NCGlobal.shared.taskDescriptionMediaSearch,
+                                           taskDescription: taskDescription,
                                            paginate: paginate,
                                            paginateToken: paginateToken,
                                            paginateOffset: paginateOffset,

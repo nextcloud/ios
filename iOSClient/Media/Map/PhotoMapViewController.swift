@@ -130,7 +130,9 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             account: account,
             dateSort: .modified,
             paginate: false,
-            limit: Self.latestPhotosCount) { newFiles in
+            limit: Self.latestPhotosCount,
+            // Media, still under the map, cancels its own searches when the map covers it.
+            taskDescription: NCGlobal.shared.taskDescriptionMediaMapSearch) { newFiles in
             files.append(contentsOf: newFiles)
         }
 
