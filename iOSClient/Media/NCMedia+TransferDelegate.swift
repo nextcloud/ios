@@ -33,8 +33,9 @@ extension NCMedia: NCTransferDelegate {
                     self.searchMediaPending = true
                     return
                 }
-                self.searchMediaTask = Task { [weak self] in
-                    await self?.searchMediaUI()
+                // A weak reference with its own name: `self` is already strong in this closure.
+                self.searchMediaTask = Task { [weak media = self] in
+                    await media?.searchMediaUI()
                 }
             }
         }
