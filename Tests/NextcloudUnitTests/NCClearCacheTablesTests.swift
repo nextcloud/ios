@@ -30,4 +30,20 @@ struct NCClearCacheTablesTests {
         #expect(Set(cacheTableNames).count == cacheTableNames.count)
         #expect(Set(keptTableNames).count == keptTableNames.count)
     }
+
+    @Test("Files made available offline stay so after Clear cache")
+    func offlineFilesStay() throws {
+        let realm = try Realm(configuration: Realm.Configuration(inMemoryIdentifier: UUID().uuidString, objectTypes: [tableLocalFile.self]))
+        try realm.write {
+            let downloaded = tableLocalFile()
+            downloaded.ocId = "downloaded"
+            let offline = tableLocalFile()
+            offline.ocId = "offline"
+            offline.offline = true
+            realm.add([downloaded, offline])
+            NCManageDatabase.clearLocalFilesCache(in: realm)
+        }
+
+        #expect(realm.objects(tableLocalFile.self).map(\.ocId) == ["offline"])
+    }
 }
