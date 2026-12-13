@@ -11,7 +11,6 @@ class NCMedia: UIViewController {
     @IBOutlet weak var collectionView: UICollectionView!
 
     let layout = NCMediaLayout()
-    let gradientLayer = CAGradientLayer()
     var layoutType = NCGlobal.shared.mediaLayoutRatio
     var documentPickerViewController: NCDocumentPickerViewController?
     var tabBarSelect: NCMediaSelectTabBar!
@@ -24,8 +23,6 @@ class NCMedia: UIViewController {
     var dataSource = NCMediaDataSource()
     var isEditMode = false
     var fileSelect: [String] = []
-    var attributesZoomIn: UIMenuElement.Attributes = []
-    var attributesZoomOut: UIMenuElement.Attributes = []
     var filter: NCMediaFilter = .all
     private var preferredDateSort: NCMediaNetwork.DateSort = .captured
     var supportsCaptureDateSort: Bool {
@@ -41,8 +38,6 @@ class NCMedia: UIViewController {
     var timerSearchNewMedia: Timer?
     let livePhotoImage = NCUtility().loadImage(named: "livephoto", colors: [.white])
     let playImage = NCUtility().loadImage(named: "play.fill", colors: [.white])
-    var photoImage = UIImage()
-    var videoImage = UIImage()
     var pinchGesture: UIPinchGestureRecognizer = UIPinchGestureRecognizer()
 
     /// Media pinches through the same column counts on every device, up to 8: on a phone the last
@@ -181,21 +176,6 @@ class NCMedia: UIViewController {
         layoutType = mediaLayout.layout
         preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
 
-        // Gradient Layer
-        gradientLayer.startPoint = CGPoint(x: 0, y: 0)
-        gradientLayer.endPoint   = CGPoint(x: 0, y: 1)
-
-        gradientLayer.colors = [
-            UIColor.black.withAlphaComponent(0.55).cgColor,
-            UIColor.black.withAlphaComponent(0.40).cgColor,
-            UIColor.black.withAlphaComponent(0.25).cgColor,
-            UIColor.black.withAlphaComponent(0.15).cgColor,
-            UIColor.black.withAlphaComponent(0.08).cgColor,
-            UIColor.black.withAlphaComponent(0.04).cgColor,
-            UIColor.black.withAlphaComponent(0.015).cgColor,
-            UIColor.clear.cgColor
-        ]
-
         navigationItem.leftItemsSupplementBackButton = true
         navigationItem.leftBarButtonItem = nil
 
@@ -216,18 +196,20 @@ class NCMedia: UIViewController {
                     return
                 }
 
-                // The map, the places and a place's photos belong to the previous account.
+                // Another window changed its own account: this one keeps its account, layout and filter.
                 let sourceController = userInfo["controller"] as? NCMainTabBarController
-                if sourceController == nil || sourceController === self.controller {
-                    self.navigationController?.popToRootViewController(animated: false)
+                guard sourceController == nil || sourceController === self.controller else {
+                    return
                 }
+
+                // The map, the places and a place's photos belong to the previous account.
+                self.navigationController?.popToRootViewController(animated: false)
 
                 let mediaLayout = self.database.getLayoutForView(account: account, key: self.global.layoutViewMedia, serverUrl: "")
                 self.layoutType = mediaLayout.layout
                 self.preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
                 // Columns are saved per account: read the new account's.
                 self.numberOfColumns = 0
-                self.buildMediaPhotoVideo(columnCount: self.getColumnCount())
                 self.collectionView.collectionViewLayout.invalidateLayout()
 
                 // Stop the previous account's searches.
@@ -409,23 +391,6 @@ class NCMedia: UIViewController {
             await self?.loadDataSource()
         }
         searchNewMedia()
-    }
-
-    func buildMediaPhotoVideo(columnCount: Int) {
-        var pointSize: CGFloat = 0
-
-        switch columnCount {
-        case 0...1: pointSize = 60
-        case 2...3: pointSize = 30
-        case 4...5: pointSize = 25
-        default: pointSize = 20
-        }
-        if let image = UIImage(systemName: "photo.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize))?.withTintColor(.systemGray4, renderingMode: .alwaysOriginal) {
-            photoImage = image
-        }
-        if let image = UIImage(systemName: "video.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize))?.withTintColor(.systemGray4, renderingMode: .alwaysOriginal) {
-            videoImage = image
-        }
     }
 
     @MainActor
