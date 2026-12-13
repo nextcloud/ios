@@ -98,10 +98,18 @@ class AlbumDetailsViewModel: ObservableObject {
 
     // MARK: - APIs
     func onPulledToRefresh() {
-        loadAlbumPhotos()
+        loadAlbumPhotos(force: true)
     }
 
-    private func loadAlbumPhotos() {
+    /// Reads the photos again unless the saved ones still match the album, or `force` asks for it.
+    static func photos(_ photos: [tableMetadata], match album: NKPhotoAlbum) -> Bool {
+        guard let itemCount = album.itemCount, photos.count == itemCount else { return false }
+        guard itemCount > 0 else { return true }
+        guard let lastPhotoId = album.lastPhotoId else { return false }
+        return photos.contains { $0.fileId == lastPhotoId }
+    }
+
+    private func loadAlbumPhotos(force: Bool = false) {
         // A newer load (after an edit or a pull to refresh) replaces a running one instead of being dropped.
         loadGeneration += 1
         let generation = loadGeneration
@@ -111,6 +119,12 @@ class AlbumDetailsViewModel: ObservableObject {
             photos = cached.map { AlbumPhoto(metadata: $0) }
         }
         hasCachedPhotos = cached != nil
+        // The list of albums or places already told how many photos there are and which is the last:
+        // when the saved photos match both, nothing changed and the album need not be read again.
+        if !force, let cached, Self.photos(cached, match: requestedAlbum) {
+            errorMessage = nil
+            return
+        }
         isLoading = true
         errorMessage = nil
 
@@ -230,7 +244,7 @@ class AlbumDetailsViewModel: ObservableObject {
                 self.album = renamed
                 self.screenTitle = renamed.displayName
                 self.newAlbumName = ""
-                self.loadAlbumPhotos()
+                self.loadAlbumPhotos(force: true)
             } catch {
                 self.isLoadingPopupVisible = false
                 let error = (error as? NKError) ?? NKError(error: error)
@@ -267,7 +281,7 @@ class AlbumDetailsViewModel: ObservableObject {
             let added = await AlbumsManager.shared.addPhotos(selectedPhotos, to: self.album, windowScene: self.windowScene)
             self.isLoadingPopupVisible = false
             guard added else { return }
-            self.loadAlbumPhotos()
+            self.loadAlbumPhotos(force: true)
             AlbumsManager.shared.syncAlbums(for: self.account)
         }
     }

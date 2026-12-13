@@ -136,4 +136,19 @@ struct NCAlbumsPersistenceTests {
             #expect(entry.photos.isEmpty)
         }
     }
+
+    @Test("Saved photos are current only with the album's count and last photo")
+    func savedPhotosMatchTheAlbum() {
+        let photo = makePhoto()
+        let place = "/places/Sandrigo/"
+
+        #expect(AlbumDetailsViewModel.photos([photo], match: NKPhotoAlbum(account: "account", href: place, lastPhotoId: "42", itemCount: 1)))
+        // A new photo: one more, and it is the last one.
+        #expect(!AlbumDetailsViewModel.photos([photo], match: NKPhotoAlbum(account: "account", href: place, lastPhotoId: "43", itemCount: 2)))
+        // Same count, but another photo became the last.
+        #expect(!AlbumDetailsViewModel.photos([photo], match: NKPhotoAlbum(account: "account", href: place, lastPhotoId: "43", itemCount: 1)))
+        // Unknown count: read it again.
+        #expect(!AlbumDetailsViewModel.photos([photo], match: NKPhotoAlbum(account: "account", href: place)))
+        #expect(AlbumDetailsViewModel.photos([], match: NKPhotoAlbum(account: "account", href: place, itemCount: 0)))
+    }
 }
