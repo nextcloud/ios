@@ -172,6 +172,11 @@ class NCFiles: NCCollectionViewCommon {
                                                                         withLayout: self.layoutForView,
                                                                         personalFilesOnly: personalFilesOnly)
 
+        // The search can open again while the folder is read: keep its (empty) results.
+        guard !isSearchingMode else {
+            return
+        }
+
         self.dataSource = NCCollectionViewDataSource(metadatas: metadatas,
                                                      layoutForView: layoutForView,
                                                      account: session.account)
