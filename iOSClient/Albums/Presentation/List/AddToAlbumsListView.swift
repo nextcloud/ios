@@ -124,7 +124,12 @@ struct AddToAlbumsListView: View {
             // Centered like the errors of the other Media and Albums screens.
             ScrollView(.vertical) {
                 ContentUnavailableView {
-                    Label(NSLocalizedString("_albums_", comment: ""), systemImage: "exclamationmark.triangle")
+                    Label {
+                        Text(NSLocalizedString("_albums_", comment: ""))
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                            .foregroundStyle(.tint)
+                    }
                 } description: {
                     Text(error)
                 }

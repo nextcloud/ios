@@ -33,18 +33,28 @@ struct PlacesScreen: View {
             }
         } else if let errorMessage, places.isEmpty {
             ContentUnavailableView {
-                Label(NSLocalizedString("_places_", comment: ""), systemImage: "exclamationmark.triangle")
+                Label {
+                    Text(NSLocalizedString("_places_", comment: ""))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(.tint)
+                }
             } description: {
                 Text(errorMessage)
             }
             .refreshable { await load() }
         } else if places.isEmpty {
             ScrollView {
-                ContentUnavailableView(
-                    NSLocalizedString("_places_empty_", comment: ""),
-                    systemImage: "mappin.and.ellipse",
-                    description: Text(NSLocalizedString("_places_empty_desc_", comment: ""))
-                )
+                ContentUnavailableView {
+                    Label {
+                        Text(NSLocalizedString("_places_empty_", comment: ""))
+                    } icon: {
+                        Image(systemName: "mappin.and.ellipse")
+                            .foregroundStyle(.tint)
+                    }
+                } description: {
+                    Text(NSLocalizedString("_places_empty_desc_", comment: ""))
+                }
             }
             .refreshable { await load() }
         } else {
