@@ -359,15 +359,11 @@ class NCMedia: UIViewController {
         timerSearchNewMedia?.invalidate()
 
         timerSearchNewMedia = Timer.scheduledTimer(withTimeInterval: timeIntervalSearchNewMedia, repeats: false) { [weak self] _ in
-            guard let self else {
-                return
-            }
-            self.searchMediaTask?.cancel()
-            self.searchMediaTask = Task { [weak self] in
-                guard let self else {
-                    return
+            MainActor.assumeIsolated {
+                self?.searchMediaTask?.cancel()
+                self?.searchMediaTask = Task { [weak self] in
+                    await self?.searchMediaUI()
                 }
-                await self.searchMediaUI()
             }
         }
     }

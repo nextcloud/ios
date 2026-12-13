@@ -133,12 +133,18 @@ class AlbumsListViewModel: ObservableObject {
             self?.isLoadingPopupVisible = false
             switch result {
             case .success(let account):
-                AlbumsManager.shared.syncAlbums(for: account) { [weak self] resultAlbums in
-                    if let newAlbum = resultAlbums.first(where: { $0.name == name }) {
-                        self?.newlyCreatedAlbum = newAlbum
-                        self?.didHandlePhotoSelectionResult = false
-                        self?.isPhotoSelectionSheetVisible = true
-                    }
+                Task { @MainActor [weak self] in
+                    do {
+                        let resultAlbums = try await AlbumsManager.shared.refreshAlbums(for: account)
+                        if let newAlbum = resultAlbums.first(where: { $0.name == name }) {
+                            self?.newlyCreatedAlbum = newAlbum
+                            self?.didHandlePhotoSelectionResult = false
+                            self?.isPhotoSelectionSheetVisible = true
+                        }
+                    } catch where !(error is CancellationError) {
+                        // The album exists and shows up on the next refresh; picking its photos needs the list.
+                        await showErrorBanner(windowScene: self?.windowScene, error: (error as? NKError) ?? NKError(error: error))
+                    } catch {}
                 }
             case .failure(let error):
                 Task {
@@ -166,12 +172,10 @@ class AlbumsListViewModel: ObservableObject {
         Task { @MainActor [weak self] in
             guard let self else { return }
             if await AlbumsManager.shared.addPhotos(selectedPhotos, to: album, windowScene: self.windowScene) {
-                AlbumsManager.shared.syncAlbums(for: self.account) { _ in
-                    self.onAlbumClicked(album)
-                }
-            } else {
-                self.onAlbumClicked(album)
+                // Open the album even if the list fails: it reads its photos itself after the add.
+                _ = try? await AlbumsManager.shared.refreshAlbums(for: self.account)
             }
+            self.onAlbumClicked(album)
         }
     }
 }

@@ -32,7 +32,14 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor private var listedAlbums: [String: NKPhotoAlbum] = [:]
     @MainActor private var photoFolders: [String: (folders: [NKPhotoFolderItem], photos: [AlbumPhoto])] = [:]
 
-    private init() {}
+    private init() {
+        // Others may add photos while the app sits in the background: read albums again after it.
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                AlbumsManager.shared.listedAlbums.removeAll()
+            }
+        }
+    }
 
     func albumsPublisher(for account: String) -> AnyPublisher<LoadableState<[NKPhotoAlbum]>, Never> {
         albumsSubject(for: account).eraseToAnyPublisher()
@@ -45,8 +52,9 @@ final class AlbumsManager: @unchecked Sendable {
         }
     }
 
+    /// Reads the account's albums from the server; throws when the list fails, unlike `syncAlbums`.
     @MainActor
-    private func refreshAlbums(for account: String) async throws -> [NKPhotoAlbum] {
+    func refreshAlbums(for account: String) async throws -> [NKPhotoAlbum] {
         let subject = albumsSubject(for: account)
         let database = NCManageDatabase.shared
         // An empty cache is not a result yet: show the loading state, and an error if the list fails.
@@ -69,12 +77,12 @@ final class AlbumsManager: @unchecked Sendable {
             }
             // A failed shared list keeps the cached shared albums and does not hide the user's own.
             let cachedSharedAlbums = database.getAlbums(account: account)?.filter(\.isShared) ?? []
-            let sharedAlbums: [NKPhotoAlbum] = await withCheckedContinuation { continuation in
+            let listedSharedAlbums: [NKPhotoAlbum]? = await withCheckedContinuation { continuation in
                 NextcloudKit.shared.fetchAllAlbums(for: account, collection: .sharedAlbums) {
-                    continuation.resume(returning: (try? $0.get()) ?? cachedSharedAlbums)
+                    continuation.resume(returning: try? $0.get())
                 }
             }
-            let albums = ownAlbums + sharedAlbums
+            let albums = ownAlbums + (listedSharedAlbums ?? cachedSharedAlbums)
             guard albumRequests[account] == request else { throw CancellationError() }
             guard database.getTableAccount(predicate: NSPredicate(format: "account == %@", account)) != nil else {
                 subject.send(.idle)
@@ -91,7 +99,8 @@ final class AlbumsManager: @unchecked Sendable {
             // Only albums that changed need their photos listed again: one request each, plus one per new photo.
             let currentIds = database.albumIdsWithCurrentPhotos(albums)
             database.replaceAlbums(albums, account: account)
-            for album in albums {
+            // Saved shared albums kept after a failed request were not listed by the server.
+            for album in ownAlbums + (listedSharedAlbums ?? []) {
                 listedAlbums[album.id] = album
             }
             subject.send(.success(database.getAlbums(account: account) ?? albums))
