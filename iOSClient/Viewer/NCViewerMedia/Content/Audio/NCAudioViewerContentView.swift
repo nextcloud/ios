@@ -332,22 +332,6 @@ struct NCAudioViewerContentView: View {
         }
     }
 
-    private var secondaryForegroundStyle: Color {
-        switch backgroundStyle {
-        case .black:
-            return .white.opacity(0.55)
-
-        case .white:
-            return .black.opacity(0.55)
-
-        case .system:
-            return .secondary
-
-        case .custom:
-            return .white.opacity(0.65)
-        }
-    }
-
     private var artworkPlaceholderBackground: Color {
         switch backgroundStyle {
         case .black:
@@ -613,14 +597,6 @@ final class NCAudioViewerModel: ObservableObject {
         if isPlaying {
             pause()
         } else {
-            play()
-        }
-    }
-
-    func restart() {
-        seek(to: 0)
-
-        if isPlaying {
             play()
         }
     }

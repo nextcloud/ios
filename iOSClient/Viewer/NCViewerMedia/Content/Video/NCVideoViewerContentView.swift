@@ -47,7 +47,6 @@ struct NCVideoViewerContentView: View {
     @State private var loadGeneration = UUID()
 
     private let resolver = NCVideoURLResolver()
-    private let forceDownloadBeforePlaybackForTesting = false
 
     @MainActor
     private static var resolvingTasks = [String: Task<(url: URL?, autoplay: Bool, error: NKError), Never>]()
@@ -617,10 +616,6 @@ private extension NCVideoViewerContentView {
     func requiresUserTrustedCertificateDownload(for url: URL) -> Bool {
         guard !url.isFileURL else {
             return false
-        }
-
-        if forceDownloadBeforePlaybackForTesting {
-            return true
         }
 
         let hosts = [
