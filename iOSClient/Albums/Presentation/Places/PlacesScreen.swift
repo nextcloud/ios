@@ -33,18 +33,28 @@ struct PlacesScreen: View {
             }
         } else if let errorMessage, places.isEmpty {
             ContentUnavailableView {
-                Label(NSLocalizedString("_places_", comment: ""), systemImage: "exclamationmark.triangle")
+                Label {
+                    Text(NSLocalizedString("_places_", comment: ""))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(.tint)
+                }
             } description: {
                 Text(errorMessage)
             }
             .refreshable { await load() }
         } else if places.isEmpty {
             ScrollView {
-                ContentUnavailableView(
-                    NSLocalizedString("_places_empty_", comment: ""),
-                    systemImage: "mappin.and.ellipse",
-                    description: Text(NSLocalizedString("_places_empty_desc_", comment: ""))
-                )
+                ContentUnavailableView {
+                    Label {
+                        Text(NSLocalizedString("_places_empty_", comment: ""))
+                    } icon: {
+                        Image(systemName: "mappin.and.ellipse")
+                            .foregroundStyle(.tint)
+                    }
+                } description: {
+                    Text(NSLocalizedString("_places_empty_desc_", comment: ""))
+                }
             }
             .refreshable { await load() }
         } else {
@@ -64,7 +74,9 @@ struct PlacesScreen: View {
             places = sorted(try await AlbumsManager.shared.refreshPlaces(for: account))
             errorMessage = nil
         } catch {
-            errorMessage = (error as? NKError)?.errorDescription ?? error.localizedDescription
+            // The server's own text is in English and technical: log it, show a translated message.
+            nkLog(error: "Places could not be loaded: \((error as? NKError)?.errorDescription ?? error.localizedDescription)")
+            errorMessage = NSLocalizedString("_albums_photos_error_msg_", comment: "")
         }
     }
 
