@@ -59,6 +59,20 @@ class NCCollectionViewDataSource: NSObject {
         hasGetServerData = state
     }
 
+    /// Sorts the items again with the current layout and account preferences, keeping the sections
+    /// and their search state: used when the sort options change while search results are shown.
+    func sortAgain(layoutForView: NCDBLayoutForView?, account: String) {
+        self.layoutForView = layoutForView
+        directoryOnTop = NCPreferences().getDirectoryOnTop(account: account)
+        favoriteOnTop = NCPreferences().getFavoriteOnTop(account: account)
+        for metadataForSection in metadatasForSection {
+            metadataForSection.layoutForView = layoutForView
+            metadataForSection.directoryOnTop = directoryOnTop
+            metadataForSection.favoriteOnTop = favoriteOnTop
+            metadataForSection.createMetadatas()
+        }
+    }
+
     func setProviders(_ providers: [NKSearchProvider]) {
         self.providers = providers
     }
