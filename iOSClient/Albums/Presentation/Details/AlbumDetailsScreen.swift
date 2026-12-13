@@ -62,18 +62,6 @@ struct AlbumDetailsScreen: View {
                 Text(NSLocalizedString(viewModel.isShared ? "_albums_leave_album_popup_desc_" : "_albums_delete_album_popup_desc_", comment: ""))
             }
         )
-        .onAppear {
-            // Force end selection mode so the tab bar remains visible on this screen
-            NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidEnd"), object: nil)
-        }
-        .onDisappear {
-            NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidEnd"), object: nil)
-        }
-        .onChange(of: viewModel.isPhotoSelectionSheetVisible) { _, isPresented in
-            if isPresented == false {
-                NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidEnd"), object: nil)
-            }
-        }
     }
 
     @ViewBuilder

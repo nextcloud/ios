@@ -371,7 +371,6 @@ class NCMediaNavigationController: NCMainNavigationController {
         Task {
             await media.loadDataSource()
             await media.networkRemoveAll()
-//            await self.updateMenuOption()
         }
     }
 

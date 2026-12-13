@@ -117,37 +117,3 @@ struct AlbumsGridView: View {
         return parts.joined(separator: " · ")
     }
 }
-
-// #if DEBUG
-// #Preview {
-//    AlbumsGridView(
-//        albums: [
-//            Album(
-//                href: "/Geburtstagsalbum",
-//                lastPhotoId: "birthday",
-//                itemCount: 16,
-//                location: "Berlin",
-//                dateRange: "Feb 2022",
-//                collaborators: "Anna, John"
-//            ),
-//            Album(
-//                href: "/Urlaub",
-//                lastPhotoId: "mountain",
-//                itemCount: 42,
-//                location: "Alps",
-//                dateRange: nil,
-//                collaborators: nil
-//            ),
-//            Album(
-//                href: "/Office Party",
-//                lastPhotoId: "-1",
-//                itemCount: 0,
-//                location: nil,
-//                dateRange: "Dec 2023",
-//                collaborators: nil
-//            )
-//        ],
-//        onAlbumClicked: { _ in}
-//    )
-// }
-// #endif

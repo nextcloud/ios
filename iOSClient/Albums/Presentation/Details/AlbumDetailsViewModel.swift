@@ -119,9 +119,12 @@ class AlbumDetailsViewModel: ObservableObject {
             photos = cached.map { AlbumPhoto(metadata: $0) }
         }
         hasCachedPhotos = cached != nil
-        // The list of albums or places already told how many photos there are and which is the last:
+        // The server's list of albums or places tells how many photos there are and which is the last:
         // when the saved photos match both, nothing changed and the album need not be read again.
-        if !force, let cached, Self.photos(cached, match: requestedAlbum) {
+        // Only a list read since launch counts, not the album this screen was opened with: that can
+        // come from the saved list before it is refreshed, or from before photos were added to it.
+        let listed = MainActor.assumeIsolated { AlbumsManager.shared.listedAlbum(id: requestedAlbum.id) }
+        if !force, let cached, let listed, Self.photos(cached, match: listed) {
             errorMessage = nil
             return
         }

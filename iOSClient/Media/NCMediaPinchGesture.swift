@@ -21,7 +21,6 @@ extension NCMedia {
                 return
             }
             self.numberOfColumns = columns
-            self.buildMediaPhotoVideo(columnCount: columns)
 
             self.database.updatePhotoLayoutForView(account: self.session.account, key: self.global.layoutViewMedia, serverUrl: "") { layout in
                 layout.columnPhoto = columns

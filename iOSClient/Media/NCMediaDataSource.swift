@@ -973,12 +973,6 @@ public class NCMediaDataSource: NSObject {
         return metadatas[indexPath.item]
     }
 
-    func getCompactMetadatas(indexPaths: [IndexPath]) -> [NCCompactMetadata] {
-        indexPaths.compactMap {
-            getCompactMetadata(indexPath: $0)
-        }
-    }
-
     func removeCompactMetadata(_ ocIds: [String]) {
         guard !ocIds.isEmpty else {
             return
