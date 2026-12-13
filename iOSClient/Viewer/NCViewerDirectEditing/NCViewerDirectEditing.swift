@@ -297,14 +297,10 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         """
         // WebKit opens the keyboard for a focus made by script only when the web view
         // is already first responder: taking it after the focus leaves the caret without a keyboard.
-        let accepted = webView.becomeFirstResponder()
+        webView.becomeFirstResponder()
         webView.evaluateJavaScript(script) { [weak self] result, error in
-            guard let self, self.isViewerVisible, self.foldFocusAttempt == attempt else { return }
-            guard (result as? Bool) == true else {
-                print("[Duo Editor] Text focus failed: \(error?.localizedDescription ?? "editor did not take focus")")
-                return
-            }
-            print("[Duo Editor] Text focused; first responder accepted: \(accepted)")
+            guard let self, self.isViewerVisible, self.foldFocusAttempt == attempt, (result as? Bool) != true else { return }
+            nkLog(tag: self.global.logTagViewer, emoji: .error, message: "Direct Editing text focus failed: \(error?.localizedDescription ?? "editor did not take focus")", consoleOnly: true)
         }
     }
 

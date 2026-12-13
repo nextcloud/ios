@@ -329,7 +329,7 @@ extension NCMedia {
         }
     }
 
-    /// Fetches both media types so switching filters never leaves a hole in the local timeline.
+    /// Reads the media older than the timeline shown, or from the latest one when `fromLatest` is set.
     private func searchEarlierMedia(mediaPath: String,
                                     account: String,
                                     dateSort: NCMediaNetwork.DateSort,
@@ -337,14 +337,16 @@ extension NCMedia {
         let filter = self.filter
         let visibleOldestDate = fromLatest ? nil : self.dataSource.compactMetadatas.last?.date
         var upperDate = Date.distantFuture
-        if !fromLatest, filter.isFilteredByServer {
-            // The first pass reads only the latest page of matches: continue from the oldest one shown,
-            // as older matches can be anywhere in the cached timeline.
-            upperDate = visibleOldestDate ?? .distantFuture
-        } else if !fromLatest {
-            let predicate = NCMedia.getMediaPredicate(session: self.session, mediaPath: mediaPath, filter: .all)
-            let cachedMedia = await self.database.getMediaCompactMetadatasAsync(predicate: predicate, dateSort: dateSort)
-            upperDate = cachedMedia.last?.date ?? .distantFuture
+        if !fromLatest {
+            if filter.isFilteredByServer {
+                // The first pass reads only the latest page of matches: continue from the oldest one shown,
+                // as older matches can be anywhere in the cached timeline.
+                upperDate = visibleOldestDate ?? .distantFuture
+            } else {
+                let predicate = NCMedia.getMediaPredicate(session: self.session, mediaPath: mediaPath, filter: .all)
+                let cachedMedia = await self.database.getMediaCompactMetadatasAsync(predicate: predicate, dateSort: dateSort)
+                upperDate = cachedMedia.last?.date ?? .distantFuture
+            }
         }
         let pageSize = await MainActor.run {
             max(self.collectionView.visibleCells.count * 3, 300)
@@ -532,7 +534,7 @@ extension NCMedia {
                                       mediaPath: String,
                                       account: String,
                                       dateSort: NCMediaNetwork.DateSort,
-                                      verifyDeletions: Bool = true,
+                                      verifyDeletions: Bool,
                                       update: @escaping () -> Void) async {
         guard !Task.isCancelled,
               self.session.account == account,
@@ -703,7 +705,7 @@ extension NCMedia {
 
         let format: String
         switch filter {
-        case .all:
+        case .all, .onThisDay:
             format = showBothPredicate
         case .photos:
             format = showOnlyPredicateImage
@@ -712,8 +714,6 @@ extension NCMedia {
         case .favorites:
             // Usually only a Live Photo's picture is a favorite: its video is needed for the Live badge, and never shown.
             format = showBothPredicate + " AND (favorite == true OR (classFile == '\(NKTypeClassFile.video.rawValue)' AND livePhotoFile != ''))"
-        case .onThisDay:
-            format = showBothPredicate
         }
         let predicate = NSPredicate(format: format,
                                     session.account,

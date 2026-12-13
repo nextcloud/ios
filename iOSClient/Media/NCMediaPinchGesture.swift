@@ -29,10 +29,6 @@ extension NCMedia {
             // Reload so thumbnails match the new cell size.
             self.collectionViewReloadData()
             self.setTitleDate()
-            // A release can switch columns after the gesture ended.
-            if !self.isPinchGestureActive {
-                self.updateImageCacheWindow(force: true)
-            }
         }
 
         switch gestureRecognizer.state {

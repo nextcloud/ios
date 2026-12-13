@@ -41,7 +41,7 @@ final class NCColumnsPinchTransition {
                 in collectionView: UICollectionView,
                 numberOfColumns: Int,
                 maxColumns: Int,
-                changeColumns: @escaping (Int) -> Void) {
+                changeColumns: (Int) -> Void) {
         switch gestureRecognizer.state {
         case .began:
             gestureRecognizer.scale = 1
@@ -51,11 +51,11 @@ final class NCColumnsPinchTransition {
             update(gestureRecognizer, in: collectionView, numberOfColumns: numberOfColumns, maxColumns: maxColumns, changeColumns: changeColumns)
 
         case .ended:
-            end(gestureRecognizer, in: collectionView, numberOfColumns: numberOfColumns, maxColumns: maxColumns, velocity: gestureRecognizer.velocity, changeColumns: changeColumns)
+            end(gestureRecognizer, in: collectionView, numberOfColumns: numberOfColumns, maxColumns: maxColumns, changeColumns: changeColumns)
 
         case .cancelled, .failed:
             // An interrupted pinch (a call, another gesture) is not a choice: keep the grid on screen.
-            settle(collectionView, scale: 1, around: lastLocation, completion: nil)
+            settle(collectionView, around: lastLocation)
 
         default:
             break
@@ -115,9 +115,9 @@ final class NCColumnsPinchTransition {
                      in collectionView: UICollectionView,
                      numberOfColumns: Int,
                      maxColumns: Int,
-                     velocity: CGFloat,
-                     changeColumns: @escaping (Int) -> Void) {
+                     changeColumns: (Int) -> Void) {
         let scale = gestureRecognizer.scale
+        let velocity = gestureRecognizer.velocity
         let location = location(of: gestureRecognizer, in: collectionView) ?? lastLocation
 
         // Between the grid on screen and the one with fewer columns: go to the nearer one, or where a flick points.
@@ -134,26 +134,22 @@ final class NCColumnsPinchTransition {
                 // Redrawing at the end of the animation instead showed a second jump after it.
                 switchColumns(to: target, widthRatio: widthRatio, in: collectionView, location: location, changeColumns: changeColumns)
                 zoom(collectionView, scale: scale / widthRatio, around: location)
-                settle(collectionView, scale: 1, around: location, completion: nil)
-                return
             }
         }
 
-        settle(collectionView, scale: 1, around: location, completion: nil)
+        settle(collectionView, around: location)
     }
 
-    /// Animates the grid, and the fading picture with it, to `scale`.
-    private func settle(_ collectionView: UICollectionView, scale: CGFloat, around location: CGPoint, completion: (() -> Void)?) {
+    /// Animates the grid, and the fading picture with it, back to their real size.
+    private func settle(_ collectionView: UICollectionView, around location: CGPoint) {
         let snapshot = fadingSnapshot
         let center = collectionView.center
-        let gridTransform = transform(scale: scale, around: location, center: center)
-        let snapshotTransform = transform(scale: scale * fadingSnapshotWidthRatio, around: location, center: center)
+        let gridTransform = transform(scale: 1, around: location, center: center)
+        let snapshotTransform = transform(scale: fadingSnapshotWidthRatio, around: location, center: center)
 
         UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
             collectionView.transform = gridTransform
             snapshot?.transform = snapshotTransform
-        } completion: { _ in
-            completion?()
         }
     }
 

@@ -518,7 +518,7 @@ class NCContextMenuPlus: NSObject {
             plusMenu = UIMenu(children: plusMenuElements)
         }
         menuFiles = files
-        updatePlusButtonVisibility(animation: false)
+        updatePlusButtonVisibility()
     }
 
     private func makeFolderMenu(elements: [UIMenuElement]) -> UIMenu {
@@ -706,7 +706,7 @@ class NCContextMenuPlus: NSObject {
         menuFiles = nil
     }
 
-    func updatePlusButtonVisibility(for viewController: UIViewController? = nil, animation: Bool = true) {
+    func updatePlusButtonVisibility(for viewController: UIViewController? = nil) {
         guard let files = (viewController ?? navigationController?.topViewController) as? NCFiles else {
             return
         }

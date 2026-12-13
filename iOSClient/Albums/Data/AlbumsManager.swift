@@ -26,10 +26,10 @@ final class AlbumsManager: @unchecked Sendable {
     private static let folderCoversDefaultsKey = "photoFolderCovers"
     @MainActor private var folderCoverIds: [String: [String]] =
         UserDefaults.standard.dictionary(forKey: AlbumsManager.folderCoversDefaultsKey) as? [String: [String]] ?? [:]
-    /// The last listing of each folder of the Folders view, shown at once when it opens again.
     /// Each album and place as the server listed it since launch, with its photo count and last photo.
     /// An edit drops the album, so its photos are read again the next time it opens.
     @MainActor private var listedAlbums: [String: NKPhotoAlbum] = [:]
+    /// The last listing of each folder of the Folders view, shown at once when it opens again.
     @MainActor private var photoFolders: [String: (folders: [NKPhotoFolderItem], photos: [AlbumPhoto])] = [:]
 
     private init() {
@@ -45,10 +45,9 @@ final class AlbumsManager: @unchecked Sendable {
         albumsSubject(for: account).eraseToAnyPublisher()
     }
 
-    func syncAlbums(for account: String, optionalActionOnSuccess: (([NKPhotoAlbum]) -> Void)? = nil) {
+    func syncAlbums(for account: String) {
         Task { @MainActor in
-            guard let albums = try? await refreshAlbums(for: account) else { return }
-            optionalActionOnSuccess?(albums)
+            _ = try? await refreshAlbums(for: account)
         }
     }
 
@@ -76,13 +75,12 @@ final class AlbumsManager: @unchecked Sendable {
                 NextcloudKit.shared.fetchAllAlbums(for: account) { continuation.resume(with: $0) }
             }
             // A failed shared list keeps the cached shared albums and does not hide the user's own.
-            let cachedSharedAlbums = database.getAlbums(account: account)?.filter(\.isShared) ?? []
             let listedSharedAlbums: [NKPhotoAlbum]? = await withCheckedContinuation { continuation in
                 NextcloudKit.shared.fetchAllAlbums(for: account, collection: .sharedAlbums) {
                     continuation.resume(returning: try? $0.get())
                 }
             }
-            let albums = ownAlbums + (listedSharedAlbums ?? cachedSharedAlbums)
+            let albums = ownAlbums + (listedSharedAlbums ?? database.getAlbums(account: account)?.filter(\.isShared) ?? [])
             guard albumRequests[account] == request else { throw CancellationError() }
             guard database.getTableAccount(predicate: NSPredicate(format: "account == %@", account)) != nil else {
                 subject.send(.idle)
@@ -270,15 +268,7 @@ final class AlbumsManager: @unchecked Sendable {
     /// read on its own instead of listing every photo the album holds.
     func lastPhoto(of album: NKPhotoAlbum) async -> tableMetadata? {
         guard let lastPhotoId = album.lastPhotoId, !lastPhotoId.isEmpty, lastPhotoId != "-1" else { return nil }
-        if let cached = await NCManageDatabase.shared.getMetadataAsync(
-            predicate: NSPredicate(format: "account == %@ AND fileId == %@", album.account, lastPhotoId)
-        ) {
-            return cached
-        }
-        var file = NKFile()
-        file.fileId = lastPhotoId
-        file.account = album.account
-        return try? await metadata(for: file, in: album, instanceId: nil)
+        return await cachedMetadata(fileId: lastPhotoId, account: album.account)
     }
 
     // MARK: - Adding photos

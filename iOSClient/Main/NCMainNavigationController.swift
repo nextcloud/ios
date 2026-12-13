@@ -137,7 +137,7 @@ class NCMainNavigationController: UINavigationController, UINavigationController
             viewController.navigationItem.navigationBarMinimization.minimizationBehavior = .never
         }
 
-        menuPlus?.updatePlusButtonVisibility(for: viewController, animation: false)
+        menuPlus?.updatePlusButtonVisibility(for: viewController)
         Task { @MainActor in
             setNavigationBarAppearance()
             await updateNavigationMenu()
