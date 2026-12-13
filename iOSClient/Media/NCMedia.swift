@@ -226,7 +226,7 @@ class NCMedia: UIViewController {
 
                 self.imageCache.removeAll()
                 self.dataSource.clearCompactMetadatas()
-                self.setTitleDate()
+                self.updateVisibleDateRange()
 
                 await self.loadDataSource(forced: true)
                 await self.searchMediaUI(true)
@@ -294,7 +294,7 @@ class NCMedia: UIViewController {
 
             self.collectionView.layoutIfNeeded()
             self.updateImageCacheWindow()
-            self.setTitleDate()
+            self.updateVisibleDateRange()
         }
     }
 
@@ -341,7 +341,7 @@ class NCMedia: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
 
-        setTitleDate()
+        updateVisibleDateRange()
     }
 
     // MARK: - Timer search media

@@ -7,7 +7,7 @@ import UIKit
 
 extension NCMedia: UIScrollViewDelegate {
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        setTitleDate()
+        updateVisibleDateRange()
 
         if !dataSource.compactMetadatas.isEmpty {
             setNeedsStatusBarAppearanceUpdate()
