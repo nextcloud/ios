@@ -25,6 +25,7 @@ struct NCAutoUploadWiFiOnlyTests {
                             classFile: NKTypeClassFile = .image,
                             selector: String = NCGlobal.shared.selectorUploadAutoUpload,
                             status: Int = NCGlobal.shared.metadataStatusWaitUpload,
+                            livePhotoFile: String = "",
                             session: String) -> tableMetadata {
         let metadata = tableMetadata()
         metadata.ocId = ocId
@@ -32,8 +33,34 @@ struct NCAutoUploadWiFiOnlyTests {
         metadata.classFile = classFile.rawValue
         metadata.sessionSelector = selector
         metadata.status = status
+        metadata.livePhotoFile = livePhotoFile
         metadata.session = session
         return metadata
+    }
+
+    @Test("The video of a Live Photo follows the Photos setting, not the Videos one")
+    func livePhotoVideo() throws {
+        let realm = try makeRealm()
+        try realm.write {
+            realm.add([
+                makeUpload("image", livePhotoFile: "IMG.MOV", session: sessionWiFi),
+                makeUpload("pairedVideo", classFile: .video, livePhotoFile: "IMG.HEIC", session: sessionWiFi),
+                makeUpload("video", classFile: .video, session: sessionWiFi)
+            ])
+            NCManageDatabase.setAutoUploadWaitingSession(in: realm, account: "account", classFile: NKTypeClassFile.video.rawValue, wifiOnly: false)
+        }
+
+        func session(_ ocId: String) -> String? {
+            realm.object(ofType: tableMetadata.self, forPrimaryKey: ocId)?.session
+        }
+        #expect(session("video") == sessionCellular)
+        #expect(session("pairedVideo") == sessionWiFi)
+
+        try realm.write {
+            NCManageDatabase.setAutoUploadWaitingSession(in: realm, account: "account", classFile: NKTypeClassFile.image.rawValue, wifiOnly: false)
+        }
+        #expect(session("image") == sessionCellular)
+        #expect(session("pairedVideo") == sessionCellular)
     }
 
     @Test("Turning Wi-Fi only on moves only waiting auto uploads of that media type and account")

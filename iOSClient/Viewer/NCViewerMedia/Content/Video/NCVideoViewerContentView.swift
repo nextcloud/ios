@@ -533,9 +533,12 @@ private extension NCVideoViewerContentView {
 
         guard result.error == .success,
               let url = result.url else {
-            // The server can refuse direct links, for example when link sharing is disabled.
+            // The server can refuse direct links, for example when link sharing is disabled (403).
             // The video is then downloaded with the account credentials before it plays.
-            guard downloadVideo != nil else {
+            // A request that did not get an answer (offline, timeout) or a server error is not a refusal:
+            // downloading would fail the same way, or start on its own with auto-advance.
+            let isRefused = result.error == .success || (400..<500).contains(result.error.errorCode)
+            guard downloadVideo != nil, isRefused else {
                 errorMessage = ""
                 return
             }

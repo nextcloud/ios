@@ -101,11 +101,12 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             .sorted { $0.date as Date > $1.date as Date }
             .map { PhotoMapAnnotation(metadata: $0) }
 
+        // Also when nothing changed: the first load of a library without geotagged photos finds no photos twice.
+        defer { updateEmptyState() }
         guard newAnnotations.map(\.metadata.ocId) != annotations.map(\.metadata.ocId) else { return }
         mapView.removeAnnotations(annotations)
         annotations = newAnnotations
         mapView.addAnnotations(annotations)
-        updateEmptyState()
 
         // Frame the photos as they come in, until the user moves the map.
         if !userMovedMap, !annotations.isEmpty {

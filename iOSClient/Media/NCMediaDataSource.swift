@@ -615,11 +615,11 @@ extension NCMedia {
                         if result.error.errorCode == 404 {
                             return (metadata.ocId, nil)
                         }
-                        guard result.error == .success,
-                              let file = result.files?.first(where: { $0.ocId == metadata.ocId }) else {
+                        guard result.error == .success, let files = result.files, !files.isEmpty else {
                             return nil
                         }
-                        return (metadata.ocId, file)
+                        // Another file took this path (deleted and uploaded again): the cached one is gone.
+                        return (metadata.ocId, files.first { $0.ocId == metadata.ocId })
                     }
                 }
 

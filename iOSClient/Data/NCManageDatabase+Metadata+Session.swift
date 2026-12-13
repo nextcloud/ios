@@ -122,8 +122,13 @@ extension NCManageDatabase {
         let oldSession = wifiOnly ? sessionCellular : sessionWiFi
         let newSession = wifiOnly ? sessionWiFi : sessionCellular
 
+        // A Live Photo is a photo: its video waits with the session of the Photos setting, not the Videos one.
+        let isImage = classFile == NKTypeClassFile.image.rawValue
+        let mediaType = isImage
+            ? "(classFile == %@ OR (classFile == '\(NKTypeClassFile.video.rawValue)' AND livePhotoFile != ''))"
+            : "(classFile == %@ AND livePhotoFile == '')"
         let metadatas = realm.objects(tableMetadata.self)
-            .filter("account == %@ AND classFile == %@ AND sessionSelector == %@ AND status == %d AND session == %@",
+            .filter("account == %@ AND \(mediaType) AND sessionSelector == %@ AND status == %d AND session == %@",
                     account,
                     classFile,
                     NCGlobal.shared.selectorUploadAutoUpload,

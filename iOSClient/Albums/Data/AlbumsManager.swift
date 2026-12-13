@@ -435,7 +435,9 @@ final class AlbumsManager: @unchecked Sendable {
             predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND classFile IN %@",
                                    account, serverUrl, [NKTypeClassFile.image.rawValue, NKTypeClassFile.video.rawValue])
         )
-        return saved.isEmpty ? nil : ([], saved.map { AlbumPhoto(metadata: $0) })
+        // The folder holds both the account's own files and what others shared: show only this view's.
+        let photos = saved.filter { ($0.ownerId.isEmpty || $0.ownerId == session.userId) != shared }
+        return photos.isEmpty ? nil : ([], photos.map { AlbumPhoto(metadata: $0) })
     }
 
     private func photoFolderKey(_ path: String, shared: Bool, account: String) -> String {
