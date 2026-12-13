@@ -254,11 +254,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
                 // Stop the refresh control after data is loaded
                 self.refreshControl.endRefreshing()
-
-                // Wait 1.5 seconds before resetting the button alpha
-                try? await Task.sleep(for: .seconds(1.5))
-                // (+)
-                self.mainNavigationController?.menuPlus?.resetPlusButtonAlpha()
             }
         }
 
@@ -369,7 +364,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        NotificationCenter.default.addObserver(self, selector: #selector(applicationWillResignActive(_:)), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(closeRichWorkspaceWebView), name: NSNotification.Name(rawValue: global.notificationCenterCloseRichWorkspaceWebView), object: nil)
     }
 
@@ -410,7 +404,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             await NCNetworking.shared.transferDispatcher.removeDelegate(self)
         }
 
-        NotificationCenter.default.removeObserver(self, name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterCloseRichWorkspaceWebView), object: nil)
     }
 
@@ -440,11 +433,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     }
 
     // MARK: - NotificationCenter
-
-    @objc func applicationWillResignActive(_ notification: NSNotification) {
-        // (+)
-        self.mainNavigationController?.menuPlus?.resetPlusButtonAlpha()
-    }
 
     @objc func closeRichWorkspaceWebView() {
         Task {

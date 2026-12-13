@@ -9,9 +9,6 @@ import SwiftUI
 
 class NCFiles: NCCollectionViewCommon {
     private var dataSourceTask: URLSessionTask?
-    internal var lastOffsetY: CGFloat = 0
-    internal var lastScrollTime: TimeInterval = 0
-    internal var accumulatedScrollDown: CGFloat = 0
 
     var personalFilesOnly: Bool {
         (navigationController as? NCFilesNavigationController)?.personalFilesOnly ?? false
@@ -32,6 +29,11 @@ class NCFiles: NCCollectionViewCommon {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        if #available(iOS 26.0, *) {
+            // A search button instead of a field keeps the (…) and (+) buttons close together.
+            navigationItem.preferredSearchBarPlacement = .integratedButton
+        }
 
         NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: NCGlobal.shared.notificationCenterChangeTheming), object: nil, queue: nil) { notification in
             Task { @MainActor in
@@ -71,8 +73,7 @@ class NCFiles: NCCollectionViewCommon {
                         }
                     }
                     let session = NCSession.shared.getSession(account: account)
-                    self.mainNavigationController?.menuPlusButton.menu = nil
-                    self.mainNavigationController?.menuPlusButton.isEnabled = false
+                    self.mainNavigationController?.menuPlus?.resetMenu()
                     self.mainNavigationController?.menuPlus?.updatePlusButtonVisibility(animation: false)
 
                     self.serverUrl = self.utilityFileSystem.getHomeServer(session: session)
