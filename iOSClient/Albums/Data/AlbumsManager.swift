@@ -27,6 +27,9 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor private var folderCoverIds: [String: [String]] =
         UserDefaults.standard.dictionary(forKey: AlbumsManager.folderCoversDefaultsKey) as? [String: [String]] ?? [:]
     /// The last listing of each folder of the Folders view, shown at once when it opens again.
+    /// Each album and place as the server listed it since launch, with its photo count and last photo.
+    /// An edit drops the album, so its photos are read again the next time it opens.
+    @MainActor private var listedAlbums: [String: NKPhotoAlbum] = [:]
     @MainActor private var photoFolders: [String: (folders: [NKPhotoFolderItem], photos: [AlbumPhoto])] = [:]
 
     private init() {}
@@ -88,6 +91,9 @@ final class AlbumsManager: @unchecked Sendable {
             // Only albums that changed need their photos listed again: one request each, plus one per new photo.
             let currentIds = database.albumIdsWithCurrentPhotos(albums)
             database.replaceAlbums(albums, account: account)
+            for album in albums {
+                listedAlbums[album.id] = album
+            }
             subject.send(.success(database.getAlbums(account: account) ?? albums))
             photoSyncTasks[account] = Task { @MainActor in
                 for album in albums where !currentIds.contains(album.id) {
@@ -112,6 +118,9 @@ final class AlbumsManager: @unchecked Sendable {
             NextcloudKit.shared.fetchAllAlbums(for: account, collection: .places) { continuation.resume(with: $0) }
         }
         NCManageDatabase.shared.replaceAlbums(places, account: account, places: true)
+        for place in places {
+            listedAlbums[place.id] = place
+        }
         return places
     }
 
@@ -534,6 +543,13 @@ final class AlbumsManager: @unchecked Sendable {
         loadingAccounts.send(loadingAccounts.value.subtracting([album.account]))
         photoRequests[album.id]?.task.cancel()
         photoRequests[album.id] = nil
+        listedAlbums[album.id] = nil
+    }
+
+    /// The album as the server last listed it since launch, or nil if it was not listed or was edited since.
+    @MainActor
+    func listedAlbum(id: String) -> NKPhotoAlbum? {
+        listedAlbums[id]
     }
 
     /// Cached albums to show, or nil when none are cached.
