@@ -675,7 +675,10 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
     @MainActor
     func reloadDataSource() async {
-        if !isSearchingMode {
+        if isSearchingMode {
+            // Search results are not read again: sort them with the current options.
+            dataSource.sortAgain(layoutForView: layoutForView, account: session.account)
+        } else {
             Task.detached {
                 if await self.isRecommendationActived() {
                     await self.networking.createRecommendations(session: self.session, serverUrl: self.serverUrl, collectionView: self.collectionView)
@@ -958,8 +961,14 @@ extension NCCollectionViewCommon: NCTransferDelegate {
     func transferReloadDataSource(serverUrl: String?, requestData: Bool, status: Int?) {
         Task {
             if self.isSearchingMode {
-                await self.debouncerNetworkSearch.call {
-                    await self.search()
+                if requestData {
+                    await self.debouncerNetworkSearch.call {
+                        await self.search()
+                    }
+                } else {
+                    await self.debouncerReloadDataSource.call {
+                        await self.reloadDataSource()
+                    }
                 }
                 return
             }
