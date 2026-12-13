@@ -304,11 +304,6 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         navigationItem.additionalOverflowItems = deferredOptionMenu(for: navigationItem)
     }
 
-    /// The (…) button of a screen that shows it as a button of its own, if any.
-    func optionItem(for navigationItem: UINavigationItem) -> UIBarButtonItem? {
-        optionItems.object(forKey: navigationItem)
-    }
-
     /// Returns the option menu as a (…) button of its own, for screens that place items after it.
     func optionMenuItem(_ menu: UIMenu, for navigationItem: UINavigationItem) -> UIBarButtonItem {
         optionMenus.setObject(menu, forKey: navigationItem)

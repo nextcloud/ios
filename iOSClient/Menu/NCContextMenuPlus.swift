@@ -711,11 +711,6 @@ class NCContextMenuPlus: NSObject {
             return
         }
         let item = filesPlusItem(for: files)
-        // While searching, a wide bar keeps its buttons beside the search field: hide the (…) too.
-        if let optionItem = navigationController?.optionItem(for: files.navigationItem),
-           optionItem.isHidden != files.isSearchingMode {
-            optionItem.isHidden = files.isSearchingMode
-        }
         let isMenuReady = files === menuFiles && plusMenu != nil
         let isVisible = (!item.isHidden || isMenuReady) && !files.isEditMode && !files.isSearchingMode && canUsePlusButton(in: files)
         if isVisible {
