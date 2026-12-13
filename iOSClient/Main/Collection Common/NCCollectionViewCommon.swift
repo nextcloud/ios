@@ -676,8 +676,16 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     @MainActor
     func reloadDataSource() async {
         if isSearchingMode {
-            // Search results are not read again: sort them with the current options.
-            dataSource.sortAgain(layoutForView: layoutForView, account: session.account)
+            // Search results are not searched again: show their local changes (favorite, rename,
+            // pending delete) from the database and sort them with the current options.
+            let searchDataSource = dataSource
+            let ocIds = searchDataSource.getMetadatas().map(\.ocId)
+            let current = await database.getMetadatasAsync(predicate: NSPredicate(format: "ocId IN %@", ocIds)) ?? []
+            // A search that ended meanwhile has its own, newer results.
+            if isSearchingMode, dataSource === searchDataSource {
+                dataSource.update(with: current)
+                dataSource.sortAgain(layoutForView: layoutForView, account: session.account)
+            }
         } else {
             Task.detached {
                 if await self.isRecommendationActived() {

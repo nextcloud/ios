@@ -6,7 +6,7 @@ import UIKit
 import UniformTypeIdentifiers
 import NextcloudKit
 
-// MARK: - Drag
+// MARK: - Transfer Delegate
 
 extension NCMedia: NCTransferDelegate {
     func transferReloadData(serverUrl: String?) {

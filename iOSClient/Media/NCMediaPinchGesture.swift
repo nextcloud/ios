@@ -28,7 +28,7 @@ extension NCMedia {
 
             // Reload so thumbnails match the new cell size.
             self.collectionViewReloadData()
-            self.setTitleDate()
+            self.updateVisibleDateRange()
         }
 
         switch gestureRecognizer.state {

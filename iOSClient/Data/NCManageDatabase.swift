@@ -215,7 +215,8 @@ final class NCManageDatabase: @unchecked Sendable {
     /// Tables that Clear cache empties.
     static var cacheTables: [Object.Type] {
         [
-            // Downloaded and offline files, and previews that could not be created: their files are removed
+            // Downloaded files, and previews that could not be created: their files are removed.
+            // The entries of files made available offline stay, see `clearDBCache()`.
             tableLocalFile.self, tableMediaPreviewBackfill.self,
             // Server data that is cheap to download again
             tableShare.self, TableDownloadLimit.self, tableTrash.self, tableRecommendedFiles.self,
@@ -237,8 +238,8 @@ final class NCManageDatabase: @unchecked Sendable {
             tableAccount.self, tableCapabilities.self,
             // Files and folders: rebuilding them means searching the whole Media library and reading the EXIF
             // of every photo again, and they realign with the server as folders and Media are loaded.
-            // Their download and offline state is in `tableLocalFile`, and `cancelAllTask()` resets their
-            // transfer state, so they stay consistent with the removed files.
+            // Their download state is in `tableLocalFile`, and `cancelAllTask()` resets their transfer state,
+            // so they stay consistent with the removed files. Folders made available offline stay so.
             tableMetadata.self, NCKeyValue.self, tableMetadataTag.self, tableDirectory.self,
             tableMediaMetadataBackfill.self, TableAlbum.self,
             // Auto Upload history: without it the whole library would be uploaded again. The GRDB tables
@@ -256,9 +257,19 @@ final class NCManageDatabase: @unchecked Sendable {
 
     /// Empties the tables in `cacheTables`, for Clear cache.
     func clearDBCache() async {
-        for table in Self.cacheTables {
+        for table in Self.cacheTables where table != tableLocalFile.self {
             await clearTableAsync(table)
         }
+        await core.performRealmWriteAsync { realm in
+            Self.clearLocalFilesCache(in: realm)
+        }
+    }
+
+    /// Removes the entries of downloaded files; must be called inside a write transaction.
+    /// Available offline is the user's choice, not cache: those entries stay, as offline folders do,
+    /// and the next synchronization downloads their files again.
+    static func clearLocalFilesCache(in realm: Realm) {
+        realm.delete(realm.objects(tableLocalFile.self).filter("offline == false"))
     }
 
     func clearDatabase(account: String) {

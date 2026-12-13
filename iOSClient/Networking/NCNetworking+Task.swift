@@ -120,6 +120,8 @@ extension NCNetworking {
 
     func cancelDownloadTasks(metadata: tableMetadata? = nil) async {
         let targetTaskId = metadata?.sessionTaskIdentifier
+        // Task identifiers are unique only within one account's session.
+        let account = metadata?.account
         let predicate = NSPredicate(format: "(status == %d || status == %d || status == %d) AND session == %@",
                                     self.global.metadataStatusWaitDownload,
                                     self.global.metadataStatusDownloading,
@@ -128,7 +130,7 @@ extension NCNetworking {
 
         for nkSession in nkComm.nksessions.all {
             let downloadTasks = await nkSession.sessionData.session.tasks.2
-            for task in downloadTasks where targetTaskId == nil || task.taskIdentifier == targetTaskId {
+            for task in downloadTasks where targetTaskId == nil || (account == nkSession.account && task.taskIdentifier == targetTaskId) {
                 task.cancel()
             }
         }
@@ -149,7 +151,7 @@ extension NCNetworking {
 
         for nkSession in nkComm.nksessions.all {
             let downloadTasks = await nkSession.sessionDownloadBackground.tasks.2
-            for task in downloadTasks where metadata == nil || task.taskIdentifier == metadata?.sessionTaskIdentifier {
+            for task in downloadTasks where metadata == nil || (metadata?.account == nkSession.account && task.taskIdentifier == metadata?.sessionTaskIdentifier) {
                 task.cancel()
             }
         }

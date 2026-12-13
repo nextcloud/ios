@@ -47,7 +47,6 @@ struct NCVideoViewerContentView: View {
     @State private var loadGeneration = UUID()
 
     private let resolver = NCVideoURLResolver()
-    private let forceDownloadBeforePlaybackForTesting = false
 
     @MainActor
     private static var resolvingTasks = [String: Task<(url: URL?, autoplay: Bool, error: NKError), Never>]()
@@ -533,9 +532,12 @@ private extension NCVideoViewerContentView {
 
         guard result.error == .success,
               let url = result.url else {
-            // The server can refuse direct links, for example when link sharing is disabled.
+            // The server can refuse direct links, for example when link sharing is disabled (403).
             // The video is then downloaded with the account credentials before it plays.
-            guard downloadVideo != nil else {
+            // A request that did not get an answer (offline, timeout) or a server error is not a refusal:
+            // downloading would fail the same way, or start on its own with auto-advance.
+            let isRefused = result.error == .success || (400..<500).contains(result.error.errorCode)
+            guard downloadVideo != nil, isRefused else {
                 errorMessage = ""
                 return
             }
@@ -614,10 +616,6 @@ private extension NCVideoViewerContentView {
     func requiresUserTrustedCertificateDownload(for url: URL) -> Bool {
         guard !url.isFileURL else {
             return false
-        }
-
-        if forceDownloadBeforePlaybackForTesting {
-            return true
         }
 
         let hosts = [

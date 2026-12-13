@@ -519,9 +519,14 @@ extension NCViewerPDF {
 
     private func reloadDocument() {
         documentModificationDate = fileModificationDate()
+        // A new document opens on its first page: stay on the page the user was editing.
+        let pageIndex = pdfView.currentPage.flatMap { pdfDocument?.index(for: $0) }
         pdfDocument = PDFDocument(url: URL(fileURLWithPath: filePath))
         pdfView.document = pdfDocument
         pdfView.layoutDocumentView()
+        if let pageIndex, let page = pdfDocument?.page(at: pageIndex) {
+            pdfView.go(to: page)
+        }
     }
 
     /// Shows the new content when the local copy was replaced, for example after saving an edit made with QuickLook.

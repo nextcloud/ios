@@ -62,7 +62,8 @@ extension NCMedia {
 
         self.buildDataSourceTask?.cancel()
 
-        self.buildDataSourceTask = Task(priority: .userInitiated) { [weak self] in
+        // Detached: a plain Task would inherit the main actor and sort the whole library on the main thread.
+        self.buildDataSourceTask = Task.detached(priority: .userInitiated) { [weak self] in
             guard let self else {
                 return
             }
@@ -615,11 +616,11 @@ extension NCMedia {
                         if result.error.errorCode == 404 {
                             return (metadata.ocId, nil)
                         }
-                        guard result.error == .success,
-                              let file = result.files?.first(where: { $0.ocId == metadata.ocId }) else {
+                        guard result.error == .success, let files = result.files, !files.isEmpty else {
                             return nil
                         }
-                        return (metadata.ocId, file)
+                        // Another file took this path (deleted and uploaded again): the cached one is gone.
+                        return (metadata.ocId, files.first { $0.ocId == metadata.ocId })
                     }
                 }
 

@@ -32,7 +32,8 @@ extension NCMedia {
         }
     }
 
-    func setTitleDate() {
+    /// Tells VoiceOver, on the date button, which dates are on screen.
+    func updateVisibleDateRange() {
         let visibleIndexPaths = collectionView.indexPathsForVisibleItems
 
         guard let firstIndexPath = visibleIndexPaths.min(),

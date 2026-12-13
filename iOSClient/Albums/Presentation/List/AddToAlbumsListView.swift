@@ -188,7 +188,7 @@ struct AlbumRow: View {
             formatter.dateStyle = .medium
             parts.append(formatter.string(from: end))
         } else if count == 0, let created = album.startDate {
-            formatter.dateFormat = "MMMM yyyy" // "MMMM" for full month name, "yyyy" for year
+            formatter.setLocalizedDateFormatFromTemplate("MMMM yyyy")
             parts.append(formatter.string(from: created))
         }
         return parts.joined(separator: " - ")

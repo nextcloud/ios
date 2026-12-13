@@ -53,6 +53,7 @@ class NCMedia: UIViewController {
 
     var searchMediaTask: Task<Void, Never>?
     var buildDataSourceTask: Task<Void, Never>?
+    private var notificationObservers: [NSObjectProtocol] = []
 
     var datasourceMediaInProgress: Bool = false {
         didSet {
@@ -186,7 +187,7 @@ class NCMedia: UIViewController {
             await loadDataSource()
         }
 
-        NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: global.notificationCenterChangeUser), object: nil, queue: nil) { [weak self] notification in
+        let changeUserObserver = NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: global.notificationCenterChangeUser), object: nil, queue: nil) { [weak self] notification in
             guard let self else {
                 return
             }
@@ -225,14 +226,14 @@ class NCMedia: UIViewController {
 
                 self.imageCache.removeAll()
                 self.dataSource.clearCompactMetadatas()
-                self.setTitleDate()
+                self.updateVisibleDateRange()
 
                 await self.loadDataSource(forced: true)
                 await self.searchMediaUI(true)
             }
         }
 
-        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
+        let backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
             guard let self else {
                 return
             }
@@ -241,6 +242,12 @@ class NCMedia: UIViewController {
                 await self.networkRemoveAll()
             }
         }
+        notificationObservers = [changeUserObserver, backgroundObserver]
+    }
+
+    deinit {
+        // Block observers are not removed by the system when their owner goes away.
+        notificationObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -287,7 +294,7 @@ class NCMedia: UIViewController {
 
             self.collectionView.layoutIfNeeded()
             self.updateImageCacheWindow()
-            self.setTitleDate()
+            self.updateVisibleDateRange()
         }
     }
 
@@ -334,7 +341,7 @@ class NCMedia: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
 
-        setTitleDate()
+        updateVisibleDateRange()
     }
 
     // MARK: - Timer search media
