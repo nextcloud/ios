@@ -42,7 +42,8 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
             controllerProvider: { [weak self] in self?.contextMenuController }
         ),
         // Shown only while the map takes the place of the inline information.
-        infoAction: UIAction { [weak self] _ in self?.mediaDetailButtonTapped() }
+        infoAction: UIAction { [weak self] _ in self?.mediaDetailButtonTapped() },
+        fullScreenAction: UIAction { [weak self] _ in self?.setMapHidden(true) }
     )
 
     private lazy var floatingTitleDateFormatter: DateFormatter = {
@@ -65,6 +66,16 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         target: self,
         action: #selector(mediaDetailButtonTapped)
     )
+
+    /// Brings the map back after the full screen button of the split layout hid it.
+    private lazy var mapNavigationItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: "map"),
+            primaryAction: UIAction { [weak self] _ in self?.setMapHidden(false) }
+        )
+        item.accessibilityLabel = NSLocalizedString("_photo_map_", comment: "")
+        return item
+    }()
 
     private lazy var mediaDetailActivityIndicator: UIActivityIndicatorView = {
         let indicator = UIActivityIndicatorView(style: .medium)
@@ -220,6 +231,12 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         updateLocalAdaptiveImageInformation()
     }
 
+    /// iPad: switches between the media full screen and the split layout with the map.
+    private func setMapHidden(_ hidden: Bool) {
+        adaptiveControlsState.isMapHidden = hidden
+        updateInformationNavigationItem(metadata: model.selectedMetadata)
+    }
+
     // MARK: - Closing
 
     /// Stops media playback before the viewer is closed.
@@ -261,7 +278,10 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
 
     /// Info belongs to images only, including when paging between different media types.
     private func updateInformationNavigationItem(metadata: NCMediaViewerItem?) {
-        let items = !isFoldedMediaLayout && metadata?.classFile == NKTypeClassFile.image.rawValue ? [moreNavigationItem, mediaDetailNavigationItem] : [moreNavigationItem]
+        var items = !isFoldedMediaLayout && metadata?.classFile == NKTypeClassFile.image.rawValue ? [moreNavigationItem, mediaDetailNavigationItem] : [moreNavigationItem]
+        if adaptiveControlsState.isMapHidden {
+            items.append(mapNavigationItem)
+        }
         guard navigationItem.rightBarButtonItems != items else { return }
         navigationItem.rightBarButtonItems = items
     }

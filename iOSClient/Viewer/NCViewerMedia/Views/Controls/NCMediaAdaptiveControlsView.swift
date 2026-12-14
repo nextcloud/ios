@@ -26,6 +26,7 @@ struct NCMediaAdaptiveControlsView: View {
                 makeActionsView: makeActionsView,
                 // The map of the pages replaces the inline information of an image: offer it as a sheet.
                 showsInformation: !state.mapPins.isEmpty && !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
+                showsFullScreen: !state.mapPins.isEmpty,
                 showsAudioOptions: !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.audio.rawValue,
                 playbackOptions: model.playbackOptions,
                 fileName: model.selectedMetadata.map { $0.fileNameView.isEmpty ? $0.fileName : $0.fileNameView } ?? ""
@@ -183,6 +184,8 @@ final class NCMediaAdaptiveControlsState: ObservableObject {
     /// Where each page was taken, in page order. Set by callers that already know it (the photo map);
     /// folded images then show a map of these pages instead of the information card.
     var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
+    /// iPad only: the user asked for the media full screen, so the viewer does not split for the map.
+    @Published var isMapHidden = false
     private struct VideoCoverRegistration {
         let owner: UUID
         let controls: NCVideoPlaybackCoverPresentation
@@ -232,7 +235,7 @@ final class NCMediaAdaptiveActionsView: UIStackView {
     private let fileNameLabel = UILabel()
     private weak var playbackOptions: NCMediaPlaybackOptions?
 
-    init(closeAction: UIAction, moreButton: UIButton, infoAction: UIAction? = nil) {
+    init(closeAction: UIAction, moreButton: UIButton, infoAction: UIAction? = nil, fullScreenAction: UIAction? = nil) {
         super.init(frame: .zero)
         axis = .horizontal
         alignment = .center
@@ -274,6 +277,15 @@ final class NCMediaAdaptiveActionsView: UIStackView {
             infoButton.addAction(infoAction, for: .touchUpInside)
             addArrangedSubview(infoButton)
             informationButton = infoButton
+        }
+        if let fullScreenAction {
+            let button = UIButton(type: .system)
+            button.setImage(UIImage(systemName: "arrow.up.left.and.arrow.down.right"), for: .normal)
+            button.accessibilityLabel = NSLocalizedString("_full_screen_", comment: "")
+            button.addAction(fullScreenAction, for: .touchUpInside)
+            button.isHidden = true
+            addArrangedSubview(button)
+            fullScreenButton = button
         }
         repeatButton.accessibilityLabel = NSLocalizedString("_repeat_current_media_", comment: "")
         repeatButton.addAction(UIAction { [weak self] _ in self?.playbackOptions?.toggleRepeat() }, for: .touchUpInside)
@@ -339,6 +351,8 @@ final class NCMediaAdaptiveActionsView: UIStackView {
     }
 
     private(set) var informationButton: UIButton?
+    /// Leaves the split layout. Only an iPad needs it: a foldable iPhone is opened flat instead.
+    private(set) var fullScreenButton: UIButton?
 
     required init(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -348,6 +362,7 @@ final class NCMediaAdaptiveActionsView: UIStackView {
 private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
     let makeActionsView: () -> UIView
     let showsInformation: Bool
+    let showsFullScreen: Bool
     let showsAudioOptions: Bool
     @ObservedObject var playbackOptions: NCMediaPlaybackOptions
     let fileName: String
@@ -362,6 +377,7 @@ private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
         // UIStackView removes the hidden image-only button from its layout and accessibility.
         guard let actions = uiView as? NCMediaAdaptiveActionsView else { return }
         actions.informationButton?.isHidden = !showsInformation
+        actions.fullScreenButton?.isHidden = !(showsFullScreen && uiView.traitCollection.userInterfaceIdiom == .pad)
         actions.configureAudioOptions(showsAudioOptions ? playbackOptions : nil)
         actions.setFileName(fileName)
     }
@@ -374,7 +390,8 @@ private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
 struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
     let mediaView: NCMediaViewerPagingView
     let model: NCMediaViewerModel
-    let state: NCMediaAdaptiveControlsState
+    /// Observed so that hiding or showing the map lays the container out again.
+    @ObservedObject var state: NCMediaAdaptiveControlsState
     let makeActionsView: () -> UIView
     let supportsAdaptiveLayout: Bool
     let onLayoutModeChanged: (Bool) -> Void
@@ -399,7 +416,7 @@ struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
         controller.onLayoutModeChanged = onLayoutModeChanged
         controller.loadViewIfNeeded()
         controller.layoutView.isLayoutEnabled = supportsAdaptiveLayout
-        controller.layoutView.splitsWithoutFold = !state.mapPins.isEmpty
+        controller.layoutView.splitsWithoutFold = !state.mapPins.isEmpty && !state.isMapHidden
     }
 }
 
