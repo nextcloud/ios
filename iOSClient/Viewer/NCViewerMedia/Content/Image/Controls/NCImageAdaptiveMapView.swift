@@ -16,10 +16,11 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
     let pinColor: UIColor
     /// The size the map is laid out at: framing the pins needs it before the first layout pass.
     let size: CGSize
-    /// Where the map opens. Without it the map frames all the pins.
-    var initialRect: MKMapRect?
-    /// The photos of the pin the user tapped, and the part of the map in view at that moment.
-    let onSelect: (_ ocIds: [String], _ visibleRect: MKMapRect) -> Void
+    /// Where the map opens and how close, as map points per screen point: unlike a visible rect or a camera,
+    /// it gives the same zoom on a map of another size. Without it the map frames all the pins.
+    var initialPosition: (center: MKMapPoint, scale: Double)?
+    /// The photos of the pin the user tapped, and where the map was looking at that moment.
+    let onSelect: (_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -37,12 +38,12 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
             context.coordinator.ocIds[ObjectIdentifier(annotation)] = pin.ocId
         }
         mapView.addAnnotations(Array(context.coordinator.annotations.values))
-        if let initialRect {
-            // The current pin is not marked as shown: the first update brings it into view if it is near an edge.
-            // Keep the zoom of the map the user came from: same width, as tall as this map allows.
-            let height = size.width > 0 ? initialRect.width * size.height / size.width : initialRect.height
-            let rect = MKMapRect(x: initialRect.minX, y: initialRect.midY - height / 2, width: initialRect.width, height: height)
-            mapView.setVisibleMapRect(rect, animated: false)
+        if let initialPosition {
+            // Keep the zoom of the map the user came from, whatever the size of this one.
+            // The current pin is not marked as shown: the first update brings it into view if it is out of it.
+            let mapSize = MKMapSize(width: size.width * initialPosition.scale, height: size.height * initialPosition.scale)
+            let origin = MKMapPoint(x: initialPosition.center.x - mapSize.width / 2, y: initialPosition.center.y - mapSize.height / 2)
+            mapView.setVisibleMapRect(MKMapRect(origin: origin, size: mapSize), animated: false)
             return mapView
         }
         // Frame all the pins, but never closer than a few streets: photos taken at one spot have no extent.
@@ -91,6 +92,11 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
             }
         }
 
+        private func position(of mapView: MKMapView) -> (center: MKMapPoint, scale: Double) {
+            let visible = mapView.visibleMapRect
+            return (center: MKMapPoint(x: visible.midX, y: visible.midY), scale: visible.width / max(1, mapView.bounds.width))
+        }
+
         /// Selecting works only once the pin has a view on the map, which at opening is after the first layout.
         func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
             guard let current = annotations[parent.currentOcId], views.contains(where: { $0.annotation === current }) else { return }
@@ -134,13 +140,13 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
                     // Taken at the same spot: zooming in would never split them, so show them.
                     let ocIds = members.compactMap { self.ocIds[ObjectIdentifier($0)] }
                     if !ocIds.isEmpty {
-                        parent.onSelect(ocIds, mapView.visibleMapRect)
+                        parent.onSelect(ocIds, position(of: mapView))
                     }
                 } else {
                     mapView.showAnnotations(members, animated: true)
                 }
             } else if let ocId = ocIds[ObjectIdentifier(annotation)], ocId != parent.currentOcId {
-                parent.onSelect([ocId], mapView.visibleMapRect)
+                parent.onSelect([ocId], position(of: mapView))
             }
         }
     }

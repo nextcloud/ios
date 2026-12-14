@@ -88,8 +88,8 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         model: NCMediaViewerModel,
         contextMenuController: NCMainTabBarController?,
         mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = [],
-        mapInitialRect: MKMapRect? = nil,
-        onSelectOtherMapPins: ((_ ocIds: [String], _ visibleRect: MKMapRect) -> Void)? = nil,
+        mapInitialPosition: (center: MKMapPoint, scale: Double)? = nil,
+        onSelectOtherMapPins: ((_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void)? = nil,
         onZoomChanged: @escaping (Bool) -> Void,
         onClose: @escaping (_ ocId: String?) -> Void
     ) {
@@ -110,7 +110,7 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         )
 
         adaptiveControlsState.mapPins = mapPins
-        adaptiveControlsState.mapInitialRect = mapInitialRect
+        adaptiveControlsState.mapInitialPosition = mapInitialPosition
         adaptiveControlsState.onSelectOtherPins = onSelectOtherMapPins
         rootView = makeRootView(navigationBar: nil)
 

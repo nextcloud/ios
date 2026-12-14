@@ -18,8 +18,8 @@ struct NCImageAdaptiveControlsView: View {
     /// Where photos were taken: the viewer's pages or, from the photo map, all its photos.
     /// When set, a map of them replaces the information card.
     var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
-    var mapInitialRect: MKMapRect?
-    var onSelectPin: (_ ocIds: [String], _ visibleRect: MKMapRect) -> Void = { _, _ in }
+    var mapInitialPosition: (center: MKMapPoint, scale: Double)?
+    var onSelectPin: (_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void = { _, _ in }
 
     var body: some View {
         GeometryReader { geometry in
@@ -54,7 +54,7 @@ struct NCImageAdaptiveControlsView: View {
             currentOcId: metadata.ocId,
             pinColor: NCBrandColor.shared.getElement(account: metadata.account),
             size: size,
-            initialRect: mapInitialRect,
+            initialPosition: mapInitialPosition,
             onSelect: onSelectPin
         )
     }

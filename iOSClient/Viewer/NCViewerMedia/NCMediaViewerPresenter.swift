@@ -143,8 +143,8 @@ final class NCMediaViewerPresenter: NSObject {
         from sourceView: UIView? = nil,
         contextMenuController: NCMainTabBarController? = nil,
         mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = [],
-        mapInitialRect: MKMapRect? = nil,
-        onSelectOtherMapPins: ((_ ocIds: [String], _ visibleRect: MKMapRect) -> Void)? = nil,
+        mapInitialPosition: (center: MKMapPoint, scale: Double)? = nil,
+        onSelectOtherMapPins: ((_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void)? = nil,
         closingTransitionSourceProvider: ((_ ocId: String) -> NCMediaViewerTransitionSource?)? = nil
     ) {
         guard let window = sourceView?.window ?? activeWindow() else {
@@ -164,7 +164,7 @@ final class NCMediaViewerPresenter: NSObject {
             model: model,
             contextMenuController: contextMenuController,
             mapPins: mapPins,
-            mapInitialRect: mapInitialRect,
+            mapInitialPosition: mapInitialPosition,
             onSelectOtherMapPins: onSelectOtherMapPins,
             onZoomChanged: { [weak self] isZoomed in
                 self?.isCurrentImageZoomed = isZoomed

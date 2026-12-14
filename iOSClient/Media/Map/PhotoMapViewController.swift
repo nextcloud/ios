@@ -210,9 +210,16 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         navigationController?.pushViewController(hostingController, animated: true)
     }
 
+    /// Where the map looks and how close, as map points per screen point: the viewer's map, of another size,
+    /// opens from it at the same zoom.
+    private var mapPosition: (center: MKMapPoint, scale: Double) {
+        let visible = mapView.visibleMapRect
+        return (center: MKMapPoint(x: visible.midX, y: visible.midY), scale: visible.width / max(1, mapView.bounds.width))
+    }
+
     /// Opens the photos of one pin. The viewer's own map keeps every photo of this map, starting from
-    /// `mapRect`, so that the user reaches another pin from there: its photos then replace the viewer's.
-    private func openViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation], mapRect: MKMapRect) {
+    /// `position`, so that the user reaches another pin from there: its photos then replace the viewer's.
+    private func openViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation], position: (center: MKMapPoint, scale: Double)) {
         guard let controller else { return }
         let model = NCMediaViewerModel(
             currentMetadata: annotation.metadata,
@@ -226,8 +233,8 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             from: controller.view,
             contextMenuController: controller,
             mapPins: annotations.map { (ocId: $0.metadata.ocId, coordinate: $0.coordinate) },
-            mapInitialRect: mapRect,
-            onSelectOtherMapPins: { [weak self] ocIds, visibleRect in
+            mapInitialPosition: position,
+            onSelectOtherMapPins: { [weak self] ocIds, position in
                 // The viewer asks from its own map: replace it once that call has returned.
                 Task { @MainActor [weak self] in
                     guard let self else { return }
@@ -236,8 +243,10 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
                     guard let first = photos.first else { return }
                     // Follow the viewer's map, so that closing the viewer shows the place the user moved to.
                     self.userMovedMap = true
-                    self.mapView.setVisibleMapRect(visibleRect, animated: false)
-                    self.openViewer(at: first, among: photos, mapRect: visibleRect)
+                    let size = MKMapSize(width: self.mapView.bounds.width * position.scale, height: self.mapView.bounds.height * position.scale)
+                    let origin = MKMapPoint(x: position.center.x - size.width / 2, y: position.center.y - size.height / 2)
+                    self.mapView.setVisibleMapRect(MKMapRect(origin: origin, size: size), animated: false)
+                    self.openViewer(at: first, among: photos, position: position)
                 }
             }
         )
@@ -278,7 +287,7 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             let diagonal = MKMapPoint(x: span.minX, y: span.minY).distance(to: MKMapPoint(x: span.maxX, y: span.maxY))
             if diagonal < 50 || mapView.visibleMapRect.width < span.width * 4 {
                 // Taken at the same spot: zooming in would never split them, so show them.
-                openViewer(at: first, among: photos, mapRect: mapView.visibleMapRect)
+                openViewer(at: first, among: photos, position: mapPosition)
             } else {
                 // Zoom in on the group; it splits into single photos once they no longer overlap.
                 userMovedMap = true
@@ -286,7 +295,7 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             }
         } else if let photo = annotation as? PhotoMapAnnotation {
             // A single pin is a single photo: the viewer pages only through it, not every photo on the map.
-            openViewer(at: photo, among: [photo], mapRect: mapView.visibleMapRect)
+            openViewer(at: photo, among: [photo], position: mapPosition)
         }
     }
 }
