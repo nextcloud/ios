@@ -26,7 +26,7 @@ struct NCMediaAdaptiveControlsView: View {
                 makeActionsView: makeActionsView,
                 // The map of the pages replaces the inline information of an image: offer it as a sheet.
                 showsInformation: !state.mapPins.isEmpty && !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
-                showsFullScreen: !state.mapPins.isEmpty,
+                showsFullScreen: !state.mapPins.isEmpty && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
                 showsAudioOptions: !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.audio.rawValue,
                 playbackOptions: model.playbackOptions,
                 fileName: model.selectedMetadata.map { $0.fileNameView.isEmpty ? $0.fileName : $0.fileNameView } ?? ""
@@ -416,7 +416,9 @@ struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
         controller.onLayoutModeChanged = onLayoutModeChanged
         controller.loadViewIfNeeded()
         controller.layoutView.isLayoutEnabled = supportsAdaptiveLayout
+        // Only an image shows the map: any other page would split for a nearly empty lower half.
         controller.layoutView.splitsWithoutFold = !state.mapPins.isEmpty && !state.isMapHidden
+            && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue
     }
 }
 
