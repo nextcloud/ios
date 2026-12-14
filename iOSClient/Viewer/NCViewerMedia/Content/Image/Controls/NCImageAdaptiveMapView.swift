@@ -5,7 +5,8 @@
 import SwiftUI
 import MapKit
 
-/// Map of the viewer's pages for the lower panel: one pin per photo, the current photo's pin selected.
+/// Map for the viewer's lower panel: one pin per photo, the current photo's pin selected.
+/// The pins are the viewer's pages or, from the photo map, every photo of that map.
 ///
 /// It wraps `MKMapView` rather than SwiftUI's `Map` because only `MKMapView` groups nearby pins into
 /// clusters; without them, photos taken close together pile up into an unreadable stack.
@@ -15,7 +16,10 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
     let pinColor: UIColor
     /// The size the map is laid out at: framing the pins needs it before the first layout pass.
     let size: CGSize
-    let onSelect: (_ ocId: String) -> Void
+    /// Where the map opens. Without it the map frames all the pins.
+    var initialRect: MKMapRect?
+    /// The photos of the pin the user tapped, and the part of the map in view at that moment.
+    let onSelect: (_ ocIds: [String], _ visibleRect: MKMapRect) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -33,6 +37,14 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
             context.coordinator.ocIds[ObjectIdentifier(annotation)] = pin.ocId
         }
         mapView.addAnnotations(Array(context.coordinator.annotations.values))
+        if let initialRect {
+            // The current pin is not marked as shown: the first update brings it into view if it is near an edge.
+            // Keep the zoom of the map the user came from: same width, as tall as this map allows.
+            let height = size.width > 0 ? initialRect.width * size.height / size.width : initialRect.height
+            let rect = MKMapRect(x: initialRect.minX, y: initialRect.midY - height / 2, width: initialRect.width, height: height)
+            mapView.setVisibleMapRect(rect, animated: false)
+            return mapView
+        }
         // Frame all the pins, but never closer than a few streets: photos taken at one spot have no extent.
         var rect = pins.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.coordinate), size: MKMapSize())) }
         if !rect.isNull {
@@ -119,15 +131,16 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
                 let span = members.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.coordinate), size: MKMapSize())) }
                 let diagonal = MKMapPoint(x: span.minX, y: span.minY).distance(to: MKMapPoint(x: span.maxX, y: span.maxY))
                 if diagonal < 50 || mapView.visibleMapRect.width < span.width * 4 {
-                    // Taken at the same spot: zooming in would never split them, so show the first one.
-                    if let ocId = members.lazy.compactMap({ self.ocIds[ObjectIdentifier($0)] }).first {
-                        parent.onSelect(ocId)
+                    // Taken at the same spot: zooming in would never split them, so show them.
+                    let ocIds = members.compactMap { self.ocIds[ObjectIdentifier($0)] }
+                    if !ocIds.isEmpty {
+                        parent.onSelect(ocIds, mapView.visibleMapRect)
                     }
                 } else {
                     mapView.showAnnotations(members, animated: true)
                 }
             } else if let ocId = ocIds[ObjectIdentifier(annotation)], ocId != parent.currentOcId {
-                parent.onSelect(ocId)
+                parent.onSelect([ocId], mapView.visibleMapRect)
             }
         }
     }

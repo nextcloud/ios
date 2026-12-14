@@ -5,6 +5,7 @@
 import SwiftUI
 import UIKit
 import CoreLocation
+import MapKit
 import NextcloudKit
 
 // MARK: - Lower panel composition
@@ -107,10 +108,15 @@ struct NCMediaAdaptiveControlsView: View {
                 onPrevious: { selectAdjacentPage(offset: -1) },
                 onNext: { selectAdjacentPage(offset: 1) },
                 mapPins: state.mapPins,
-                onSelectPin: { ocId in
+                mapInitialRect: state.mapInitialRect,
+                onSelectPin: { ocIds, visibleRect in
                     // The model may have reordered or dropped pages, so look the page up by its id.
-                    guard let index = (0..<model.numberOfPages).first(where: { model.ocId(at: $0) == ocId }) else { return }
-                    selectAdjacentPage(offset: index - model.selectedIndex)
+                    if let index = (0..<model.numberOfPages).first(where: { ocIds.contains(model.ocId(at: $0) ?? "") }) {
+                        selectAdjacentPage(offset: index - model.selectedIndex)
+                    } else {
+                        // A pin of the map that is not one of the pages: its photos become the pages.
+                        state.onSelectOtherPins?(ocIds, visibleRect)
+                    }
                 }
             )
         } else if let metadata = model.selectedMetadata, metadata.classFile == NKTypeClassFile.audio.rawValue {
@@ -184,6 +190,10 @@ final class NCMediaAdaptiveControlsState: ObservableObject {
     /// Where each page was taken, in page order. Set by callers that already know it (the photo map);
     /// folded images then show a map of these pages instead of the information card.
     var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
+    /// Where the map opens; without it the map frames all its pins.
+    var mapInitialRect: MKMapRect?
+    /// Set when the map shows more photos than the pages: called for a pin whose photos are not pages.
+    var onSelectOtherPins: ((_ ocIds: [String], _ visibleRect: MKMapRect) -> Void)?
     /// iPad only: the user asked for the media full screen, so the viewer does not split for the map.
     @Published var isMapHidden = false
     private struct VideoCoverRegistration {

@@ -4,6 +4,7 @@
 
 import SwiftUI
 import CoreLocation
+import MapKit
 import NextcloudKit
 
 /// Image-only lower content. Actions and the fixed thumbnail area belong to the shared adaptive panel.
@@ -17,7 +18,8 @@ struct NCImageAdaptiveControlsView: View {
     let onNext: () -> Void
     /// Where the viewer's pages were taken. When set, a map of them replaces the information card.
     var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
-    var onSelectPin: (_ ocId: String) -> Void = { _ in }
+    var mapInitialRect: MKMapRect?
+    var onSelectPin: (_ ocIds: [String], _ visibleRect: MKMapRect) -> Void = { _, _ in }
 
     var body: some View {
         GeometryReader { geometry in
@@ -52,6 +54,7 @@ struct NCImageAdaptiveControlsView: View {
             currentOcId: metadata.ocId,
             pinColor: NCBrandColor.shared.getElement(account: metadata.account),
             size: size,
+            initialRect: mapInitialRect,
             onSelect: onSelectPin
         )
     }

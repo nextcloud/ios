@@ -6,6 +6,7 @@ import SwiftUI
 import UIKit
 import Combine
 import CoreLocation
+import MapKit
 import NextcloudKit
 
 // MARK: - Media Viewer Hosting Controller
@@ -88,6 +89,8 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         model: NCMediaViewerModel,
         contextMenuController: NCMainTabBarController?,
         mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = [],
+        mapInitialRect: MKMapRect? = nil,
+        onSelectOtherMapPins: ((_ ocIds: [String], _ visibleRect: MKMapRect) -> Void)? = nil,
         onZoomChanged: @escaping (Bool) -> Void,
         onClose: @escaping (_ ocId: String?) -> Void
     ) {
@@ -108,6 +111,8 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         )
 
         adaptiveControlsState.mapPins = mapPins
+        adaptiveControlsState.mapInitialRect = mapInitialRect
+        adaptiveControlsState.onSelectOtherPins = onSelectOtherMapPins
         rootView = makeRootView(navigationBar: nil)
 
         transferDelegate = NCMediaViewerTransferDelegate(

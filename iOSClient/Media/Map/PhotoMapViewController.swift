@@ -210,7 +210,9 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         navigationController?.pushViewController(hostingController, animated: true)
     }
 
-    private func openViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation]) {
+    /// Opens the photos of one pin. The viewer's own map keeps every photo of this map, starting from
+    /// `mapRect`, so that the user reaches another pin from there: its photos then replace the viewer's.
+    private func openViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation], mapRect: MKMapRect) {
         guard let controller else { return }
         let model = NCMediaViewerModel(
             currentMetadata: annotation.metadata,
@@ -223,7 +225,18 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             viewerTransitionSource: nil,
             from: controller.view,
             contextMenuController: controller,
-            mapPins: photos.map { (ocId: $0.metadata.ocId, coordinate: $0.coordinate) }
+            mapPins: annotations.map { (ocId: $0.metadata.ocId, coordinate: $0.coordinate) },
+            mapInitialRect: mapRect,
+            onSelectOtherMapPins: { [weak self] ocIds, visibleRect in
+                // The viewer asks from its own map: replace it once that call has returned.
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    let members = Set(ocIds)
+                    let photos = self.annotations.filter { members.contains($0.metadata.ocId) }
+                    guard let first = photos.first else { return }
+                    self.openViewer(at: first, among: photos, mapRect: visibleRect)
+                }
+            }
         )
     }
 
@@ -262,15 +275,15 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             let diagonal = MKMapPoint(x: span.minX, y: span.minY).distance(to: MKMapPoint(x: span.maxX, y: span.maxY))
             if diagonal < 50 || mapView.visibleMapRect.width < span.width * 4 {
                 // Taken at the same spot: zooming in would never split them, so show them.
-                openViewer(at: first, among: photos)
+                openViewer(at: first, among: photos, mapRect: mapView.visibleMapRect)
             } else {
                 // Zoom in on the group; it splits into single photos once they no longer overlap.
                 userMovedMap = true
                 mapView.showAnnotations(cluster.memberAnnotations, animated: true)
             }
         } else if let photo = annotation as? PhotoMapAnnotation {
-            // A single pin is a single photo: the viewer shows only it, not every photo on the map.
-            openViewer(at: photo, among: [photo])
+            // A single pin is a single photo: the viewer pages only through it, not every photo on the map.
+            openViewer(at: photo, among: [photo], mapRect: mapView.visibleMapRect)
         }
     }
 }
