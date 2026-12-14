@@ -5,6 +5,7 @@
 import SwiftUI
 import UIKit
 import Combine
+import CoreLocation
 import NextcloudKit
 
 // MARK: - Media Viewer Hosting Controller
@@ -39,7 +40,9 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
             viewController: self,
             metadataProvider: { [weak self] in self?.selectedAppMetadata },
             controllerProvider: { [weak self] in self?.contextMenuController }
-        )
+        ),
+        // Shown only while the map takes the place of the inline information.
+        infoAction: UIAction { [weak self] _ in self?.mediaDetailButtonTapped() }
     )
 
     private lazy var floatingTitleDateFormatter: DateFormatter = {
@@ -70,7 +73,13 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
     }()
 
     /// Creates a media viewer hosting controller.
-    init(model: NCMediaViewerModel, contextMenuController: NCMainTabBarController?, onZoomChanged: @escaping (Bool) -> Void, onClose: @escaping (_ ocId: String?) -> Void) {
+    init(
+        model: NCMediaViewerModel,
+        contextMenuController: NCMainTabBarController?,
+        mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = [],
+        onZoomChanged: @escaping (Bool) -> Void,
+        onClose: @escaping (_ ocId: String?) -> Void
+    ) {
         self.model = model
         self.contextMenuController = contextMenuController
         self.onZoomChanged = onZoomChanged
@@ -87,6 +96,7 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
             )
         )
 
+        adaptiveControlsState.mapPins = mapPins
         rootView = makeRootView(navigationBar: nil)
 
         transferDelegate = NCMediaViewerTransferDelegate(
@@ -452,8 +462,8 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
     private func presentDetailView(metadata: NCMediaViewerItem, index: Int, exif: NCExifData, animated: Bool) {
         let detailView = NCMediaViewerDetailView(metadata: metadata, exif: exif)
 
-        // Only images have inline information. Audio/video keep the standard Info sheet.
-        if isFoldedMediaLayout, metadata.classFile == NKTypeClassFile.image.rawValue {
+        // Only images have inline information, unless the map takes its place. The rest keeps the standard Info sheet.
+        if isFoldedMediaLayout, metadata.classFile == NKTypeClassFile.image.rawValue, adaptiveControlsState.mapPins.isEmpty {
             adaptiveControlsState.imageInformation = (ocId: metadata.ocId, exif: exif)
             adaptiveControlsState.detailView = detailView
             return

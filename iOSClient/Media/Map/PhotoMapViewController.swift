@@ -222,7 +222,8 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             model: model,
             viewerTransitionSource: nil,
             from: controller.view,
-            contextMenuController: controller
+            contextMenuController: controller,
+            mapPins: photos.map { (ocId: $0.metadata.ocId, coordinate: $0.coordinate) }
         )
     }
 

@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import CoreLocation
 import NextcloudKit
 
 // MARK: - Lower panel composition
@@ -23,7 +24,8 @@ struct NCMediaAdaptiveControlsView: View {
         VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
             NCMediaAdaptiveActionsHost(
                 makeActionsView: makeActionsView,
-                showsInformation: false,
+                // The map of the pages replaces the inline information of an image: offer it as a sheet.
+                showsInformation: !state.mapPins.isEmpty && !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
                 showsAudioOptions: !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.audio.rawValue,
                 playbackOptions: model.playbackOptions,
                 fileName: model.selectedMetadata.map { $0.fileNameView.isEmpty ? $0.fileName : $0.fileNameView } ?? ""
@@ -102,7 +104,13 @@ struct NCMediaAdaptiveControlsView: View {
                 canGoPrevious: model.selectedIndex > 0,
                 canGoNext: model.selectedIndex < model.numberOfPages - 1,
                 onPrevious: { selectAdjacentPage(offset: -1) },
-                onNext: { selectAdjacentPage(offset: 1) }
+                onNext: { selectAdjacentPage(offset: 1) },
+                mapPins: state.mapPins,
+                onSelectPin: { ocId in
+                    // The model may have reordered or dropped pages, so look the page up by its id.
+                    guard let index = (0..<model.numberOfPages).first(where: { model.ocId(at: $0) == ocId }) else { return }
+                    selectAdjacentPage(offset: index - model.selectedIndex)
+                }
             )
         } else if let metadata = model.selectedMetadata, metadata.classFile == NKTypeClassFile.audio.rawValue {
             NCAudioAdaptiveControlsView(
@@ -172,6 +180,9 @@ final class NCMediaAdaptiveControlsState: ObservableObject {
     @Published var isFoldedLayout = false
     /// Retain only the visible image's EXIF; the model owns original downloads in the buffer.
     @Published var imageInformation: (ocId: String, exif: NCExifData)?
+    /// Where each page was taken, in page order. Set by callers that already know it (the photo map);
+    /// folded images then show a map of these pages instead of the information card.
+    var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
     private struct VideoCoverRegistration {
         let owner: UUID
         let controls: NCVideoPlaybackCoverPresentation
@@ -388,6 +399,7 @@ struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
         controller.onLayoutModeChanged = onLayoutModeChanged
         controller.loadViewIfNeeded()
         controller.layoutView.isLayoutEnabled = supportsAdaptiveLayout
+        controller.layoutView.splitsWithoutFold = !state.mapPins.isEmpty
     }
 }
 

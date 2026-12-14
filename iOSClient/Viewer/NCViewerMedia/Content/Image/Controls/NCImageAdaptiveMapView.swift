@@ -1,0 +1,126 @@
+// SPDX-FileCopyrightText: Nextcloud GmbH
+// SPDX-FileCopyrightText: 2026 Marino Faggiana
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import MapKit
+
+/// Map of the viewer's pages for the lower panel: one pin per photo, the current photo's pin selected.
+///
+/// It wraps `MKMapView` rather than SwiftUI's `Map` because only `MKMapView` groups nearby pins into
+/// clusters; without them, photos taken close together pile up into an unreadable stack.
+struct NCImageAdaptiveMapView: UIViewRepresentable {
+    let pins: [(ocId: String, coordinate: CLLocationCoordinate2D)]
+    let currentOcId: String
+    let pinColor: UIColor
+    let onSelect: (_ ocId: String) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let mapView = MKMapView()
+        mapView.delegate = context.coordinator
+        mapView.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultAnnotationViewReuseIdentifier)
+        mapView.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
+        for pin in pins {
+            let annotation = MKPointAnnotation()
+            annotation.coordinate = pin.coordinate
+            context.coordinator.annotations[pin.ocId] = annotation
+            context.coordinator.ocIds[ObjectIdentifier(annotation)] = pin.ocId
+        }
+        mapView.addAnnotations(Array(context.coordinator.annotations.values))
+        // Frame all the pins, but never closer than a few streets: photos taken at one spot have no extent.
+        var rect = pins.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.coordinate), size: MKMapSize())) }
+        if !rect.isNull {
+            let minimumSide = 500 * MKMapPointsPerMeterAtLatitude(MKMapPoint(x: rect.midX, y: rect.midY).coordinate.latitude)
+            rect = rect.insetBy(dx: -max(0, minimumSide - rect.width) / 2, dy: -max(0, minimumSide - rect.height) / 2)
+            mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 50, left: 30, bottom: 20, right: 30), animated: false)
+        }
+        context.coordinator.showCurrent(in: mapView, animated: false)
+        return mapView
+    }
+
+    func updateUIView(_ mapView: MKMapView, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.showCurrent(in: mapView, animated: true)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        var parent: NCImageAdaptiveMapView
+        var annotations: [String: MKPointAnnotation] = [:]
+        var ocIds: [ObjectIdentifier: String] = [:]
+        private var shownOcId: String?
+
+        init(_ parent: NCImageAdaptiveMapView) {
+            self.parent = parent
+        }
+
+        /// Selects the current photo's pin and brings it into view, keeping the zoom the user chose.
+        func showCurrent(in mapView: MKMapView, animated: Bool) {
+            let ocId = parent.currentOcId
+            guard shownOcId != ocId else { return }
+            // Adding the pins again asks for their views again: only the current pin stays out of clusters.
+            let changed = [shownOcId, ocId].compactMap { $0.flatMap { annotations[$0] } }
+            shownOcId = ocId
+            mapView.removeAnnotations(changed)
+            mapView.addAnnotations(changed)
+            guard let current = annotations[ocId] else { return }
+            // A selected pin is tall: near an edge it would be cut off, so treat the border as out of view.
+            let visible = mapView.visibleMapRect
+            if !visible.insetBy(dx: visible.width * 0.15, dy: visible.height * 0.25).contains(MKMapPoint(current.coordinate)) {
+                mapView.setCenter(current.coordinate, animated: animated)
+            }
+        }
+
+        /// Selecting works only once the pin has a view on the map, which at opening is after the first layout.
+        func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
+            guard let current = annotations[parent.currentOcId], views.contains(where: { $0.annotation === current }) else { return }
+            mapView.selectAnnotation(current, animated: false)
+        }
+
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            if annotation is MKClusterAnnotation {
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier, for: annotation)
+                if let marker = view as? MKMarkerAnnotationView {
+                    marker.markerTintColor = parent.pinColor
+                    // The bubble shows only how many photos it holds.
+                    marker.titleVisibility = .hidden
+                    marker.subtitleVisibility = .hidden
+                }
+                return view
+            }
+            guard let ocId = ocIds[ObjectIdentifier(annotation)] else { return nil }
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultAnnotationViewReuseIdentifier, for: annotation)
+            if let marker = view as? MKMarkerAnnotationView {
+                let isCurrent = ocId == parent.currentOcId
+                marker.clusteringIdentifier = isCurrent ? nil : "photo"
+                marker.displayPriority = isCurrent ? .required : .defaultHigh
+                marker.glyphImage = UIImage(systemName: "photo")
+                marker.markerTintColor = parent.pinColor
+            }
+            return view
+        }
+
+        func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
+            if let cluster = annotation as? MKClusterAnnotation {
+                mapView.deselectAnnotation(cluster, animated: false)
+                let members = cluster.memberAnnotations
+                let span = members.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.coordinate), size: MKMapSize())) }
+                let diagonal = MKMapPoint(x: span.minX, y: span.minY).distance(to: MKMapPoint(x: span.maxX, y: span.maxY))
+                if diagonal < 50 || mapView.visibleMapRect.width < span.width * 4 {
+                    // Taken at the same spot: zooming in would never split them, so show the first one.
+                    if let ocId = members.lazy.compactMap({ self.ocIds[ObjectIdentifier($0)] }).first {
+                        parent.onSelect(ocId)
+                    }
+                } else {
+                    mapView.showAnnotations(members, animated: true)
+                }
+            } else if let ocId = ocIds[ObjectIdentifier(annotation)], ocId != parent.currentOcId {
+                parent.onSelect(ocId)
+            }
+        }
+    }
+}

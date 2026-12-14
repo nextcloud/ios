@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import CoreLocation
 import NextcloudKit
 
 /// Image-only lower content. Actions and the fixed thumbnail area belong to the shared adaptive panel.
@@ -14,15 +15,24 @@ struct NCImageAdaptiveControlsView: View {
     let canGoNext: Bool
     let onPrevious: () -> Void
     let onNext: () -> Void
+    /// Where the viewer's pages were taken. When set, a map of them replaces the information card.
+    var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
+    var onSelectPin: (_ ocId: String) -> Void = { _ in }
 
     var body: some View {
         GeometryReader { geometry in
             let navigationHeight = NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: geometry.size.height)
             let informationHeight = max(0, geometry.size.height - navigationHeight - NCMediaAdaptiveControlsLayout.spacing)
             VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
-                NCMediaViewerDetailView(metadata: detailView?.metadata ?? metadata, exif: availableExif, showsOnlyAvailableData: true, backgroundStyle: .custom(.clear))
-                    .frame(height: informationHeight)
-                    .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+                if mapPins.isEmpty {
+                    NCMediaViewerDetailView(metadata: detailView?.metadata ?? metadata, exif: availableExif, showsOnlyAvailableData: true, backgroundStyle: .custom(.clear))
+                        .frame(height: informationHeight)
+                        .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+                } else {
+                    photoMap
+                        .frame(height: informationHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                }
 
                 // Both islands depend only on available space, never on Info visibility or metadata content.
                 pageActions
@@ -33,6 +43,16 @@ struct NCImageAdaptiveControlsView: View {
         .foregroundStyle(Color.ncViewerAdaptiveControlForeground)
         .fontWeight(.bold)
         .tint(Color.ncViewerAdaptiveControlForeground)
+    }
+
+    /// One pin per page: tapping a pin shows its photo above the fold, and paging selects its pin.
+    private var photoMap: some View {
+        NCImageAdaptiveMapView(
+            pins: mapPins,
+            currentOcId: metadata.ocId,
+            pinColor: NCBrandColor.shared.getElement(account: metadata.account),
+            onSelect: onSelectPin
+        )
     }
 
     private var pageActions: some View {
