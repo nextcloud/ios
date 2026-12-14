@@ -25,7 +25,7 @@ class NCMediaNavigationController: NCMainNavigationController {
 
         // Rebuild from Media's state, not UIKit's derived leftBarButtonItems.
         // Moving items into groups can change that getter during Select/Cancel.
-        var items: [UIBarButtonItem] = [media.buttonDateBarItem, media.buttonMapBarItem]
+        var items: [UIBarButtonItem] = [media.buttonDateBarItem, media.buttonPlacesBarItem, media.buttonMapBarItem]
         if media === viewControllers.first, controller != nil, !media.isEditMode {
             items.insert(sidebarButtonItem, at: 0)
         }

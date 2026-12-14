@@ -56,12 +56,6 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             mapView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             mapView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
-
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            title: NSLocalizedString("_places_", comment: ""),
-            image: UIImage(systemName: "list.bullet"),
-            primaryAction: UIAction { [weak self] _ in self?.showPlaces() }
-        )
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -193,22 +187,6 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     }
 
     // MARK: - Navigation
-
-    private func showPlaces() {
-        guard let controller else { return }
-        let account = controller.account
-        let screen = PlacesScreen(account: account) { [weak self, weak controller] place in
-            guard let self, let controller, place.account == controller.account else { return }
-            let detailController = AlbumsViewController()
-            detailController.initialAlbum = place
-            self.navigationController?.pushViewController(detailController, animated: true)
-        }
-        let hostingController = UIHostingController(rootView: screen.environment(\.localAccount, account))
-        hostingController.title = NSLocalizedString("_places_", comment: "")
-        hostingController.navigationItem.largeTitleDisplayMode = .never
-        hostingController.view.tintColor = NCBrandColor.shared.getElement(account: account)
-        navigationController?.pushViewController(hostingController, animated: true)
-    }
 
     /// Where the map looks and how close, as map points per screen point: the viewer's map, of another size,
     /// opens from it at the same zoom.

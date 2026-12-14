@@ -6,6 +6,7 @@ import Foundation
 import UIKit
 import NextcloudKit
 import RealmSwift
+import SwiftUI
 
 class NCMedia: UIViewController {
     @IBOutlet weak var collectionView: UICollectionView!
@@ -85,6 +86,19 @@ class NCMedia: UIViewController {
             self?.presentMediaDatePicker()
         }
         let item = UIBarButtonItem(image: UIImage(systemName: "calendar"), primaryAction: action)
+        item.menuRepresentation = action
+        item.accessibilityLabel = action.title
+        if #available(iOS 27.1, *) {
+            item.axisBehavior = .horizontalOnly
+        }
+        return item
+    }()
+    /// Places sits next to the Map, as the two views of Nextcloud Photos on the web.
+    internal lazy var buttonPlacesBarItem: UIBarButtonItem = {
+        let action = UIAction(title: NSLocalizedString("_places_", comment: ""), image: UIImage(systemName: "mappin.and.ellipse")) { [weak self] _ in
+            self?.showPlaces()
+        }
+        let item = UIBarButtonItem(image: UIImage(systemName: "mappin.and.ellipse"), primaryAction: action)
         item.menuRepresentation = action
         item.accessibilityLabel = action.title
         if #available(iOS 27.1, *) {
@@ -426,5 +440,24 @@ class NCMedia: UIViewController {
             session: session,
             force: force
         )
+    }
+
+    // MARK: - Places
+
+    /// The places the photos were taken, as albums; a place opens its photos.
+    private func showPlaces() {
+        guard let controller else { return }
+        let account = controller.account
+        let screen = PlacesScreen(account: account) { [weak self, weak controller] place in
+            guard let self, let controller, place.account == controller.account else { return }
+            let detailController = AlbumsViewController()
+            detailController.initialAlbum = place
+            self.navigationController?.pushViewController(detailController, animated: true)
+        }
+        let hostingController = UIHostingController(rootView: screen.environment(\.localAccount, account))
+        hostingController.title = NSLocalizedString("_places_", comment: "")
+        hostingController.navigationItem.largeTitleDisplayMode = .never
+        hostingController.view.tintColor = NCBrandColor.shared.getElement(account: account)
+        navigationController?.pushViewController(hostingController, animated: true)
     }
 }
