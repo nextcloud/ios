@@ -56,12 +56,6 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             mapView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             mapView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
-
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            title: NSLocalizedString("_places_", comment: ""),
-            image: UIImage(systemName: "list.bullet"),
-            primaryAction: UIAction { [weak self] _ in self?.showPlaces() }
-        )
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -194,23 +188,16 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
 
     // MARK: - Navigation
 
-    private func showPlaces() {
-        guard let controller else { return }
-        let account = controller.account
-        let screen = PlacesScreen(account: account) { [weak self, weak controller] place in
-            guard let self, let controller, place.account == controller.account else { return }
-            let detailController = AlbumsViewController()
-            detailController.initialAlbum = place
-            self.navigationController?.pushViewController(detailController, animated: true)
-        }
-        let hostingController = UIHostingController(rootView: screen.environment(\.localAccount, account))
-        hostingController.title = NSLocalizedString("_places_", comment: "")
-        hostingController.navigationItem.largeTitleDisplayMode = .never
-        hostingController.view.tintColor = NCBrandColor.shared.getElement(account: account)
-        navigationController?.pushViewController(hostingController, animated: true)
+    /// Where the map looks and how close, as map points per screen point: the viewer's map, of another size,
+    /// opens from it at the same zoom.
+    private var mapPosition: (center: MKMapPoint, scale: Double) {
+        let visible = mapView.visibleMapRect
+        return (center: MKMapPoint(x: visible.midX, y: visible.midY), scale: visible.width / max(1, mapView.bounds.width))
     }
 
-    private func openViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation]) {
+    /// Opens the photos of one pin. The viewer's own map keeps every photo of this map, starting from
+    /// `position`, so that the user reaches another pin from there: its photos then replace the viewer's.
+    private func openViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation], position: (center: MKMapPoint, scale: Double)) {
         guard let controller else { return }
         let model = NCMediaViewerModel(
             currentMetadata: annotation.metadata,
@@ -222,7 +209,24 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             model: model,
             viewerTransitionSource: nil,
             from: controller.view,
-            contextMenuController: controller
+            contextMenuController: controller,
+            mapPins: annotations.map { (ocId: $0.metadata.ocId, coordinate: $0.coordinate) },
+            mapInitialPosition: position,
+            onSelectOtherMapPins: { [weak self] ocIds, position in
+                // The viewer asks from its own map: replace it once that call has returned.
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    let members = Set(ocIds)
+                    let photos = self.annotations.filter { members.contains($0.metadata.ocId) }
+                    guard let first = photos.first else { return }
+                    // Follow the viewer's map, so that closing the viewer shows the place the user moved to.
+                    self.userMovedMap = true
+                    let size = MKMapSize(width: self.mapView.bounds.width * position.scale, height: self.mapView.bounds.height * position.scale)
+                    let origin = MKMapPoint(x: position.center.x - size.width / 2, y: position.center.y - size.height / 2)
+                    self.mapView.setVisibleMapRect(MKMapRect(origin: origin, size: size), animated: false)
+                    self.openViewer(at: first, among: photos, position: position)
+                }
+            }
         )
     }
 
@@ -261,15 +265,15 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
             let diagonal = MKMapPoint(x: span.minX, y: span.minY).distance(to: MKMapPoint(x: span.maxX, y: span.maxY))
             if diagonal < 50 || mapView.visibleMapRect.width < span.width * 4 {
                 // Taken at the same spot: zooming in would never split them, so show them.
-                openViewer(at: first, among: photos)
+                openViewer(at: first, among: photos, position: mapPosition)
             } else {
                 // Zoom in on the group; it splits into single photos once they no longer overlap.
                 userMovedMap = true
                 mapView.showAnnotations(cluster.memberAnnotations, animated: true)
             }
         } else if let photo = annotation as? PhotoMapAnnotation {
-            // A single pin is a single photo: the viewer shows only it, not every photo on the map.
-            openViewer(at: photo, among: [photo])
+            // A single pin is a single photo: the viewer pages only through it, not every photo on the map.
+            openViewer(at: photo, among: [photo], position: mapPosition)
         }
     }
 }

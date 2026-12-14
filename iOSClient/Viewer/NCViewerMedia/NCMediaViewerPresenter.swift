@@ -5,6 +5,7 @@
 import SwiftUI
 import NextcloudKit
 import UIKit
+import MapKit
 
 /// Media viewer flow legend.
 ///
@@ -141,6 +142,9 @@ final class NCMediaViewerPresenter: NSObject {
         viewerTransitionSource: NCMediaViewerTransitionSource?,
         from sourceView: UIView? = nil,
         contextMenuController: NCMainTabBarController? = nil,
+        mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = [],
+        mapInitialPosition: (center: MKMapPoint, scale: Double)? = nil,
+        onSelectOtherMapPins: ((_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void)? = nil,
         closingTransitionSourceProvider: ((_ ocId: String) -> NCMediaViewerTransitionSource?)? = nil
     ) {
         guard let window = sourceView?.window ?? activeWindow() else {
@@ -159,6 +163,9 @@ final class NCMediaViewerPresenter: NSObject {
         let hostingController = NCMediaViewerHostingController(
             model: model,
             contextMenuController: contextMenuController,
+            mapPins: mapPins,
+            mapInitialPosition: mapInitialPosition,
+            onSelectOtherMapPins: onSelectOtherMapPins,
             onZoomChanged: { [weak self] isZoomed in
                 self?.isCurrentImageZoomed = isZoomed
             },

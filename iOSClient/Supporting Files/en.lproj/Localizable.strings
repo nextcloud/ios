@@ -821,6 +821,7 @@
 "_albums_share_group_"                              = "Group";
 "_albums_share_public_link_"                        = "Public link";
 "_albums_share_public_link_desc_"                   = "Anyone with the link can see the photos in this album.";
+"_full_screen_"                                     = "Full screen";
 "_photo_map_"                                       = "Map";
 "_photo_map_empty_"                                 = "No geotagged photos";
 "_photo_map_empty_desc_"                            = "Photos taken with a device recording its location are shown on this map.";

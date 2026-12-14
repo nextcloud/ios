@@ -106,7 +106,8 @@ struct AlbumDetailsScreen: View {
                     Task { @MainActor in
                         await viewModel.removePhoto(photo)
                     }
-                }
+                },
+                showsMapInViewer: viewModel.isPlace
             )
             .refreshable { viewModel.onPulledToRefresh() }
         }

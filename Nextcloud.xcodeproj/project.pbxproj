@@ -499,6 +499,7 @@
 		F75175E1307F52E60057C9B0 /* NCMediaViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175CA307F52E60057C9B0 /* NCMediaViewerView.swift */; };
 		F75175E2307F52E60057C9B0 /* NCMediaViewerHostingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175DB307F52E60057C9B0 /* NCMediaViewerHostingController.swift */; };
 		F75175E3307F52E60057C9B0 /* NCImageAdaptiveControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175AB307F52E60057C9B0 /* NCImageAdaptiveControlsView.swift */; };
+		F7C1A9D0308A000200A1B2C3 /* NCImageAdaptiveMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C1A9D0308A000100A1B2C3 /* NCImageAdaptiveMapView.swift */; };
 		F75175E4307F52E60057C9B0 /* NCMediaPlaybackOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175C7307F52E60057C9B0 /* NCMediaPlaybackOptions.swift */; };
 		F75175E5307F52E60057C9B0 /* NCVideoVLCViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175BE307F52E60057C9B0 /* NCVideoVLCViewController.swift */; };
 		F75175E6307F52E60057C9B0 /* NCVideoPlaybackPresentationContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175CB307F52E60057C9B0 /* NCVideoPlaybackPresentationContext.swift */; };
@@ -1701,6 +1702,7 @@
 		F75175A7307F52E60057C9B0 /* NCAudioAdaptiveControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAudioAdaptiveControlsView.swift; sourceTree = "<group>"; };
 		F75175A9307F52E60057C9B0 /* NCAudioViewerContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAudioViewerContentView.swift; sourceTree = "<group>"; };
 		F75175AB307F52E60057C9B0 /* NCImageAdaptiveControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCImageAdaptiveControlsView.swift; sourceTree = "<group>"; };
+		F7C1A9D0308A000100A1B2C3 /* NCImageAdaptiveMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCImageAdaptiveMapView.swift; sourceTree = "<group>"; };
 		F75175AC307F52E60057C9B0 /* NCImageControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCImageControlsView.swift; sourceTree = "<group>"; };
 		F75175AE307F52E60057C9B0 /* NCImageViewerContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCImageViewerContentView.swift; sourceTree = "<group>"; };
 		F75175AF307F52E60057C9B0 /* NCImageZoomView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCImageZoomView.swift; sourceTree = "<group>"; };
@@ -2915,6 +2917,7 @@
 			isa = PBXGroup;
 			children = (
 				F75175AB307F52E60057C9B0 /* NCImageAdaptiveControlsView.swift */,
+				F7C1A9D0308A000100A1B2C3 /* NCImageAdaptiveMapView.swift */,
 				F75175AC307F52E60057C9B0 /* NCImageControlsView.swift */,
 			);
 			path = Controls;
@@ -5357,6 +5360,7 @@
 				F75175E1307F52E60057C9B0 /* NCMediaViewerView.swift in Sources */,
 				F75175E2307F52E60057C9B0 /* NCMediaViewerHostingController.swift in Sources */,
 				F75175E3307F52E60057C9B0 /* NCImageAdaptiveControlsView.swift in Sources */,
+				F7C1A9D0308A000200A1B2C3 /* NCImageAdaptiveMapView.swift in Sources */,
 				F75175E4307F52E60057C9B0 /* NCMediaPlaybackOptions.swift in Sources */,
 				F75175E5307F52E60057C9B0 /* NCVideoVLCViewController.swift in Sources */,
 				F75175E6307F52E60057C9B0 /* NCVideoPlaybackPresentationContext.swift in Sources */,

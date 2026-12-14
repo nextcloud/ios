@@ -32,6 +32,16 @@ final class NCMediaAdaptiveLayoutView: UIView {
         }
     }
 
+    /// On iPad, which has no fold, a large container still splits in half: media above, controls below.
+    /// Set when the lower panel has content worth the space, such as the map of the pages.
+    var splitsWithoutFold = false {
+        didSet {
+            if splitsWithoutFold != oldValue {
+                setNeedsLayout()
+            }
+        }
+    }
+
     /// Whether this container currently has a suitable active horizontal division.
     private(set) var isFoldedLayout = false
     /// Called after changing control visibility; owners update navigation and auto-hide behavior.
@@ -96,7 +106,7 @@ final class NCMediaAdaptiveLayoutView: UIView {
 
     func updateLayout(divisionFrames: [CGRect]) {
         let activeDivisionFrames = isLayoutEnabled ? divisionFrames : []
-        let division = activeDivisionFrames
+        var division = activeDivisionFrames
             .map { bounds.intersection($0) }
             .first { frame in
                 !frame.isNull &&
@@ -106,6 +116,18 @@ final class NCMediaAdaptiveLayoutView: UIView {
                     frame.minY > bounds.minY &&
                     frame.maxY < bounds.maxY
             }
+        // An iPad has room for both halves and no fold to ask for them. A foldable iPhone opened flat
+        // stays full screen: there, folding is how the user asks for the lower half.
+        // Portrait stacks them. Landscape puts them side by side like a split view: the controls, where the
+        // user picks, in a narrower column on the left, and the media on the right.
+        // A zero-size division draws no separator.
+        let hasFold = division != nil
+        if !hasFold, isLayoutEnabled, splitsWithoutFold, traitCollection.userInterfaceIdiom == .pad,
+           traitCollection.horizontalSizeClass == .regular, bounds.height >= 700 {
+            division = bounds.width > bounds.height
+                ? CGRect(x: bounds.minX + bounds.width * 0.4, y: bounds.minY, width: 0, height: bounds.height)
+                : CGRect(x: bounds.minX, y: bounds.midY, width: bounds.width, height: 0)
+        }
 
         if isLayoutEnabled {
             if division != nil, adaptiveControlsView == nil, let controlsView = makeAdaptiveControlsView() {
@@ -121,9 +143,14 @@ final class NCMediaAdaptiveLayoutView: UIView {
         // Keep the normal layout usable if the adaptive controls cannot be supplied.
         let foldedDivision = adaptiveControlsView != nil ? division : nil
         if let division = foldedDivision {
-            mediaView.frame = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: division.minY - bounds.minY)
-            adaptiveControlsView?.frame = CGRect(x: bounds.minX, y: division.maxY, width: bounds.width, height: bounds.maxY - division.maxY)
-            if foldSeparatorView == nil {
+            if division.width == 0 {
+                adaptiveControlsView?.frame = CGRect(x: bounds.minX, y: bounds.minY, width: division.minX - bounds.minX, height: bounds.height)
+                mediaView.frame = CGRect(x: division.maxX, y: bounds.minY, width: bounds.maxX - division.maxX, height: bounds.height)
+            } else {
+                mediaView.frame = CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width, height: division.minY - bounds.minY)
+                adaptiveControlsView?.frame = CGRect(x: bounds.minX, y: division.maxY, width: bounds.width, height: bounds.maxY - division.maxY)
+            }
+            if hasFold, foldSeparatorView == nil {
                 let separator = NCFoldSeparator.makeContentView()
                 addSubview(separator)
                 foldSeparatorView = separator
@@ -136,13 +163,14 @@ final class NCMediaAdaptiveLayoutView: UIView {
         }
 
         let isFolded = foldedDivision != nil
+        // Only a real fold gets the separator, also when the same view later splits without one.
+        foldSeparatorView?.isHidden = !(isFolded && hasFold)
         guard isFoldedLayout != isFolded else {
             return
         }
 
         normalControlsView.isHidden = isFolded
         adaptiveControlsView?.isHidden = !isFolded
-        foldSeparatorView?.isHidden = !isFolded
         isFoldedLayout = isFolded
         onLayoutModeChanged?(isFolded)
     }

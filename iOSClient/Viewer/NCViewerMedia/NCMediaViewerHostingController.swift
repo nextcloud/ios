@@ -5,6 +5,7 @@
 import SwiftUI
 import UIKit
 import Combine
+import MapKit
 import NextcloudKit
 
 // MARK: - Media Viewer Hosting Controller
@@ -39,7 +40,10 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
             viewController: self,
             metadataProvider: { [weak self] in self?.selectedAppMetadata },
             controllerProvider: { [weak self] in self?.contextMenuController }
-        )
+        ),
+        // Shown only while the map takes the place of the inline information.
+        infoAction: UIAction { [weak self] _ in self?.mediaDetailButtonTapped() },
+        fullScreenAction: UIAction { [weak self] _ in self?.setMapHidden(true) }
     )
 
     private lazy var floatingTitleDateFormatter: DateFormatter = {
@@ -63,6 +67,16 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         action: #selector(mediaDetailButtonTapped)
     )
 
+    /// Brings the map back after the full screen button of the split layout hid it.
+    private lazy var mapNavigationItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: "map"),
+            primaryAction: UIAction { [weak self] _ in self?.setMapHidden(false) }
+        )
+        item.accessibilityLabel = NSLocalizedString("_photo_map_", comment: "")
+        return item
+    }()
+
     private lazy var mediaDetailActivityIndicator: UIActivityIndicatorView = {
         let indicator = UIActivityIndicatorView(style: .medium)
         indicator.color = NCBrandColor.shared.iconImageColor
@@ -70,7 +84,15 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
     }()
 
     /// Creates a media viewer hosting controller.
-    init(model: NCMediaViewerModel, contextMenuController: NCMainTabBarController?, onZoomChanged: @escaping (Bool) -> Void, onClose: @escaping (_ ocId: String?) -> Void) {
+    init(
+        model: NCMediaViewerModel,
+        contextMenuController: NCMainTabBarController?,
+        mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = [],
+        mapInitialPosition: (center: MKMapPoint, scale: Double)? = nil,
+        onSelectOtherMapPins: ((_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void)? = nil,
+        onZoomChanged: @escaping (Bool) -> Void,
+        onClose: @escaping (_ ocId: String?) -> Void
+    ) {
         self.model = model
         self.contextMenuController = contextMenuController
         self.onZoomChanged = onZoomChanged
@@ -87,6 +109,9 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
             )
         )
 
+        adaptiveControlsState.mapPins = mapPins
+        adaptiveControlsState.mapInitialPosition = mapInitialPosition
+        adaptiveControlsState.onSelectOtherPins = onSelectOtherMapPins
         rootView = makeRootView(navigationBar: nil)
 
         transferDelegate = NCMediaViewerTransferDelegate(
@@ -210,6 +235,12 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
         updateLocalAdaptiveImageInformation()
     }
 
+    /// iPad: switches between the media full screen and the split layout with the map.
+    private func setMapHidden(_ hidden: Bool) {
+        adaptiveControlsState.isMapHidden = hidden
+        updateInformationNavigationItem(metadata: model.selectedMetadata)
+    }
+
     // MARK: - Closing
 
     /// Stops media playback before the viewer is closed.
@@ -251,7 +282,10 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
 
     /// Info belongs to images only, including when paging between different media types.
     private func updateInformationNavigationItem(metadata: NCMediaViewerItem?) {
-        let items = !isFoldedMediaLayout && metadata?.classFile == NKTypeClassFile.image.rawValue ? [moreNavigationItem, mediaDetailNavigationItem] : [moreNavigationItem]
+        var items = !isFoldedMediaLayout && metadata?.classFile == NKTypeClassFile.image.rawValue ? [moreNavigationItem, mediaDetailNavigationItem] : [moreNavigationItem]
+        if adaptiveControlsState.isMapHidden {
+            items.append(mapNavigationItem)
+        }
         guard navigationItem.rightBarButtonItems != items else { return }
         navigationItem.rightBarButtonItems = items
     }
@@ -299,7 +333,8 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
 
     /// Reads the original once the existing buffer has made it available; never starts a download.
     private func updateLocalAdaptiveImageInformation() {
-        guard isFoldedMediaLayout, !isSelectedPageDeleted,
+        // The map takes the place of the inline information: nothing to read for it.
+        guard isFoldedMediaLayout, !isSelectedPageDeleted, adaptiveControlsState.mapPins.isEmpty,
               let metadata = model.selectedMetadata,
               metadata.classFile == NKTypeClassFile.image.rawValue,
               let page = model.selectedPageModel(),
@@ -452,8 +487,8 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
     private func presentDetailView(metadata: NCMediaViewerItem, index: Int, exif: NCExifData, animated: Bool) {
         let detailView = NCMediaViewerDetailView(metadata: metadata, exif: exif)
 
-        // Only images have inline information. Audio/video keep the standard Info sheet.
-        if isFoldedMediaLayout, metadata.classFile == NKTypeClassFile.image.rawValue {
+        // Only images have inline information, unless the map takes its place. The rest keeps the standard Info sheet.
+        if isFoldedMediaLayout, metadata.classFile == NKTypeClassFile.image.rawValue, adaptiveControlsState.mapPins.isEmpty {
             adaptiveControlsState.imageInformation = (ocId: metadata.ocId, exif: exif)
             adaptiveControlsState.detailView = detailView
             return

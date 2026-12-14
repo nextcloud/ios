@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import CoreLocation
 import NextcloudKit
 
 struct PhotosGridView: View {
@@ -13,6 +14,8 @@ struct PhotosGridView: View {
     let albumTitle: String
     /// nil when photos cannot be removed, as in a place.
     let onRemovePhoto: ((AlbumPhoto) -> Void)?
+    /// A place: the viewer then shows its photos on a map when it has the room.
+    let showsMapInViewer: Bool
     /// Shown between the cover and the photos, as the subfolders of a folder.
     private let header: AnyView?
 
@@ -24,12 +27,14 @@ struct PhotosGridView: View {
         photos: [AlbumPhoto],
         albumTitle: String,
         onRemovePhoto: ((AlbumPhoto) -> Void)?,
+        showsMapInViewer: Bool = false,
         header: AnyView? = nil
     ) {
         self.controller = controller
         self.photos = photos
         self.albumTitle = albumTitle
         self.onRemovePhoto = onRemovePhoto
+        self.showsMapInViewer = showsMapInViewer
         self.header = header
     }
 
@@ -190,6 +195,12 @@ struct PhotosGridView: View {
                 ? selected.ocId
                 : utility.paddedFileId(albumPhoto.id) + instanceId
         }
+        // The photos of a place that know where they were taken.
+        let mapPins = !showsMapInViewer ? [] : zip(ocIds, sortedPhotos).compactMap { ocId, albumPhoto -> (ocId: String, coordinate: CLLocationCoordinate2D)? in
+            let coordinate = CLLocationCoordinate2D(latitude: albumPhoto.metadata.latitude, longitude: albumPhoto.metadata.longitude)
+            guard coordinate.latitude != 0 || coordinate.longitude != 0, CLLocationCoordinate2DIsValid(coordinate) else { return nil }
+            return (ocId: ocId, coordinate: coordinate)
+        }
         let model = NCMediaViewerModel(
             currentMetadata: selected,
             ocIds: ocIds,
@@ -200,7 +211,8 @@ struct PhotosGridView: View {
             model: model,
             viewerTransitionSource: nil,
             from: controller.view,
-            contextMenuController: controller
+            contextMenuController: controller,
+            mapPins: mapPins
         )
     }
 }
