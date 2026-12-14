@@ -29,7 +29,7 @@ struct NCImageAdaptiveControlsView: View {
                         .frame(height: informationHeight)
                         .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
                 } else {
-                    photoMap
+                    photoMap(size: CGSize(width: geometry.size.width, height: informationHeight))
                         .frame(height: informationHeight)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                 }
@@ -46,11 +46,12 @@ struct NCImageAdaptiveControlsView: View {
     }
 
     /// One pin per page: tapping a pin shows its photo above the fold, and paging selects its pin.
-    private var photoMap: some View {
+    private func photoMap(size: CGSize) -> some View {
         NCImageAdaptiveMapView(
             pins: mapPins,
             currentOcId: metadata.ocId,
             pinColor: NCBrandColor.shared.getElement(account: metadata.account),
+            size: size,
             onSelect: onSelectPin
         )
     }

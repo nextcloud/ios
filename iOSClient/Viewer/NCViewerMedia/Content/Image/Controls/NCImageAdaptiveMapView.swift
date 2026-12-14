@@ -13,6 +13,8 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
     let pins: [(ocId: String, coordinate: CLLocationCoordinate2D)]
     let currentOcId: String
     let pinColor: UIColor
+    /// The size the map is laid out at: framing the pins needs it before the first layout pass.
+    let size: CGSize
     let onSelect: (_ ocId: String) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -20,7 +22,7 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> MKMapView {
-        let mapView = MKMapView()
+        let mapView = MKMapView(frame: CGRect(origin: .zero, size: size))
         mapView.delegate = context.coordinator
         mapView.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultAnnotationViewReuseIdentifier)
         mapView.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier)
@@ -36,15 +38,17 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
         if !rect.isNull {
             let minimumSide = 500 * MKMapPointsPerMeterAtLatitude(MKMapPoint(x: rect.midX, y: rect.midY).coordinate.latitude)
             rect = rect.insetBy(dx: -max(0, minimumSide - rect.width) / 2, dy: -max(0, minimumSide - rect.height) / 2)
-            mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 50, left: 30, bottom: 20, right: 30), animated: false)
+            // The selected pin is about 100 points tall and grows upwards: leave it room at the top.
+            mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 110, left: 30, bottom: 20, right: 30), animated: false)
         }
-        context.coordinator.showCurrent(in: mapView, animated: false)
+        // At opening every pin is in view: mark the current one as shown so that it does not move the map.
+        context.coordinator.shownOcId = currentOcId
         return mapView
     }
 
     func updateUIView(_ mapView: MKMapView, context: Context) {
         context.coordinator.parent = self
-        context.coordinator.showCurrent(in: mapView, animated: true)
+        context.coordinator.showCurrent(in: mapView)
     }
 
     @MainActor
@@ -52,14 +56,14 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
         var parent: NCImageAdaptiveMapView
         var annotations: [String: MKPointAnnotation] = [:]
         var ocIds: [ObjectIdentifier: String] = [:]
-        private var shownOcId: String?
+        var shownOcId: String?
 
         init(_ parent: NCImageAdaptiveMapView) {
             self.parent = parent
         }
 
         /// Selects the current photo's pin and brings it into view, keeping the zoom the user chose.
-        func showCurrent(in mapView: MKMapView, animated: Bool) {
+        func showCurrent(in mapView: MKMapView) {
             let ocId = parent.currentOcId
             guard shownOcId != ocId else { return }
             // Adding the pins again asks for their views again: only the current pin stays out of clusters.
@@ -71,7 +75,7 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
             // A selected pin is tall: near an edge it would be cut off, so treat the border as out of view.
             let visible = mapView.visibleMapRect
             if !visible.insetBy(dx: visible.width * 0.15, dy: visible.height * 0.25).contains(MKMapPoint(current.coordinate)) {
-                mapView.setCenter(current.coordinate, animated: animated)
+                mapView.setCenter(current.coordinate, animated: true)
             }
         }
 
@@ -86,6 +90,8 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
                 let view = mapView.dequeueReusableAnnotationView(withIdentifier: MKMapViewDefaultClusterAnnotationViewReuseIdentifier, for: annotation)
                 if let marker = view as? MKMarkerAnnotationView {
                     marker.markerTintColor = parent.pinColor
+                    // A group at the current photo's spot stays readable in front of its tall pin.
+                    marker.zPriority = .max
                     // The bubble shows only how many photos it holds.
                     marker.titleVisibility = .hidden
                     marker.subtitleVisibility = .hidden
@@ -98,6 +104,8 @@ struct NCImageAdaptiveMapView: UIViewRepresentable {
                 let isCurrent = ocId == parent.currentOcId
                 marker.clusteringIdentifier = isCurrent ? nil : "photo"
                 marker.displayPriority = isCurrent ? .required : .defaultHigh
+                // The current pin stands in nobody's way: otherwise the map hides the group of photos beneath it.
+                marker.collisionMode = isCurrent ? .none : .rectangle
                 marker.glyphImage = UIImage(systemName: "photo")
                 marker.markerTintColor = parent.pinColor
             }
