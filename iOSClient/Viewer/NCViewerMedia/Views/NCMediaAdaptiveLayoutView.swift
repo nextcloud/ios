@@ -32,7 +32,7 @@ final class NCMediaAdaptiveLayoutView: UIView {
         }
     }
 
-    /// Without a fold, a large container still splits in half: media above, controls below.
+    /// On iPad, which has no fold, a large container still splits in half: media above, controls below.
     /// Set when the lower panel has content worth the space, such as the map of the pages.
     var splitsWithoutFold = false {
         didSet {
@@ -116,10 +116,11 @@ final class NCMediaAdaptiveLayoutView: UIView {
                     frame.minY > bounds.minY &&
                     frame.maxY < bounds.maxY
             }
-        // An iPad, or an unfolded large screen: there is room for both halves without a fold.
+        // An iPad has room for both halves and no fold to ask for them. A foldable iPhone opened flat
+        // stays full screen: there, folding is how the user asks for the lower half.
         // Portrait stacks them, landscape puts them side by side; a zero-size division draws no separator.
         let hasFold = division != nil
-        if !hasFold, isLayoutEnabled, splitsWithoutFold,
+        if !hasFold, isLayoutEnabled, splitsWithoutFold, traitCollection.userInterfaceIdiom == .pad,
            traitCollection.horizontalSizeClass == .regular, bounds.height >= 700 {
             division = bounds.width > bounds.height
                 ? CGRect(x: bounds.midX, y: bounds.minY, width: 0, height: bounds.height)
