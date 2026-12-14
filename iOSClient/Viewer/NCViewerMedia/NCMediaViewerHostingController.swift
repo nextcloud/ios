@@ -5,7 +5,6 @@
 import SwiftUI
 import UIKit
 import Combine
-import CoreLocation
 import MapKit
 import NextcloudKit
 
@@ -334,7 +333,8 @@ final class NCMediaViewerHostingController: UIHostingController<NCMediaViewerVie
 
     /// Reads the original once the existing buffer has made it available; never starts a download.
     private func updateLocalAdaptiveImageInformation() {
-        guard isFoldedMediaLayout, !isSelectedPageDeleted,
+        // The map takes the place of the inline information: nothing to read for it.
+        guard isFoldedMediaLayout, !isSelectedPageDeleted, adaptiveControlsState.mapPins.isEmpty,
               let metadata = model.selectedMetadata,
               metadata.classFile == NKTypeClassFile.image.rawValue,
               let page = model.selectedPageModel(),

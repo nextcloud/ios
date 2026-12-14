@@ -4,7 +4,6 @@
 
 import SwiftUI
 import UIKit
-import CoreLocation
 import MapKit
 import NextcloudKit
 
@@ -25,7 +24,7 @@ struct NCMediaAdaptiveControlsView: View {
         VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
             NCMediaAdaptiveActionsHost(
                 makeActionsView: makeActionsView,
-                // The map of the pages replaces the inline information of an image: offer it as a sheet.
+                // The map replaces the inline information of an image: offer it as a sheet.
                 showsInformation: !state.mapPins.isEmpty && !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
                 showsFullScreen: !state.mapPins.isEmpty && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
                 showsAudioOptions: !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.audio.rawValue,
@@ -187,8 +186,8 @@ final class NCMediaAdaptiveControlsState: ObservableObject {
     @Published var isFoldedLayout = false
     /// Retain only the visible image's EXIF; the model owns original downloads in the buffer.
     @Published var imageInformation: (ocId: String, exif: NCExifData)?
-    /// Where each page was taken, in page order. Set by callers that already know it (the photo map);
-    /// folded images then show a map of these pages instead of the information card.
+    /// Where photos were taken: the pages (a place) or more than the pages (every photo of the photo map).
+    /// Set by callers that already know it; folded images then show a map instead of the information card.
     var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
     /// Where the map opens; without it the map frames all its pins.
     var mapInitialRect: MKMapRect?

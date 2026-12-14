@@ -5,7 +5,6 @@
 import SwiftUI
 import NextcloudKit
 import UIKit
-import CoreLocation
 import MapKit
 
 /// Media viewer flow legend.

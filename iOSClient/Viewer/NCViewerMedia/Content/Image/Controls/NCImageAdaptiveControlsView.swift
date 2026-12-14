@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
-import CoreLocation
 import MapKit
 import NextcloudKit
 
@@ -16,7 +15,8 @@ struct NCImageAdaptiveControlsView: View {
     let canGoNext: Bool
     let onPrevious: () -> Void
     let onNext: () -> Void
-    /// Where the viewer's pages were taken. When set, a map of them replaces the information card.
+    /// Where photos were taken: the viewer's pages or, from the photo map, all its photos.
+    /// When set, a map of them replaces the information card.
     var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
     var mapInitialRect: MKMapRect?
     var onSelectPin: (_ ocIds: [String], _ visibleRect: MKMapRect) -> Void = { _, _ in }
@@ -47,7 +47,7 @@ struct NCImageAdaptiveControlsView: View {
         .tint(Color.ncViewerAdaptiveControlForeground)
     }
 
-    /// One pin per page: tapping a pin shows its photo above the fold, and paging selects its pin.
+    /// One pin per photo: tapping a pin shows its photo above the fold, and paging selects its pin.
     private func photoMap(size: CGSize) -> some View {
         NCImageAdaptiveMapView(
             pins: mapPins,
