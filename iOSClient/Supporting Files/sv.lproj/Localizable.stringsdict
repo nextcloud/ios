@@ -29,9 +29,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d tillåten hämtning återstår</string>
+			<string>Du får hämta %d fil till</string>
 			<key>other</key>
-			<string>%d tillåtna hämtningar återstår</string>
+			<string>Du får hämta %d filer till</string>
 		</dict>
 	</dict>
 	<key>_auto_upload_files_in_queue_</key>
