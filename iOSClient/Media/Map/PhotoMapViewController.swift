@@ -234,6 +234,9 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
                     let members = Set(ocIds)
                     let photos = self.annotations.filter { members.contains($0.metadata.ocId) }
                     guard let first = photos.first else { return }
+                    // Follow the viewer's map, so that closing the viewer shows the place the user moved to.
+                    self.userMovedMap = true
+                    self.mapView.setVisibleMapRect(visibleRect, animated: false)
                     self.openViewer(at: first, among: photos, mapRect: visibleRect)
                 }
             }
