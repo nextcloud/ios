@@ -23,9 +23,7 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor private var pendingRenames: [String: [String: String]] = [:]
     /// The photo picked as each folder's cover, saved across launches: picking it lists the whole
     /// folder, seconds for thousands of photos. Keyed by folder, with the etag it was picked for.
-    private static let folderCoversDefaultsKey = "photoFolderCovers"
-    @MainActor private var folderCoverIds: [String: [String]] =
-        UserDefaults.standard.dictionary(forKey: AlbumsManager.folderCoversDefaultsKey) as? [String: [String]] ?? [:]
+    @MainActor private var folderCoverIds: [String: [String]] = NCPreferences().photoFolderCovers
     /// Each album and place as the server listed it since launch, with its photo count and last photo.
     /// An edit drops the album, so its photos are read again the next time it opens.
     @MainActor private var listedAlbums: [String: NKPhotoAlbum] = [:]
@@ -468,7 +466,7 @@ final class AlbumsManager: @unchecked Sendable {
         guard let photo else { return nil }
         // One entry per folder: a new etag replaces the old pick.
         folderCoverIds[folderKey] = [key, photo.fileId]
-        UserDefaults.standard.set(folderCoverIds, forKey: Self.folderCoversDefaultsKey)
+        NCPreferences().photoFolderCovers = folderCoverIds
         return await cachedMetadata(fileId: photo.fileId, account: account)
     }
 

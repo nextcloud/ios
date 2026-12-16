@@ -46,7 +46,6 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
     @Published private(set) var isRequestingLocationAuthorization = false
     @Published var showLocationExplanation = false
     @Published var showLocationSettings = false
-    private let locationExplanationShownKey = "locationExplanationShown"
     /// Whether the experimental PhotoKit background upload extension is enabled.
     @Published var backgroundUploadExtensionEnabled: Bool = false
 
@@ -406,7 +405,7 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
             NCPreferences().location = true
             locationAutoUploadPermissionGranted = true
         case .notDetermined:
-            if UserDefaults.standard.bool(forKey: locationExplanationShownKey) {
+            if NCPreferences().locationExplanationShown {
                 requestLocationAuthorization()
             } else {
                 showLocationExplanation = true
@@ -420,7 +419,7 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
     func requestLocationAuthorization() {
         guard !isRequestingLocationAuthorization else { return }
 
-        UserDefaults.standard.set(true, forKey: locationExplanationShownKey)
+        NCPreferences().locationExplanationShown = true
         isRequestingLocationAuthorization = true
         Task {
             if await NCBackgroundLocationUploadManager.shared.requestAuthorizationAlwaysAsync() {

@@ -10,7 +10,13 @@ import NextcloudKit
 
 final class NCPreferences: NSObject {
     private static let userDefaultsMigrationKey = "NCPreferencesUserDefaultsMigrationVersion"
-    private static let userDefaultsMigrationVersion = 1
+    private static let userDefaultsMigrationVersion = 2
+    /// Values once kept in the app's own defaults under their own keys, with their keys here.
+    static let legacyUserDefaultsKeys = [
+        "locationExplanationShown": "locationExplanationShown",
+        "photoFolderCovers": "photoFolderCovers",
+        "numberOfRuns": "appRunCount"
+    ]
 
     /// Shared directory used by the app and its extensions for the persistent NextcloudKit log.
     static var sharedLogDirectory: URL? {
@@ -25,7 +31,7 @@ final class NCPreferences: NSObject {
     override init() {
         userDefaults = UserDefaults(suiteName: NCBrandOptions.shared.capabilitiesGroup) ?? .standard
         super.init()
-        migrateUserDefaultsToAppGroupIfNeeded()
+        migrateUserDefaultsIfNeeded()
     }
 
     var showDescription: Bool {
@@ -52,6 +58,36 @@ final class NCPreferences: NSObject {
         }
         set {
             setUserDefaults(newValue, forKey: "showRecommendedFiles")
+        }
+    }
+
+    /// Whether Auto Upload already explained why it asks for the location permission.
+    var locationExplanationShown: Bool {
+        get {
+            return getBoolPreference(key: "locationExplanationShown", defaultValue: false)
+        }
+        set {
+            setUserDefaults(newValue, forKey: "locationExplanationShown")
+        }
+    }
+
+    /// The photo chosen as cover for each media folder: folder key to [cover key, file id].
+    var photoFolderCovers: [String: [String]] {
+        get {
+            return userDefaults.dictionary(forKey: "Preferences_photoFolderCovers") as? [String: [String]] ?? [:]
+        }
+        set {
+            setUserDefaults(newValue, forKey: "photoFolderCovers")
+        }
+    }
+
+    /// How many times the app was launched, to choose when to ask for an App Store review.
+    var appRunCount: Int {
+        get {
+            return getIntPreference(key: "appRunCount", defaultValue: 0)
+        }
+        set {
+            setUserDefaults(newValue, forKey: "appRunCount")
         }
     }
 
@@ -902,10 +938,10 @@ final class NCPreferences: NSObject {
         }
     }
 
-    private func migrateUserDefaultsToAppGroupIfNeeded() {
-        guard userDefaults !== UserDefaults.standard,
-              Bundle.main.object(forInfoDictionaryKey: "NSExtension") == nil,
-              userDefaults.integer(forKey: Self.userDefaultsMigrationKey) < Self.userDefaultsMigrationVersion else {
+    private func migrateUserDefaultsIfNeeded() {
+        let version = userDefaults.integer(forKey: Self.userDefaultsMigrationKey)
+        guard Bundle.main.object(forInfoDictionaryKey: "NSExtension") == nil,
+              version < Self.userDefaultsMigrationVersion else {
             return
         }
 
@@ -913,15 +949,33 @@ final class NCPreferences: NSObject {
             userDefaults.set(Self.userDefaultsMigrationVersion, forKey: Self.userDefaultsMigrationKey)
         }
 
-        guard let bundleIdentifier = Bundle.main.bundleIdentifier,
-              let legacyPreferences = UserDefaults.standard.persistentDomain(forName: bundleIdentifier) else {
-            return
+        // Version 1: preferences move from the app's own defaults to the app group, shared with the extensions.
+        if version < 1,
+           userDefaults !== UserDefaults.standard,
+           let bundleIdentifier = Bundle.main.bundleIdentifier,
+           let legacyPreferences = UserDefaults.standard.persistentDomain(forName: bundleIdentifier) {
+            for (key, value) in legacyPreferences where key.hasPrefix("Preferences_") {
+                if userDefaults.object(forKey: key) == nil {
+                    userDefaults.set(value, forKey: key)
+                }
+            }
         }
 
-        for (key, value) in legacyPreferences where key.hasPrefix("Preferences_") {
-            if userDefaults.object(forKey: key) == nil {
-                userDefaults.set(value, forKey: key)
+        // Version 2: values that other parts of the app kept under their own keys move here.
+        if version < 2 {
+            Self.migrateLegacyKeys(from: .standard, to: userDefaults)
+        }
+    }
+
+    /// Moves each legacy value to its preference key, unless one is already set there.
+    static func migrateLegacyKeys(from legacyDefaults: UserDefaults, to preferences: UserDefaults) {
+        for (legacyKey, key) in legacyUserDefaultsKeys {
+            guard let value = legacyDefaults.object(forKey: legacyKey) else { continue }
+            let preferenceKey = "Preferences_\(key)"
+            if preferences.object(forKey: preferenceKey) == nil {
+                preferences.set(value, forKey: preferenceKey)
             }
+            legacyDefaults.removeObject(forKey: legacyKey)
         }
     }
 
