@@ -350,8 +350,17 @@ extension NCMainTabBarController: UIGestureRecognizerDelegate {
 extension NCMainTabBarController {
     static let sidebarRailWidth: CGFloat = 64
     private static let sidebarDockedWidth: CGFloat = 320
+    /// The room the content keeps beside the expanded sidebar. With less (an iPad or a Duo in portrait),
+    /// the system tab bar and the navigation bar no longer fit beside it.
+    private static let sidebarDockedMinimumContentWidth: CGFloat = 600
     private static let sidebarRailButtonSize: CGFloat = 48
     private static let sidebarRailExpandTag = 0x5241494C
+
+    /// Whether the expanded sidebar fits beside the content; otherwise it opens over it.
+    private var sidebarDockFits: Bool {
+        let windowLeadingInset = view.safeAreaInsets.left - additionalSafeAreaInsets.left
+        return view.bounds.width - Self.sidebarDockedWidth - windowLeadingInset >= Self.sidebarDockedMinimumContentWidth
+    }
 
     var showsSidebarRail: Bool {
         // Always on iPad. On iPhone, only when it is regular both ways, as a Duo opened flat:
@@ -387,12 +396,12 @@ extension NCMainTabBarController {
             }
             sidebarRailView = rail
         }
-        if !showsRail, sidebarDockedController != nil {
+        // Where it no longer fits, the expanded sidebar gives way to the column, and the saved
+        // choice brings it back where it fits again: at launch, or after a rotation or a fold.
+        let dockFits = showsRail && view.window != nil && sidebarDockFits
+        if sidebarDockedController != nil, !showsRail || (view.window != nil && !sidebarDockFits) {
             removeDockedSidebar()
-        } else if showsRail, sidebarDockedController == nil, view.window != nil,
-                  NCPreferences().sidebarExpanded {
-            // Shows the expanded sidebar again at launch, or when a Duo opens flat again,
-            // once the screen has its size.
+        } else if dockFits, sidebarDockedController == nil, NCPreferences().sidebarExpanded {
             showDockedSidebar(animated: false)
             return
         }
@@ -423,6 +432,11 @@ extension NCMainTabBarController {
 
     /// Expands the column into the normal sidebar beside the content, or shrinks it back.
     func toggleSidebarRail() {
+        // Without room beside the content, the button opens the sidebar over it.
+        if sidebarDockedController == nil, !sidebarDockFits {
+            presentSidebar()
+            return
+        }
         setSidebarRailExpanded(sidebarDockedController == nil)
     }
 
