@@ -245,26 +245,22 @@ struct NCLivePhotoViewerContentView: View {
             override func layoutSubviews() {
                 super.layoutSubviews()
                 guard window != nil, bounds.width > 0, bounds.height > 0 else { return }
-                var ancestor: UIView? = self
-                while let view = ancestor {
-                    if let owner = view.next as? NCMediaViewerHostingController {
-                        let safeFrame = owner.view.convert(owner.view.safeAreaLayoutGuide.layoutFrame, to: self)
-                        let insets = UIEdgeInsets(
-                            top: max(0, safeFrame.minY - bounds.minY),
-                            left: max(0, safeFrame.minX - bounds.minX),
-                            bottom: max(0, bounds.maxY - safeFrame.maxY),
-                            right: max(0, bounds.maxX - safeFrame.maxX)
-                        )
-                        guard lastInsets != insets else { return }
-                        lastInsets = insets
-                        // Publish after UIKit layout, rather than changing SwiftUI state during its update.
-                        DispatchQueue.main.async { [weak self] in
-                            guard let self, self.lastInsets == insets, self.window != nil else { return }
-                            self.onChange?(insets)
-                        }
-                        return
-                    }
-                    ancestor = view.superview
+                // Follow the responder chain: SwiftUI puts its own responder between a hosting view and its controller.
+                guard let owner = sequence(first: self as UIResponder, next: { $0.next })
+                    .lazy.compactMap({ $0 as? NCMediaViewerHostingController }).first else { return }
+                let safeFrame = owner.view.convert(owner.view.safeAreaLayoutGuide.layoutFrame, to: self)
+                let insets = UIEdgeInsets(
+                    top: max(0, safeFrame.minY - bounds.minY),
+                    left: max(0, safeFrame.minX - bounds.minX),
+                    bottom: max(0, bounds.maxY - safeFrame.maxY),
+                    right: max(0, bounds.maxX - safeFrame.maxX)
+                )
+                guard lastInsets != insets else { return }
+                lastInsets = insets
+                // Publish after UIKit layout, rather than changing SwiftUI state during its update.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.lastInsets == insets, self.window != nil else { return }
+                    self.onChange?(insets)
                 }
             }
         }
