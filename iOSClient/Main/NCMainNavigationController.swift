@@ -71,6 +71,14 @@ class NCMainNavigationController: UINavigationController, UINavigationController
 
     // MARK: - View Life Cycle
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The sidebar column lines up with this bar, which settles after the tab bar controller's layout.
+        if controller?.selectedViewController === self {
+            controller?.layoutSidebarRail()
+        }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         self.delegate = self
@@ -102,6 +110,8 @@ class NCMainNavigationController: UINavigationController, UINavigationController
 
                 let capabilities = await NKCapabilities.shared.getCapabilities(for: account)
                 guard controller.account == account else { return }
+                // Shares and Team folders in the sidebar column depend on the capabilities.
+                controller.updateSidebarRailSelection()
                 let session = NCSession.shared.getSession(account: account)
 
                 if capabilities.notification.isEmpty {
@@ -345,7 +355,8 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         items.removeAll { $0 === loadingItem }
         let isFiles = topViewController is NCFiles
         if isFiles || topViewController === viewControllers.first,
-           controller != nil,
+           let controller,
+           !controller.showsSidebarRail,
            !isEditingContent {
             items.insert(sidebarButtonItem, at: 0)
             if isFiles {

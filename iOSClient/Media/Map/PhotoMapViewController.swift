@@ -19,6 +19,7 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
 
     private weak var controller: NCMainTabBarController?
     private let mapView = MKMapView()
+    private lazy var mapLeadingConstraint = mapView.leadingAnchor.constraint(equalTo: view.leadingAnchor)
     private var annotations: [PhotoMapAnnotation] = []
     private var hasFramedPhotos = false
     private var hasFetchedLatestPhotos = false
@@ -53,9 +54,16 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         NSLayoutConstraint.activate([
             mapView.topAnchor.constraint(equalTo: view.topAnchor),
             mapView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            mapView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            mapLeadingConstraint,
             mapView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        // The map runs edge to edge, but not beneath the sidebar column kept beside the content.
+        mapLeadingConstraint.constant = (tabBarController?.additionalSafeAreaInsets.left ?? 0)
+            + (navigationController?.additionalSafeAreaInsets.left ?? 0)
     }
 
     override func viewWillAppear(_ animated: Bool) {

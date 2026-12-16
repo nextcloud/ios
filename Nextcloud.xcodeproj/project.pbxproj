@@ -46,6 +46,7 @@
 		A1B5A0E42F3C000100D0A1B1 /* TagGridItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */; };
 		A1B5A0E62F3C000100D0A1B1 /* TagPhotosScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */; };
 		A1B5A0F22F3C000100D0A1B1 /* PhotoMapFramingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0F12F3C000100D0A1B1 /* PhotoMapFramingTests.swift */; };
+		A1B5A0F42F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0F32F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift */; };
 		A1B5A1022F3C000100D0A1B1 /* PhotoFolderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A1012F3C000100D0A1B1 /* PhotoFolderScreen.swift */; };
 		A1B5A1042F3C000100D0A1B1 /* PhotoFolderGridItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A1032F3C000100D0A1B1 /* PhotoFolderGridItemView.swift */; };
 		A1E2EE010000000000000002 /* NCEndToEndKeySet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E2EE010000000000000001 /* NCEndToEndKeySet.swift */; };
@@ -1356,6 +1357,7 @@
 		A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagGridItemView.swift; sourceTree = "<group>"; };
 		A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagPhotosScreen.swift; sourceTree = "<group>"; };
 		A1B5A0F12F3C000100D0A1B1 /* PhotoMapFramingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMapFramingTests.swift; sourceTree = "<group>"; };
+		A1B5A0F32F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCPreferencesMigrationTests.swift; sourceTree = "<group>"; };
 		A1B5A1012F3C000100D0A1B1 /* PhotoFolderScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFolderScreen.swift; sourceTree = "<group>"; };
 		A1B5A1032F3C000100D0A1B1 /* PhotoFolderGridItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFolderGridItemView.swift; sourceTree = "<group>"; };
 		A1E2EE010000000000000001 /* NCEndToEndKeySet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCEndToEndKeySet.swift; sourceTree = "<group>"; };
@@ -2445,6 +2447,7 @@
 				4E3A0C13000D000100A00005 /* NCMenuPresentationMonitorTests.swift */,
 				F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */,
 				A1B5A0F12F3C000100D0A1B1 /* PhotoMapFramingTests.swift */,
+				A1B5A0F32F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift */,
 				0F28C68021674D2CA04F63A7 /* NCMediaDateSortTests.swift */,
 				C7D2A1F04E6B4A9F8E3D5A12 /* NCMediaDatePickerModelTests.swift */,
 				320C20803A58DAF7575440A8 /* NKErrorUserFriendlyMessageTests.swift */,
@@ -4856,6 +4859,7 @@
 				4E3A0C13000D000100A00006 /* NCMenuPresentationMonitorTests.swift in Sources */,
 				F7A1D0042F2B000100C0FFEE /* NCMediaFilterTests.swift in Sources */,
 				A1B5A0F22F3C000100D0A1B1 /* PhotoMapFramingTests.swift in Sources */,
+				A1B5A0F42F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift in Sources */,
 				A2BE9A5387CA4DD2A8D871C2 /* NCMediaDateSortTests.swift in Sources */,
 				C7D2A1F04E6B4A9F8E3D5A11 /* NCMediaDatePickerModelTests.swift in Sources */,
 				C0DEA070306D000100000008 /* NCAutoUploadAssetTests.swift in Sources */,
