@@ -30,9 +30,13 @@ class NCMainTabBarController: UITabBarController {
     /// a finger that reaches the leading edge then must not open the sidebar.
     var sidebarOpeningGestureSawMultitouch = false
     var sidebarHostingController: UIHostingController<NCSidebarView>?
+    /// Reveals the sidebar opened from the narrow column, from the column's width to its own.
+    var sidebarRevealMask: UIView?
+    /// Dims the content beside the sidebar opened from the column, right up to its moving edge.
+    var sidebarRevealDimmingView: UIView?
     /// Narrow column of sidebar icons kept beside the content when there is room for it.
     var sidebarRailView: UIView?
-    var sidebarRailButtons: [String: UIButton] = [:]
+    var sidebarRailController: UIHostingController<NCSidebarView>?
     /// The full sidebar kept open beside the content, when the column is expanded.
     var sidebarDockedController: UIHostingController<NCSidebarView>?
     private var filesNavigationController: NCFilesNavigationController?
