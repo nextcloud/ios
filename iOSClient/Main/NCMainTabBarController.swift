@@ -115,6 +115,14 @@ class NCMainTabBarController: UITabBarController {
         layoutSidebarRail()
     }
 
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        // The expanded sidebar stays beside the content only where it fits.
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.updateSidebarRail()
+        }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         previousIndex = selectedIndex
