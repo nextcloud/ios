@@ -55,6 +55,16 @@ final class NCPreferences: NSObject {
         }
     }
 
+    /// Whether the sidebar column was left expanded beside the content (iPad, iPhone Duo opened flat).
+    var sidebarExpanded: Bool {
+        get {
+            return getBoolPreference(key: "sidebarExpanded", defaultValue: false)
+        }
+        set {
+            setUserDefaults(newValue, forKey: "sidebarExpanded")
+        }
+    }
+
     var typeFilterScanDocument: NCGlobal.TypeFilterScanDocument {
         get {
             let rawValue = getStringPreference(key: "ScanDocumentTypeFilter", defaultValue: NCGlobal.TypeFilterScanDocument.original.rawValue)

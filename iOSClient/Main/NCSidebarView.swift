@@ -12,6 +12,9 @@ struct NCSidebarView: View {
     static let closeRequested = Notification.Name("NCSidebarCloseRequested")
     let account: String
     let controllerIdentifier: ObjectIdentifier
+    /// Kept beside the content (the expanded column on a Duo opened flat) rather than over it:
+    /// no backdrop, and choosing a destination leaves it open.
+    var isDocked = false
     let onClose: () -> Void
     let openSettings: () -> Void
     let openAssistant: () -> Void
@@ -63,13 +66,19 @@ struct NCSidebarView: View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Color.clear
-                if isVisible {
+                // The docked sidebar is there from the first frame: UIKit slides it in.
+                if isVisible || isDocked {
                     sidebarPanel(geometry: geometry)
                         .transition(.move(edge: .leading))
                 }
             }
         }
         .task {
+            // The docked sidebar is slid in by UIKit together with the content.
+            if isDocked {
+                updateHeaderLayout()
+                return
+            }
             // Present the overlay before inserting the panel with its slide transition.
             if !reduceMotion {
                 do {
@@ -94,8 +103,9 @@ struct NCSidebarView: View {
         }
         .background {
             // Only the backdrop extends beyond the safe area, not the panel's controls.
-            Color.black.opacity(isVisible ? 0.25 : 0)
+            Color.black.opacity(isVisible && !isDocked ? 0.25 : 0)
                 .ignoresSafeArea()
+                .allowsHitTesting(!isDocked)
                 .onTapGesture { close(then: onClose) }
                 .accessibilityHidden(true)
         }
@@ -104,7 +114,7 @@ struct NCSidebarView: View {
                 .onEnded { value in
                     // Ignore vertical scrolling and short accidental movements.
                     let translation = value.translation
-                    guard translation.width < 0,
+                    guard !isDocked, translation.width < 0,
                           abs(translation.width) > abs(translation.height) * 1.5,
                           translation.width < -60 || value.predictedEndTranslation.width < -100 else { return }
                     close(then: onClose)
@@ -119,7 +129,9 @@ struct NCSidebarView: View {
         .onReceive(NotificationCenter.default.publisher(for: Self.closeRequested)
             .receive(on: DispatchQueue.main)) { notification in
             guard let controller = notification.object as? NCMainTabBarController,
-                  ObjectIdentifier(controller) == controllerIdentifier else { return }
+                  ObjectIdentifier(controller) == controllerIdentifier,
+                  // The request is meant for the sidebar over the content, not the one beside it.
+                  !isDocked else { return }
             close(then: onClose)
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name(NCGlobal.shared.notificationCenterChangeUser))
@@ -209,7 +221,7 @@ struct NCSidebarView: View {
             // Keep the content clear of the landscape camera area, while glass reaches the edge.
             let leadingInset = contentLeadingInset(geometry: geometry)
             // Preserve the content width and a visible strip of the underlying screen.
-            let width = max(0, min(320 + leadingInset, geometry.size.width - 56))
+            let width = isDocked ? geometry.size.width : max(0, min(320 + leadingInset, geometry.size.width - 56))
             ZStack(alignment: .leading) {
                 VStack {
                     sidebarHeader
@@ -220,7 +232,10 @@ struct NCSidebarView: View {
                             updateNavigationLayout()
                         }
                         .padding(.leading, headerLeadingInset(geometry: geometry))
-                        .padding(.horizontal)
+                        // Docked, the settings button sits in the column of the expand button below it,
+                        // centered 32 points from the edge like the column's icons.
+                        .padding(.leading, isDocked ? 9 : 16)
+                        .padding(.trailing, 16)
                         .padding(.top, headerTopInset)
                         .padding(.bottom, 16)
                     ScrollView {
@@ -316,6 +331,8 @@ struct NCSidebarView: View {
                         }
                     }
                     quotaFooter
+                        // Leave room for the column's expand button, which stays at the bottom.
+                        .padding(.bottom, isDocked ? 84 : 0)
                 }
                 .padding(.leading, leadingInset)
                 .frame(width: width)
@@ -326,7 +343,7 @@ struct NCSidebarView: View {
                     sidebarBackground
                         .ignoresSafeArea(.container)
                 }
-                .accessibilityAddTraits(.isModal)
+                .accessibilityAddTraits(isDocked ? [] : .isModal)
                 .accessibilityAction(.escape) { close(then: onClose) }
             }
         }
@@ -449,7 +466,9 @@ struct NCSidebarView: View {
     }
 
     private func contentLeadingInset(geometry: GeometryProxy) -> CGFloat {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { return 0 }
+        // The docked sidebar's view already starts at the screen edge with the window's safe area,
+        // and its position changes while it slides: measuring it would push the rows aside.
+        guard UIDevice.current.userInterfaceIdiom == .phone, !isDocked else { return 0 }
         // Subtract the safe margin SwiftUI already applied to avoid counting it twice.
         return max(0, windowSafeAreaLeadingInset() - geometry.frame(in: .global).minX)
     }
@@ -537,7 +556,12 @@ struct NCSidebarView: View {
 
     private func sidebarItem<Icon: View>(_ title: LocalizedStringKey, icon: Icon, isSelected: Bool = false, subtitle: String? = nil, action: @escaping () -> Void) -> some View {
         Button {
-            close(then: action)
+            // The docked sidebar stays beside the content while it changes.
+            if isDocked {
+                action()
+            } else {
+                close(then: action)
+            }
         } label: {
             HStack(spacing: 12) {
                 icon.frame(width: 28, height: 28)
@@ -572,7 +596,11 @@ struct NCSidebarView: View {
 
     private func headerButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
         Button {
-            close(then: action)
+            if isDocked {
+                action()
+            } else {
+                close(then: action)
+            }
         } label: {
             Label(title, systemImage: systemImage)
                 .labelStyle(.iconOnly)

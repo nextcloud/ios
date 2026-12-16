@@ -24,9 +24,13 @@ extension NCMainTabBarController {
     }
 
     /// Builds the overlay sidebar shared by all devices.
-    func makeSidebarView() -> NCSidebarView {
-        NCSidebarView(account: account, controllerIdentifier: ObjectIdentifier(self), onClose: { [weak self] in
-            self?.removeSidebar()
+    func makeSidebarView(isDocked: Bool = false) -> NCSidebarView {
+        NCSidebarView(account: account, controllerIdentifier: ObjectIdentifier(self), isDocked: isDocked, onClose: { [weak self] in
+            if isDocked {
+                self?.setSidebarRailExpanded(false)
+            } else {
+                self?.removeSidebar()
+            }
         }, openSettings: { [weak self] in
             self?.removeSidebar()
             self?.openSidebarSettings()
@@ -84,7 +88,7 @@ extension NCMainTabBarController {
     }
 
     /// Identify the visible section, including Files' current personal filter.
-    private func sidebarSelectionIdentifier() -> String? {
+    func sidebarSelectionIdentifier() -> String? {
         guard selectedIndex == 0,
               let root = currentNavigationController()?.viewControllers.first else { return nil }
         if let identifier = root.restorationIdentifier, identifier.hasPrefix("sidebarExternalSite-") { return identifier }
@@ -122,7 +126,7 @@ extension NCMainTabBarController {
     private func sidebarNavigationBarCenterY() -> CGFloat? {
         guard let navigationController = currentNavigationController(),
               !navigationController.isNavigationBarHidden else { return nil }
-        let hostingView = sidebarHostingController?.viewIfLoaded
+        let hostingView = (sidebarHostingController ?? sidebarDockedController)?.viewIfLoaded
         let bar = navigationController.navigationBar
         guard let hostingView, let window = hostingView.window,
               bar.window === window, !bar.isHidden, !bar.bounds.isEmpty else { return nil }
@@ -263,7 +267,7 @@ extension NCMainTabBarController {
         selectSidebarDestination(navigationController)
     }
 
-    private func openSidebarTransfers() {
+    func openSidebarTransfers() {
         let transfersView = TransfersView(session: NCSession.shared.getSession(controller: self))
         let hostingController = UIHostingController(rootView: transfersView)
         hostingController.title = NSLocalizedString("_transfers_", comment: "")
@@ -287,6 +291,12 @@ extension NCMainTabBarController: UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard gestureRecognizer === sidebarOpeningGesture else { return true }
+        if showsSidebarRail {
+            // Dragging the narrow column opens the sidebar over the content;
+            // the expanded sidebar is already beside it.
+            guard sidebarHostingController == nil, sidebarDockedController == nil, presentedViewController == nil else { return false }
+            return touch.location(in: view).x <= view.safeAreaInsets.left + Self.sidebarRailWidth
+        }
         guard sidebarHostingController == nil,
               presentedViewController == nil,
               let navigationController = currentNavigationController() as? NCMainNavigationController,
@@ -327,5 +337,272 @@ extension NCMainTabBarController: UIGestureRecognizerDelegate {
     @objc private func handleSidebarPan(_ gesture: UIPanGestureRecognizer) {
         guard gesture.state == .began else { return }
         presentSidebar()
+    }
+}
+
+// MARK: - Sidebar rail
+
+// On iPad, and on an iPhone Duo opened flat, the sidebar stays on screen as a narrow
+// column of icons, like Safari's vertical tabs: the content moves aside by the column's width.
+// The round button at the bottom expands it into the normal sidebar, which then stays beside
+// the content instead of over it; pressed again, it shrinks back to the column.
+// The swipe from the leading edge still opens the sidebar over the content.
+extension NCMainTabBarController {
+    static let sidebarRailWidth: CGFloat = 64
+    private static let sidebarDockedWidth: CGFloat = 320
+    private static let sidebarRailButtonSize: CGFloat = 48
+    private static let sidebarRailExpandTag = 0x5241494C
+
+    var showsSidebarRail: Bool {
+        // Always on iPad. On iPhone, only when it is regular both ways, as a Duo opened flat:
+        // a large iPhone in landscape is compact in height.
+        switch traitCollection.userInterfaceIdiom {
+        case .pad:
+            return true
+        case .phone:
+            return traitCollection.horizontalSizeClass == .regular && traitCollection.verticalSizeClass == .regular
+        default:
+            return false
+        }
+    }
+
+    private var sidebarRailExpandButton: UIView? {
+        view.viewWithTag(Self.sidebarRailExpandTag)
+    }
+
+    /// Shows or hides the column and moves every tab's content aside by its width.
+    /// Runs again when Browse gets another navigation controller, which starts without the inset.
+    func updateSidebarRail() {
+        guard isViewLoaded else { return }
+        let showsRail = showsSidebarRail
+        if showsRail, sidebarRailView == nil {
+            let rail = makeSidebarRail()
+            let expandButton = makeSidebarRailExpandButton()
+            if tabBar.superview === view {
+                view.insertSubview(rail, belowSubview: tabBar)
+                view.insertSubview(expandButton, belowSubview: tabBar)
+            } else {
+                view.addSubview(rail)
+                view.addSubview(expandButton)
+            }
+            sidebarRailView = rail
+        }
+        if !showsRail, sidebarDockedController != nil {
+            removeDockedSidebar()
+        } else if showsRail, sidebarDockedController == nil, view.window != nil,
+                  NCPreferences().sidebarExpanded {
+            // Shows the expanded sidebar again at launch, or when a Duo opens flat again,
+            // once the screen has its size.
+            showDockedSidebar(animated: false)
+            return
+        }
+        sidebarRailView?.isHidden = !showsRail
+        // The expanded sidebar covers the column: fade it out and keep VoiceOver from reading it twice.
+        sidebarRailView?.alpha = sidebarDockedController != nil ? 0 : 1
+        sidebarRailView?.accessibilityElementsHidden = sidebarDockedController != nil
+        sidebarRailExpandButton?.isHidden = !showsRail
+
+        // Each tab moves aside by the column's width, while the tab bar keeps its place, as today.
+        // The expanded sidebar also moves the tab bar controller by the rest of its width,
+        // so that on iPad the tab bar at the top centers in the room left beside it.
+        let railInset = showsRail ? Self.sidebarRailWidth : 0
+        for child in viewControllers ?? [] where child.additionalSafeAreaInsets.left != railInset {
+            child.additionalSafeAreaInsets.left = railInset
+        }
+        let dockedInset = showsRail && sidebarDockedController != nil ? Self.sidebarDockedWidth - Self.sidebarRailWidth : 0
+        if additionalSafeAreaInsets.left != dockedInset {
+            additionalSafeAreaInsets.left = dockedInset
+        }
+        // The column replaces the navigation bar's sidebar button.
+        for case let navigationController as NCMainNavigationController in viewControllers ?? [] {
+            navigationController.configureSidebarButton()
+        }
+        updateSidebarRailSelection()
+        view.setNeedsLayout()
+    }
+
+    /// Expands the column into the normal sidebar beside the content, or shrinks it back.
+    func toggleSidebarRail() {
+        setSidebarRailExpanded(sidebarDockedController == nil)
+    }
+
+    private func setSidebarRailExpanded(_ expanded: Bool) {
+        // Kept for the next launch, and for when a Duo opens flat again.
+        NCPreferences().sidebarExpanded = expanded
+        if expanded {
+            showDockedSidebar(animated: true)
+        } else {
+            removeDockedSidebar()
+        }
+    }
+
+    private func showDockedSidebar(animated: Bool) {
+        guard sidebarDockedController == nil else { return }
+        let hostingController = UIHostingController(rootView: makeSidebarView(isDocked: true))
+        hostingController.view.backgroundColor = .clear
+        // It sits beside the content like the column: the keyboard must not squeeze it.
+        hostingController.safeAreaRegions = .container
+        // Only the view is added: UITabBarController drops child controllers that are not tabs
+        // whenever Browse switches to another destination.
+        if let expandButton = sidebarRailExpandButton {
+            view.insertSubview(hostingController.view, belowSubview: expandButton)
+        } else {
+            view.addSubview(hostingController.view)
+        }
+        sidebarDockedController = hostingController
+        layoutSidebarRail()
+        // Start off screen, then slide in together with the content.
+        if animated {
+            hostingController.view.transform = CGAffineTransform(translationX: -hostingController.view.bounds.width, y: 0)
+        }
+        animateSidebarRailChange(animated: animated) {
+            hostingController.view.transform = .identity
+        }
+    }
+
+    private func removeDockedSidebar() {
+        guard let hostingController = sidebarDockedController else { return }
+        sidebarDockedController = nil
+        animateSidebarRailChange {
+            hostingController.view.transform = CGAffineTransform(translationX: -hostingController.view.bounds.width, y: 0)
+        } completion: {
+            hostingController.view.removeFromSuperview()
+        }
+    }
+
+    /// Moves the sidebar and the content in one animation, so they stay in step.
+    private func animateSidebarRailChange(animated: Bool = true, _ sidebarChange: @escaping () -> Void, completion: (() -> Void)? = nil) {
+        (sidebarRailExpandButton as? UIButton)?.configuration?.image = UIImage(systemName: sidebarDockedController != nil
+            ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+        let animations = {
+            sidebarChange()
+            self.updateSidebarRail()
+            self.view.layoutIfNeeded()
+        }
+        guard animated, !UIAccessibility.isReduceMotionEnabled else {
+            animations()
+            completion?()
+            return
+        }
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState], animations: animations) { _ in
+            completion?()
+        }
+    }
+
+    func layoutSidebarRail() {
+        guard showsSidebarRail, let rail = sidebarRailView,
+              let stack = rail.subviews.first(where: { $0 is UIStackView }) ?? (rail as? UIVisualEffectView)?.contentView.subviews.first(where: { $0 is UIStackView }),
+              let expandButton = sidebarRailExpandButton else { return }
+        // The column sits in the room the expanded sidebar's inset makes: measure from the window's own margin.
+        var safe = view.safeAreaInsets
+        safe.left -= additionalSafeAreaInsets.left
+        rail.frame = CGRect(x: 0, y: 0, width: Self.sidebarRailWidth + safe.left, height: view.bounds.height)
+        if let dockedView = sidebarDockedController?.view {
+            // Bounds and center, not frame: the view may be mid-slide with a transform.
+            dockedView.bounds = CGRect(x: 0, y: 0, width: Self.sidebarDockedWidth + safe.left, height: view.bounds.height)
+            dockedView.center = CGPoint(x: dockedView.bounds.midX, y: dockedView.bounds.midY)
+        }
+        let columnX = safe.left + (Self.sidebarRailWidth - Self.sidebarRailButtonSize) / 2
+        expandButton.frame = CGRect(x: columnX, y: view.bounds.height - safe.bottom - Self.sidebarRailButtonSize - 12,
+                                    width: Self.sidebarRailButtonSize, height: Self.sidebarRailButtonSize)
+        // Line the first section up with the navigation bar, as Safari does with its toolbar.
+        var top = safe.top + 8
+        if let navigationController = selectedViewController as? UINavigationController,
+           !navigationController.isNavigationBarHidden {
+            let bar = navigationController.navigationBar
+            bar.layoutIfNeeded()
+            let centers = sidebarNavigationButtonFrames(in: bar, navigationBar: bar).map(\.midY).sorted()
+            let barCenterY = centers.isEmpty ? bar.bounds.midY : centers[centers.count / 2]
+            top = bar.convert(CGPoint(x: 0, y: barCenterY), to: view).y - Self.sidebarRailButtonSize / 2
+        }
+        let size = stack.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        stack.frame = CGRect(x: safe.left + (Self.sidebarRailWidth - size.width) / 2, y: top, width: size.width, height: size.height)
+    }
+
+    func updateSidebarRailSelection() {
+        // Like the sidebar, show Shares and Team folders only when the server offers them.
+        let capabilities = NCNetworking.shared.capabilities[account]
+        sidebarRailButtons["sidebarShares"]?.isHidden = !(capabilities?.fileSharingApiEnabled ?? false)
+        sidebarRailButtons["sidebarGroupfolders"]?.isHidden = !(capabilities?.groupfoldersEnabled ?? false)
+        sidebarRailView?.setNeedsLayout()
+        view.setNeedsLayout()
+        let selected = sidebarSelectionIdentifier()
+        for (identifier, button) in sidebarRailButtons {
+            var configuration = button.configuration
+            configuration?.background.backgroundColor = identifier == selected ? .tertiarySystemFill : .clear
+            button.configuration = configuration
+        }
+    }
+
+    /// The column uses the same glass as the sidebar it expands into.
+    private func makeSidebarRail() -> UIView {
+        let rail: UIVisualEffectView
+        if #available(iOS 26.0, *) {
+            rail = UIVisualEffectView(effect: UIGlassEffect())
+        } else {
+            rail = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+        }
+
+        let destinations: [(identifier: String, systemImage: String, title: String, action: () -> Void)] = [
+            ("sidebarFiles", "folder", "_all_files_", { [weak self] in self?.openSidebarFiles(personalFilesOnly: false) }),
+            ("sidebarPersonalFiles", "person", "_personal_files_", { [weak self] in self?.openSidebarFiles(personalFilesOnly: true) }),
+            ("sidebarRecent", "clock.arrow.circlepath", "_recent_", { [weak self] in self?.openSidebarCollection(storyboard: "NCRecent") }),
+            ("sidebarShares", "person.badge.plus", "_list_shares_", { [weak self] in self?.openSidebarCollection(storyboard: "NCShares") }),
+            ("sidebarGroupfolders", "folder.badge.person.crop", "_group_folders_", { [weak self] in self?.openSidebarCollection(storyboard: "NCGroupfolders") }),
+            ("sidebarOffline", "arrow.down.circle.dotted", "_offline_files_", { [weak self] in self?.openSidebarCollection(storyboard: "NCOffline") }),
+            ("sidebarTrash", "trash", "_trash_view_", { [weak self] in self?.openSidebarCollection(storyboard: "NCTrash") }),
+            ("sidebarTransfers", "arrow.left.arrow.right", "_transfers_", { [weak self] in self?.openSidebarTransfers() })
+        ]
+        var buttons: [UIView] = []
+        sidebarRailButtons = [:]
+        for destination in destinations {
+            let button = makeSidebarRailButton(systemImage: destination.systemImage, title: destination.title, action: destination.action)
+            button.accessibilityIdentifier = destination.identifier + "Rail"
+            sidebarRailButtons[destination.identifier] = button
+            buttons.append(button)
+        }
+
+        let stack = UIStackView(arrangedSubviews: buttons)
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 6
+        rail.contentView.addSubview(stack)
+        return rail
+    }
+
+    /// Kept above the expanded sidebar, in the same place, as in Safari.
+    private func makeSidebarRailExpandButton() -> UIButton {
+        let button = makeSidebarRailButton(systemImage: "arrow.up.left.and.arrow.down.right", title: "_sidebar_navigation_") { [weak self] in
+            self?.toggleSidebarRail()
+        }
+        button.accessibilityIdentifier = "sidebarRailExpand"
+        button.tag = Self.sidebarRailExpandTag
+        if #available(iOS 26.0, *) {
+            var configuration = UIButton.Configuration.glass()
+            configuration.image = button.configuration?.image
+            button.configuration = configuration
+        } else {
+            button.configuration?.background.backgroundColor = .tertiarySystemFill
+            button.configuration?.background.cornerRadius = Self.sidebarRailButtonSize / 2
+        }
+        button.configuration?.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+        button.configuration?.baseForegroundColor = .label
+        return button
+    }
+
+    private func makeSidebarRailButton(systemImage: String, title: String, action: @escaping () -> Void) -> UIButton {
+        var configuration = UIButton.Configuration.plain()
+        configuration.image = UIImage(systemName: systemImage)
+        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 20)
+        configuration.background.cornerRadius = 12
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
+        button.accessibilityLabel = NSLocalizedString(title, comment: "")
+        button.largeContentTitle = button.accessibilityLabel
+        button.showsLargeContentViewer = true
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: Self.sidebarRailButtonSize),
+            button.heightAnchor.constraint(equalToConstant: Self.sidebarRailButtonSize)
+        ])
+        return button
     }
 }

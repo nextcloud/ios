@@ -30,6 +30,11 @@ class NCMainTabBarController: UITabBarController {
     /// a finger that reaches the leading edge then must not open the sidebar.
     var sidebarOpeningGestureSawMultitouch = false
     var sidebarHostingController: UIHostingController<NCSidebarView>?
+    /// Narrow column of sidebar icons kept beside the content when there is room for it.
+    var sidebarRailView: UIView?
+    var sidebarRailButtons: [String: UIButton] = [:]
+    /// The full sidebar kept open beside the content, when the column is expanded.
+    var sidebarDockedController: UIHostingController<NCSidebarView>?
     private var filesNavigationController: NCFilesNavigationController?
     private var previousIndex: Int?
     private var checkUserDelaultErrorInProgress: Bool = false
@@ -40,6 +45,7 @@ class NCMainTabBarController: UITabBarController {
         didSet {
             NotificationCenter.default.post(name: NCSidebarView.selectionChanged, object: self)
             updateTabBarMinimizeBehavior()
+            updateSidebarRail()
         }
     }
 
@@ -68,6 +74,10 @@ class NCMainTabBarController: UITabBarController {
         configureTabBarAppearance()
         configureSidebarGesture()
         updateTabBarMinimizeBehavior()
+        updateSidebarRail()
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (self: Self, _) in
+            self.updateSidebarRail()
+        }
 
         NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: self.global.notificationCenterChangeTheming), object: nil, queue: .main) { [weak self] notification in
             if let userInfo = notification.userInfo as? NSDictionary,
@@ -100,9 +110,16 @@ class NCMainTabBarController: UITabBarController {
         }
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutSidebarRail()
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         previousIndex = selectedIndex
+        // Brings back the expanded sidebar, which needs the screen's size.
+        updateSidebarRail()
 
         if NCBrandOptions.shared.enforce_passcode_lock && NCPreferences().passcode.isEmptyOrNil {
             NCPasscodeView.present(from: self, mode: .create) { result in
