@@ -35,6 +35,8 @@ struct NCSidebarView: View {
     @State private var selectedDestination: String?
     @State private var headerHeight: CGFloat = 0
     @State private var navigationCenterY: CGFloat?
+    /// Kept as state so a rotation re-applies the inset that `navigationBarCenterY` assumes.
+    @State private var ignoresTopSafeArea = false
     @State private var updatedAccount: String?
     @State private var capabilitiesRevision = UUID()
     @State private var autoUploadCounter = NCAutoUploadCounter()
@@ -84,7 +86,7 @@ struct NCSidebarView: View {
         }
         // Only the expanded phone portrait layout (Duo) inherits the navbar inset.
         // Other phones and iPad retain their original safe-area behavior.
-        .ignoresSafeArea(.container, edges: usesExpandedPhonePortrait() ? .top : [])
+        .ignoresSafeArea(.container, edges: ignoresTopSafeArea ? .top : [])
         .onGeometryChange(for: CGRect.self) { geometry in
             geometry.frame(in: .global)
         } action: { _ in
@@ -215,7 +217,7 @@ struct NCSidebarView: View {
                             geometry.size.height
                         } action: { height in
                             headerHeight = height
-                            navigationCenterY = navigationBarCenterY()
+                            updateNavigationLayout()
                         }
                         .padding(.leading, headerLeadingInset(geometry: geometry))
                         .padding(.horizontal)
@@ -437,6 +439,12 @@ struct NCSidebarView: View {
 
     private func updateHeaderLayout() {
         selectedDestination = currentSelection()
+        updateNavigationLayout()
+    }
+
+    /// Reads the layout and the bar position together: the measurement assumes the top inset of the same layout.
+    private func updateNavigationLayout() {
+        ignoresTopSafeArea = usesExpandedPhonePortrait()
         navigationCenterY = navigationBarCenterY()
     }
 
