@@ -54,8 +54,12 @@ struct NCSidebarView: View {
     @State private var updatedAccount: String?
     @State private var capabilitiesRevision = UUID()
     @State private var autoUploadCounter = NCAutoUploadCounter()
-    @State private var transfersSubtitle: String?
+    /// Until read for this sidebar, the last subtitle and Auto Upload state read: a sidebar opened from the column
+    /// starts with its rows as tall as they end up, instead of growing them a moment later.
+    @State private var transfersSubtitle: String? = NCSidebarView.knownTransfersSubtitle
+    private static var knownTransfersSubtitle: String?
     @State private var autoUploadEnabled: Bool?
+    private static var knownAutoUploadEnabled: [String: Bool] = [:]
     @State private var quotaDescription = ""
     @State private var quotaProgress: Double = 0
     @State private var quotaHasLimit = false
@@ -234,6 +238,7 @@ struct NCSidebarView: View {
                 if let tableAccount, autoUploadEnabled != tableAccount.autoUploadStart {
                     autoUploadCounter.stop(reset: true)
                     autoUploadEnabled = tableAccount.autoUploadStart
+                    Self.knownAutoUploadEnabled[account] = tableAccount.autoUploadStart
                     autoUploadCounter.start(account: account,
                                             urlBase: tableAccount.urlBase,
                                             userId: tableAccount.userId,
@@ -422,6 +427,7 @@ struct NCSidebarView: View {
         } else {
             subtitle = NSLocalizedString("_no_transfer_in_progress_", comment: "")
         }
+        Self.knownTransfersSubtitle = subtitle
         if transfersSubtitle != subtitle { transfersSubtitle = subtitle }
     }
 
@@ -429,13 +435,17 @@ struct NCSidebarView: View {
         NCFocusedAutoUploadCloudAnimation(
             size: 36,
             cloudColor: Color(NCBrandColor.shared.iconImageColor),
-            arrowColor: autoUploadEnabled == true && !reduceMotion ? Color(UIColor.systemBackground) : Color(NCBrandColor.shared.iconImageColor),
-            isAnimated: autoUploadEnabled == true && !reduceMotion
+            arrowColor: autoUploadIsEnabled == true && !reduceMotion ? Color(UIColor.systemBackground) : Color(NCBrandColor.shared.iconImageColor),
+            isAnimated: autoUploadIsEnabled == true && !reduceMotion
         )
     }
 
+    private var autoUploadIsEnabled: Bool? {
+        autoUploadEnabled ?? Self.knownAutoUploadEnabled[activeAccount]
+    }
+
     private var autoUploadSubtitle: String? {
-        guard let autoUploadEnabled else { return nil }
+        guard let autoUploadEnabled = autoUploadIsEnabled else { return nil }
         guard autoUploadEnabled else { return NSLocalizedString("_disabled_", comment: "") }
         if autoUploadCounter.isLoaded,
            autoUploadCounter.count > 0 || autoUploadCounter.failedCount > 0 || autoUploadCounter.isSuspended {
