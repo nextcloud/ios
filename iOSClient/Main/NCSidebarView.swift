@@ -59,10 +59,11 @@ struct NCSidebarView: View {
     @State private var quotaProgress: Double = 0
     @State private var quotaHasLimit = false
     @State private var externalSites: [tableExternalSites] = []
-    @State private var showsShares = false
-    @State private var showsGroupfolders = false
-    @State private var showsAssistant = false
-    @State private var showsNotifications = false
+    /// Read from the database for this sidebar; until then, the last ones read for the account.
+    @State private var loadedCapabilities: NKCapabilities.Capabilities?
+    /// The capabilities last read for each account: a new sidebar, such as the one opened from the column,
+    /// starts with the rows the column shows, instead of adding Shares and Team folders a moment later.
+    private static var knownCapabilities: [String: NKCapabilities.Capabilities] = [:]
     @State private var notificationCount: Int?
     @State private var isVisible = false
     @State private var isClosing = false
@@ -76,6 +77,15 @@ struct NCSidebarView: View {
     private var activeAccount: String {
         updatedAccount ?? account
     }
+
+    private var capabilities: NKCapabilities.Capabilities? {
+        loadedCapabilities ?? Self.knownCapabilities[activeAccount]
+    }
+
+    private var showsShares: Bool { capabilities?.fileSharingApiEnabled ?? false }
+    private var showsGroupfolders: Bool { capabilities?.groupfoldersEnabled ?? false }
+    private var showsAssistant: Bool { capabilities?.assistantEnabled ?? false }
+    private var showsNotifications: Bool { !(capabilities?.notification.isEmpty ?? true) }
 
     /// Beside the column, or the column itself: the icons sit in the column's lane, so they do not move as it widens.
     private var alignsWithRail: Bool {
@@ -126,7 +136,8 @@ struct NCSidebarView: View {
             }
             guard !isClosing, !Task.isCancelled else { return }
             updateHeaderLayout()
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+            // From the column UIKit already reveals it: animating here too would make its glass buttons flash in.
+            withAnimation(reduceMotion || narrowIntoRail != nil ? nil : .easeOut(duration: 0.2)) {
                 isVisible = true
             }
         }
@@ -200,11 +211,8 @@ struct NCSidebarView: View {
             quotaDescription = ""
             quotaProgress = 0
             quotaHasLimit = false
-            showsAssistant = false
-            showsNotifications = false
+            loadedCapabilities = nil
             notificationCount = nil
-            showsShares = false
-            showsGroupfolders = false
             capabilitiesRevision = UUID()
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name(NCGlobal.shared.notificationCenterServerDidUpdate))
@@ -245,10 +253,8 @@ struct NCSidebarView: View {
             } else {
                 externalSites = []
             }
-            showsShares = capabilities?.fileSharingApiEnabled ?? false
-            showsGroupfolders = capabilities?.groupfoldersEnabled ?? false
-            showsAssistant = capabilities?.assistantEnabled ?? false
-            showsNotifications = !(capabilities?.notification.isEmpty ?? true)
+            loadedCapabilities = capabilities
+            Self.knownCapabilities[activeAccount] = capabilities
             if let tableAccount {
                 updateQuota(tableAccount)
             } else {
@@ -354,6 +360,9 @@ struct NCSidebarView: View {
                         // Let the final row scroll completely above the fade.
                         .padding(.bottom, quotaDescription.isEmpty ? 0 : 32)
                     }
+                    // Its icons all fit, and what is below them is not shown in the column: scrolled, they would
+                    // no longer sit where the sidebar opened from it puts them.
+                    .scrollDisabled(isRail)
                     .mask {
                         VStack(spacing: 0) {
                             Rectangle()
