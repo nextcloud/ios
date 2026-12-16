@@ -21,6 +21,11 @@ struct PhotosGridView: View {
 
     @State private var photoToRemove: AlbumPhoto?
     @State private var openingPhoto: AlbumPhoto?
+    @State private var isOpeningFromCover = false
+    /// Where the visible photos sit in the window, by photo id, for the viewer to zoom out of and back
+    /// into. Never read in `body`, so that scrolling does not redraw the grid.
+    @State private var cellFrames: [String: CGRect] = [:]
+    @State private var coverFrame: CGRect?
 
     init(
         controller: NCMainTabBarController,
@@ -64,6 +69,7 @@ struct PhotosGridView: View {
                 VStack(spacing: 16) {
                     if let coverPhoto {
                         Button {
+                            isOpeningFromCover = true
                             openingPhoto = coverPhoto
                         } label: {
                             ZStack(alignment: .bottomLeading) {
@@ -73,6 +79,7 @@ struct PhotosGridView: View {
                                     showsMediaTypeIcon: false
                                 )
                                 .id(coverPhoto.id)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { coverFrame = $0 }
 
                                 LinearGradient(
                                     colors: [.clear, .black.opacity(0.7)],
@@ -105,9 +112,12 @@ struct PhotosGridView: View {
                     LazyVGrid(columns: columns(for: geometry.size.width), spacing: 1) {
                         ForEach(sortedPhotos) { photo in
                             Button {
+                                isOpeningFromCover = false
                                 openingPhoto = photo
                             } label: {
                                 PhotoGridItemView(photo: photo)
+                                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cellFrames[photo.id] = $0 }
+                                    .onDisappear { cellFrames[photo.id] = nil }
                             }
                             .disabled(openingPhoto != nil)
                             .contextMenu {
@@ -201,6 +211,9 @@ struct PhotosGridView: View {
             guard coordinate.latitude != 0 || coordinate.longitude != 0, CLLocationCoordinate2DIsValid(coordinate) else { return nil }
             return (ocId: ocId, coordinate: coordinate)
         }
+        // The viewer asks by ocId where to zoom back into; the grid knows its photos by file id.
+        let photoIds = Dictionary(zip(ocIds, sortedPhotos.map(\.id)), uniquingKeysWith: { first, _ in first })
+        let openingFrame = isOpeningFromCover ? coverFrame : cellFrames[photo.id]
         let model = NCMediaViewerModel(
             currentMetadata: selected,
             ocIds: ocIds,
@@ -209,10 +222,29 @@ struct PhotosGridView: View {
         )
         NCMediaViewerPresenter.shared.show(
             model: model,
-            viewerTransitionSource: nil,
+            viewerTransitionSource: viewerTransitionSource(photoId: photo.id, frame: openingFrame),
             from: controller.view,
             contextMenuController: controller,
-            mapPins: mapPins
+            mapPins: mapPins,
+            closingTransitionSourceProvider: { ocId in
+                photoIds[ocId].flatMap { viewerTransitionSource(photoId: $0, frame: cellFrames[$0]) }
+            }
         )
+    }
+
+    /// The photo at `frame` in the window, as the viewer zooms out of it and back into it.
+    /// nil when it is off screen or has no saved preview: the viewer then fades.
+    private func viewerTransitionSource(photoId: String, frame: CGRect?) -> NCMediaViewerTransitionSource? {
+        guard let frame,
+              let photo = photos.first(where: { $0.id == photoId }),
+              let window = controller.view.window,
+              window.bounds.intersects(frame) else {
+            return nil
+        }
+        let metadata = photo.metadata
+        guard let image = NCUtility().getImage(ocId: metadata.ocId, etag: metadata.etag, ext: NCGlobal.shared.previewExt512, userId: metadata.userId, urlBase: metadata.urlBase) else {
+            return nil
+        }
+        return NCMediaViewerTransitionSource(image: image, sourceFrame: frame)
     }
 }

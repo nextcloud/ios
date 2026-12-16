@@ -215,7 +215,7 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         )
         NCMediaViewerPresenter.shared.show(
             model: model,
-            viewerTransitionSource: nil,
+            viewerTransitionSource: viewerTransitionSource(for: annotation.metadata.ocId),
             from: controller.view,
             contextMenuController: controller,
             mapPins: annotations.map { (ocId: $0.metadata.ocId, coordinate: $0.coordinate) },
@@ -234,8 +234,46 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
                     self.mapView.setVisibleMapRect(MKMapRect(origin: origin, size: size), animated: false)
                     self.openViewer(at: first, among: photos, position: position)
                 }
+            },
+            closingTransitionSourceProvider: { [weak self] ocId in
+                self?.viewerTransitionSource(for: ocId)
             }
         )
+    }
+
+    /// The pin of a photo, or the group holding it, for the viewer to zoom out of and back into, as from
+    /// a cell in Media. nil when the pin is off the map or its photo has no saved preview: the viewer then fades.
+    private func viewerTransitionSource(for ocId: String) -> NCMediaViewerTransitionSource? {
+        guard let annotation = annotations.first(where: { $0.metadata.ocId == ocId }),
+              let window = mapView.window else {
+            return nil
+        }
+        // A photo inside a group keeps a hidden pin of its own: the group's pin is the one on screen.
+        var pin = mapView.view(for: annotation)
+        if pin?.isHidden ?? true {
+            pin = mapView.annotations.lazy
+                .compactMap { $0 as? MKClusterAnnotation }
+                .first { $0.memberAnnotations.contains { $0 === annotation } }
+                .flatMap { mapView.view(for: $0) }
+        }
+        guard let pin, !pin.isHidden, mapView.bounds.intersects(pin.convert(pin.bounds, to: mapView)) else {
+            return nil
+        }
+
+        let metadata = annotation.metadata
+        let utility = NCUtility()
+        let global = NCGlobal.shared
+        let image = [global.previewExt1024, global.previewExt512, global.previewExt256].lazy
+            .compactMap { utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: $0, userId: metadata.userId, urlBase: metadata.urlBase) }
+            .first
+        guard let image else {
+            return nil
+        }
+
+        // A circle on the marker's balloon, which grows into the photo.
+        let side = min(pin.bounds.width, pin.bounds.height)
+        let balloon = CGRect(x: pin.bounds.midX - side / 2, y: pin.bounds.minY, width: side, height: side)
+        return NCMediaViewerTransitionSource(image: image, sourceFrame: pin.convert(balloon, to: window), cornerRadius: side / 2)
     }
 
     // MARK: - MKMapViewDelegate
