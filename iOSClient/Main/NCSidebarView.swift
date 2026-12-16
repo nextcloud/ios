@@ -12,6 +12,7 @@ struct NCSidebarView: View {
     static let closeRequested = Notification.Name("NCSidebarCloseRequested")
     /// Opening from the column: posted as it widens past the column or narrows back into it, with "beyondRail".
     static let revealChanged = Notification.Name("NCSidebarRevealChanged")
+    private static let scrollTopID = "sidebarScrollTop"
     let account: String
     let controllerIdentifier: ObjectIdentifier
     /// Kept beside the content (the expanded column on a Duo opened flat) rather than over it:
@@ -297,6 +298,20 @@ struct NCSidebarView: View {
                         .padding(.bottom, 16)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
+                            ScrollViewReader { proxy in
+                                // Narrowing back into the column, which never scrolls: back at the top, its icons
+                                // reach the column's places instead of jumping there at the end.
+                                Color.clear
+                                    .frame(height: 0)
+                                    .id(Self.scrollTopID)
+                                    .onChange(of: hidesBeyondRail) { _, hides in
+                                        guard hides, isDocked else { return }
+                                        // Quicker than the narrowing, which starts a moment before it, so it is at the top first.
+                                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                                            proxy.scrollTo(Self.scrollTopID, anchor: .top)
+                                        }
+                                    }
+                            }
                             sectionTitle("_home_")
                             sidebarItem("_all_files_", systemImage: "folder", isSelected: selectedDestination == "sidebarFiles", action: openFiles)
                                 .accessibilityIdentifier("sidebarFiles")
