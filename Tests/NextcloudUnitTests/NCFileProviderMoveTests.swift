@@ -60,7 +60,10 @@ struct NCFileProviderMoveTests {
     }
 
     @Test("File moves reject encrypted items and encrypted destination folders")
-    func encryptedMovePermissions() async {
+    func encryptedMovePermissions() async throws {
+        // Realm writes are skipped during first-launch maintenance.
+        try #require(await NCAppStateManager.shared.waitForMaintenanceOffAsync())
+
         let account = UUID().uuidString
         let baseURL = "https://example.invalid"
         let home = NCUtilityFileSystem().getHomeServer(urlBase: baseURL, userId: "alice")
