@@ -228,6 +228,7 @@ struct NCShareView: View {
         Toggle(isOn: Binding(get: { model.showsFavoriteFolders }, set: { model.setShowsFavoriteFolders($0) })) {
             HStack(spacing: 4) {
                 Image(systemName: model.showsFavoriteFolders ? "star.fill" : "star")
+                    .accessibilityHidden(true)
                 Text(NSLocalizedString("_favorites_", comment: ""))
             }
             .cappedFont(.caption, maxDynamicType: .accessibility2)
