@@ -51,7 +51,6 @@
 "_overwrite_"               = "Overwrite";
 "_create_"                  = "Create";
 "_create_folder_"           = "Create folder";
-"_folder_name_tab_or_line_break_" = "Use spaces instead of tabs or line breaks in the folder name.";
 "_create_folder_e2ee_"      = "Create encrypted folder";
 "_close_"                   = "Close";
 "_sidebar_navigation_"      = "Open navigation";
@@ -676,6 +675,7 @@
 
 // MARK: File name validator
 "_file_name_validator_error_reserved_name_" = "\"%@\" is a forbidden name.";
+"_file_name_validator_error_invalid_character_" = "Name contains an invalid character.";
 "_file_name_new_extension_" = "Changing the extension might cause this file to open in a different application.";
 "_please_rename_file_" = "Please rename the file or folder.";
 "_hidden_file_name_warning_" = "Name will result in a hidden file.";

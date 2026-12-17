@@ -123,20 +123,16 @@ extension UIAlertController {
                     return
                 }
                 let folderName = text.trimmingCharacters(in: .whitespaces)
-                let hasTabOrLineBreak = text.contains { $0 == "\t" || $0.isNewline }
                 let isFileHidden = FileNameValidator.isFileHidden(text)
-                let textCheck = FileNameValidator.checkFileName(folderName, account: session.account, capabilities: capabilities)
+                let textCheck = FileNameValidator.checkFileName(text, account: session.account, capabilities: capabilities)
                 let alreadyExists = NCManageDatabase.shared.getMetadata(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND fileNameView == %@", session.account, serverUrl, folderName)) != nil
 
-                okAction.isEnabled = !text.isEmpty && !hasTabOrLineBreak && textCheck?.error == nil && alreadyExists == false
+                okAction.isEnabled = !text.isEmpty && textCheck?.error == nil && alreadyExists == false
 
                 var message = ""
                 var messageColor = UIColor.label
 
-                if hasTabOrLineBreak {
-                    message = NSLocalizedString("_folder_name_tab_or_line_break_", value: "Use spaces instead of tabs or line breaks in the folder name.", comment: "")
-                    messageColor = .red
-                } else if let errorMessage = textCheck?.error.localizedDescription {
+                if let errorMessage = textCheck?.error.localizedDescription {
                     message = errorMessage
                     messageColor = .red
                 } else if isFileHidden {
@@ -231,8 +227,7 @@ extension UIAlertController {
 
         let oldExtension = fileName.fileExtension
 
-        let text = alertController.textFields?.first?.text?.trimmingCharacters(in: .whitespaces) ?? ""
-        let textCheck = FileNameValidator.checkFileName(text, account: account, capabilities: capabilities)
+        let textCheck = FileNameValidator.checkFileName(fileName, account: account, capabilities: capabilities)
         var message = textCheck?.error.localizedDescription ?? ""
         var messageColor = UIColor.red
 
