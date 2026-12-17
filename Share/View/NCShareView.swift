@@ -166,13 +166,23 @@ struct NCShareView: View {
                         if !model.recentFolders.isEmpty {
                             folderListTitle("_share_recent_folders_")
                             ForEach(model.recentFolders) { folder in
-                                folderRow(folder, depth: nil)
+                                folderRow(folder, depth: nil, isRecent: true)
                             }
                         }
-                        folderListTitle("_share_all_folders_")
-                        ForEach(model.visibleFolderRows) { row in
-                            folderRow(row.folder, depth: row.depth)
-                                .id(row.folder.serverUrl)
+                        folderListTitle(model.isShowingFavoriteFolders ? "_share_favorite_folders_" : "_share_all_folders_") {
+                            if !model.favoriteFolders.isEmpty {
+                                favoritesToggle
+                            }
+                        }
+                        if model.isShowingFavoriteFolders {
+                            ForEach(model.favoriteFolders) { folder in
+                                folderRow(folder, depth: nil)
+                            }
+                        } else {
+                            ForEach(model.visibleFolderRows) { row in
+                                folderRow(row.folder, depth: row.depth)
+                                    .id(row.folder.serverUrl)
+                            }
                         }
                     }
                 }
@@ -197,17 +207,39 @@ struct NCShareView: View {
         .disabled(model.isSwitchingAccount)
     }
 
-    private func folderListTitle(_ key: String) -> some View {
-        Text(NSLocalizedString(key, comment: ""))
+    private func folderListTitle<Accessory: View>(_ key: String, @ViewBuilder accessory: () -> Accessory = { EmptyView() }) -> some View {
+        HStack {
+            Text(NSLocalizedString(key, comment: ""))
+                .cappedFont(.caption, maxDynamicType: .accessibility2)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            accessory()
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 2)
+        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+    }
+
+    /// Switches the folder list between the tree and the favorite folders.
+    private var favoritesToggle: some View {
+        Toggle(isOn: Binding(get: { model.showsFavoriteFolders }, set: { model.setShowsFavoriteFolders($0) })) {
+            HStack(spacing: 4) {
+                Image(systemName: model.showsFavoriteFolders ? "star.fill" : "star")
+                    .accessibilityHidden(true)
+                Text(NSLocalizedString("_favorites_", comment: ""))
+            }
             .cappedFont(.caption, maxDynamicType: .accessibility2)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 8)
-            .padding(.bottom, 2)
-            .accessibilityAddTraits(.isHeader)
-            .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+            .foregroundStyle(Color(uiColor: NCBrandColor.shared.yellowFavorite))
+        }
+        .toggleStyle(.button)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .tint(Color(uiColor: NCBrandColor.shared.yellowFavorite))
+        .disabled(!model.canUseFolderBrowser)
     }
 
     private var createFolderHeader: some View {
@@ -230,11 +262,11 @@ struct NCShareView: View {
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
     }
 
-    private func folderRow(_ folder: NCShareFolderItem, depth: Int?) -> some View {
-        let fromRecents = depth == nil
-        let isSelected = model.selectedFolder?.serverUrl == folder.serverUrl && model.isRecentFolderSelected == fromRecents
+    /// depth is nil for the flat recent and favorite lists, which show the path under the name.
+    private func folderRow(_ folder: NCShareFolderItem, depth: Int?, isRecent: Bool = false) -> some View {
+        let isSelected = model.selectedFolder?.serverUrl == folder.serverUrl && model.isRecentFolderSelected == isRecent
         let isPending = model.pendingFolderSelection?.serverUrl == folder.serverUrl &&
-            model.pendingFolderSelection?.fromRecents == fromRecents
+            model.pendingFolderSelection?.fromRecents == isRecent
         let highlightOpacity: Double = isSelected ? 0.1 : (isPending ? 0.05 : 0)
         return HStack(spacing: 4) {
             if let depth {
@@ -250,14 +282,16 @@ struct NCShareView: View {
                     model.expandedFolderURLs.contains(folder.serverUrl) ? "_share_collapse_folder_" : "_share_expand_folder_", comment: ""), folder.name))
                 .padding(.leading, CGFloat(min(depth, 8)) * 16)
             } else {
+                // Favorite rows keep the space so their folders line up with the recents.
                 Image(systemName: "clock")
                     .cappedFont(.subheadline, maxDynamicType: .accessibility2)
                     .foregroundStyle(.secondary)
+                    .opacity(isRecent ? 1 : 0)
                     .frame(width: 50, height: 50)
                     .accessibilityHidden(true)
             }
             Button {
-                model.selectFolder(folder, fromRecents: fromRecents)
+                model.selectFolder(folder, fromRecents: isRecent)
             } label: {
                 HStack(spacing: 8) {
                     if let image = folder.image {
@@ -399,7 +433,7 @@ struct NCShareView: View {
     }
 
     private var uploadButton: some View {
-        NCShareUploadButton(fileCount: model.fileNames.count, isPreparing: model.isPreparingUpload, action: model.upload)
+        NCShareUploadButton(fileCount: model.fileNames.count, isPreparing: model.isPreparingUpload, folderName: model.selectedFolder?.name, action: model.upload)
             .disabled(!model.canUpload)
     }
 
