@@ -25,6 +25,8 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
     private var hasFetchedLatestPhotos = false
     /// Once the user pans, zooms or taps a group, the map stays where they put it.
     private var userMovedMap = false
+    /// A tapped photo whose preview is still downloading: further taps wait for it.
+    private var isDownloadingPreview = false
 
     init(controller: NCMainTabBarController) {
         self.controller = controller
@@ -205,7 +207,28 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
 
     /// Opens the photos of one pin. The viewer's own map keeps every photo of this map, starting from
     /// `position`, so that the user reaches another pin from there: its photos then replace the viewer's.
+    /// A photo with no saved preview gets one first: the viewer then zooms out of the pin and shows the
+    /// photo at once, instead of fading in to an empty page while it downloads the preview itself.
     private func openViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation], position: (center: MKMapPoint, scale: Double)) {
+        guard !isDownloadingPreview else { return }
+        let metadata = annotation.metadata
+        guard savedPreview(of: metadata) == nil else {
+            presentViewer(at: annotation, among: photos, position: position)
+            return
+        }
+        isDownloadingPreview = true
+        Task { @MainActor [weak self] in
+            let result = await NextcloudKit.shared.downloadPreviewAsync(fileId: metadata.fileId, etag: metadata.etag, account: metadata.account)
+            if result.error == .success, let data = result.responseData?.data {
+                NCUtility().createImageFileFrom(data: data, metadata: metadata)
+            }
+            guard let self else { return }
+            self.isDownloadingPreview = false
+            self.presentViewer(at: annotation, among: photos, position: position)
+        }
+    }
+
+    private func presentViewer(at annotation: PhotoMapAnnotation, among photos: [PhotoMapAnnotation], position: (center: MKMapPoint, scale: Double)) {
         guard let controller else { return }
         let model = NCMediaViewerModel(
             currentMetadata: annotation.metadata,
@@ -256,17 +279,8 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
                 .first { $0.memberAnnotations.contains { $0 === annotation } }
                 .flatMap { mapView.view(for: $0) }
         }
-        guard let pin, !pin.isHidden, mapView.bounds.intersects(pin.convert(pin.bounds, to: mapView)) else {
-            return nil
-        }
-
-        let metadata = annotation.metadata
-        let utility = NCUtility()
-        let global = NCGlobal.shared
-        let image = [global.previewExt1024, global.previewExt512, global.previewExt256].lazy
-            .compactMap { utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: $0, userId: metadata.userId, urlBase: metadata.urlBase) }
-            .first
-        guard let image else {
+        guard let pin, !pin.isHidden, mapView.bounds.intersects(pin.convert(pin.bounds, to: mapView)),
+              let image = savedPreview(of: annotation.metadata) else {
             return nil
         }
 
@@ -274,6 +288,14 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         let side = min(pin.bounds.width, pin.bounds.height)
         let balloon = CGRect(x: pin.bounds.midX - side / 2, y: pin.bounds.minY, width: side, height: side)
         return NCMediaViewerTransitionSource(image: image, sourceFrame: pin.convert(balloon, to: window), cornerRadius: side / 2)
+    }
+
+    private func savedPreview(of metadata: tableMetadata) -> UIImage? {
+        let utility = NCUtility()
+        let global = NCGlobal.shared
+        return [global.previewExt1024, global.previewExt512, global.previewExt256].lazy
+            .compactMap { utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: $0, userId: metadata.userId, urlBase: metadata.urlBase) }
+            .first
     }
 
     // MARK: - MKMapViewDelegate
