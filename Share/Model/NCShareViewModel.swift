@@ -19,6 +19,8 @@ final class NCShareViewModel: NSObject, ObservableObject {
 
     @Published var rootFolder: NCShareFolderItem?
     @Published var recentFolders: [NCShareFolderItem] = []
+    @Published var favoriteFolders: [NCShareFolderItem] = []
+    @Published var showsFavoriteFolders = false
     @Published var selectedFolder: NCShareFolderItem?
     @Published var isRecentFolderSelected = false
     @Published var pendingFolderSelection: (serverUrl: String, fromRecents: Bool)?
@@ -406,6 +408,8 @@ final class NCShareViewModel: NSObject, ObservableObject {
                           self.isAuthenticated else { return }
                     self.selectedFolder = created
                     self.isRecentFolderSelected = false
+                    // The new folder is shown in the tree; the saved preference is unchanged.
+                    self.showsFavoriteFolders = false
                     self.expandedFolderURLs.insert(created.serverUrl)
                     self.requestFolderChildren(created)
                     self.folderScrollTarget = created.serverUrl
@@ -551,6 +555,7 @@ extension NCShareViewModel {
         model.expandedFolderURLs = [home, documents.serverUrl]
         model.loadedFolderURLs = [home, documents.serverUrl]
         model.recentFolders = [documents, photos]
+        model.favoriteFolders = [documents]
         model.fileNames = ["Report.pdf", "Photo.jpg", "Notes.txt"]
         model.accounts = [
             NCShareAccountItem(id: "personal", name: "Personal", user: "marino", serverUrl: "https://cloud.example.com", isSelected: true),
