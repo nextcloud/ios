@@ -5,6 +5,7 @@
 import SwiftUI
 import NextcloudKit
 import UIKit
+import MapKit
 
 /// Media viewer flow legend.
 ///
@@ -129,8 +130,15 @@ final class NCMediaViewerPresenter: NSObject {
     private var isDismissing = false
     private var isCurrentImageZoomed = false
 
+    /// The photo the viewer zoomed out of, kept over the viewer until its page draws the photo itself:
+    /// the page loads it after the zoom has started, and on a slow device it is not ready when the zoom ends.
+    private weak var openingImageView: UIImageView?
+    private var shownImageOcIds: Set<String> = []
+    private let openingImageTimeout: TimeInterval = 1
+
     private override init() {
         super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(imageShown(_:)), name: .ncMediaViewerImageShown, object: nil)
     }
 
     // MARK: - Presentation
@@ -141,6 +149,9 @@ final class NCMediaViewerPresenter: NSObject {
         viewerTransitionSource: NCMediaViewerTransitionSource?,
         from sourceView: UIView? = nil,
         contextMenuController: NCMainTabBarController? = nil,
+        mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = [],
+        mapInitialPosition: (center: MKMapPoint, scale: Double)? = nil,
+        onSelectOtherMapPins: ((_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void)? = nil,
         closingTransitionSourceProvider: ((_ ocId: String) -> NCMediaViewerTransitionSource?)? = nil
     ) {
         guard let window = sourceView?.window ?? activeWindow() else {
@@ -149,6 +160,7 @@ final class NCMediaViewerPresenter: NSObject {
 
         dismiss(animated: false)
 
+        shownImageOcIds = []
         currentViewerTransitionSource = viewerTransitionSource
         currentModel = model
         self.closingTransitionSourceProvider = closingTransitionSourceProvider
@@ -159,6 +171,9 @@ final class NCMediaViewerPresenter: NSObject {
         let hostingController = NCMediaViewerHostingController(
             model: model,
             contextMenuController: contextMenuController,
+            mapPins: mapPins,
+            mapInitialPosition: mapInitialPosition,
+            onSelectOtherMapPins: onSelectOtherMapPins,
             onZoomChanged: { [weak self] isZoomed in
                 self?.isCurrentImageZoomed = isZoomed
             },
@@ -217,6 +232,7 @@ final class NCMediaViewerPresenter: NSObject {
         }
 
         isDismissing = true
+        openingImageView?.removeFromSuperview()
         currentModel?.cancelAllDownloads()
         removeDismissPanGesture()
 
@@ -383,10 +399,44 @@ final class NCMediaViewerPresenter: NSObject {
             dimView.alpha = 1
             imageView.frame = destinationFrame
             imageView.layer.cornerRadius = 0
-        } completion: { _ in
+        } completion: { [weak self] _ in
             viewerView.alpha = 1
-            imageView.removeFromSuperview()
             dimView.removeFromSuperview()
+            guard let self, !self.isDismissing, self.isWaitingForPageImage else {
+                imageView.removeFromSuperview()
+                return
+            }
+            self.openingImageView = imageView
+            DispatchQueue.main.asyncAfter(deadline: .now() + self.openingImageTimeout) { [weak self, weak imageView] in
+                guard let self, let imageView, self.openingImageView === imageView else { return }
+                self.removeOpeningImage()
+            }
+        }
+    }
+
+    /// True while the photo the viewer opened on has not been drawn by its page yet. Other media keep their own cover.
+    private var isWaitingForPageImage: Bool {
+        guard let ocId = currentModel?.selectedOcId, !shownImageOcIds.contains(ocId) else { return false }
+        guard let classFile = currentModel?.selectedMetadata?.classFile else { return true }
+        return classFile == NKTypeClassFile.image.rawValue
+    }
+
+    @objc private func imageShown(_ notification: Notification) {
+        guard let ocId = notification.object as? String else { return }
+        shownImageOcIds.insert(ocId)
+        if ocId == currentModel?.selectedOcId {
+            removeOpeningImage()
+        }
+    }
+
+    /// Fades the zoomed photo out over the page, which now shows the same photo below it.
+    private func removeOpeningImage() {
+        guard let imageView = openingImageView else { return }
+        openingImageView = nil
+        UIView.animate(withDuration: 0.15) {
+            imageView.alpha = 0
+        } completion: { _ in
+            imageView.removeFromSuperview()
         }
     }
 

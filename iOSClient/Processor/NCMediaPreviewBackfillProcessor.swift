@@ -83,8 +83,7 @@ final class NCMediaPreviewBackfillProcessor {
         let mediaPredicate = NCMedia.getMediaPredicate(
             session: session,
             mediaPath: account.mediaPath,
-            showOnlyImages: false,
-            showOnlyVideos: false)
+            filter: .all)
         guard let metadatasMedia = await database.getMetadatasAsync(predicate: mediaPredicate, sortedByKeyPath: "date", ascending: false) else {
             return .skippedNoPreviews(account: account.account)
         }

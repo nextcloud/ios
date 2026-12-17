@@ -15,18 +15,20 @@ class NCContextMenuPlus: NSObject {
         let sortOrder: Int
     }
 
-    let menuPlusButton: UIButton?
     private weak var navigationController: NCMainNavigationController?
     private weak var menuFiles: NCFiles?
     private var menuSignature: String?
     private var creationID = UUID()
+    /// The latest (+) menu, read each time the button's menu opens.
+    private var plusMenu: UIMenu?
+    /// One (+) button per folder screen: a bar button item belongs to a single navigation item.
+    private let plusItems = NSMapTable<UINavigationItem, UIBarButtonItem>.weakToStrongObjects()
 
     internal var windowScene: UIWindowScene? {
         SceneManager.shared.getWindowScene(controller: navigationController?.controller)
     }
 
-    init(menuPlusButton: UIButton?, navigationController: NCMainNavigationController) {
-        self.menuPlusButton = menuPlusButton
+    init(navigationController: NCMainNavigationController) {
         self.navigationController = navigationController
     }
 
@@ -47,7 +49,6 @@ class NCContextMenuPlus: NSObject {
         guard let navigationController,
               let controller = navigationController.controller,
               let files = navigationController.topViewController as? NCFiles,
-              let menuPlusButton,
               controller.account == session.account else {
             return
         }
@@ -513,14 +514,11 @@ class NCContextMenuPlus: NSObject {
         }
         plusMenuElements.append(contentsOf: [menuUpload, menuCapture])
 
-        let plusMenu = UIMenu(children: Array(plusMenuElements.reversed()))
-
-        if menuPlusButton.menu == nil || menuChanged {
-            menuPlusButton.menu = plusMenu
-            menuPlusButton.showsMenuAsPrimaryAction = true
+        if plusMenu == nil || menuChanged {
+            plusMenu = UIMenu(children: plusMenuElements)
         }
         menuFiles = files
-        updatePlusButtonVisibility(animation: false)
+        updatePlusButtonVisibility()
     }
 
     private func makeFolderMenu(elements: [UIMenuElement]) -> UIMenu {
@@ -664,73 +662,62 @@ class NCContextMenuPlus: NSObject {
         return NextcloudKit.shared.isNetworkReachable()
     }
 
-    func updatePlusButtonVisibility(for viewController: UIViewController? = nil, animation: Bool = true) {
-        guard let menuPlusButton else {
-            return
+    /// Returns the (+) button of a folder screen, creating it on first use.
+    ///
+    /// The item is installed once with a deferred menu that reads `plusMenu` when it opens,
+    /// so rebuilding the menu never closes it while the user has it open.
+    private func filesPlusItem(for files: NCFiles) -> UIBarButtonItem {
+        let navigationItem = files.navigationItem
+        if let item = plusItems.object(forKey: navigationItem) {
+            return item
         }
-        let files = (viewController ?? navigationController?.topViewController) as? NCFiles
-        let wasVisible = menuPlusButton.isEnabled
-        let isMenuReady = files === menuFiles && menuPlusButton.menu != nil
-        let isVisible = if let files, wasVisible || isMenuReady {
-            !files.isEditMode && !files.isSearchingMode && canUsePlusButton(in: files)
-        } else {
-            false
-        }
-        menuPlusButton.isEnabled = isVisible
-        if isVisible, let files {
-            // Keep the button in place while preparing the menu for the new folder.
-            if !isMenuReady {
-                menuPlusButton.menu = nil
-            }
-            menuPlusButton.setPlusButtonColor(NCBrandColor.shared.getElement(account: files.session.account))
-        }
-
-        let tx = 200.0
-        if !isVisible {
-            if menuPlusButton.transform.tx == tx {
-                menuPlusButton.alpha = 0
+        // The menu's actions capture the folder they were built for: show them only in that folder.
+        let deferredMenu = UIDeferredMenuElement.uncached { [weak self, weak files] completion in
+            guard let self, let files, self.menuFiles === files else {
+                completion([])
                 return
             }
-            if animation {
-                UIView.animate(withDuration: 0.5, delay: 0.0, options: [], animations: {
-                    menuPlusButton.transform = CGAffineTransform(translationX: tx, y: 0)
-                    menuPlusButton.alpha = 0
-                })
-            } else {
-                menuPlusButton.transform = CGAffineTransform(translationX: tx, y: 0)
-                menuPlusButton.alpha = 0
-            }
-        } else {
-            if menuPlusButton.transform.tx == 0.0 {
-                if !wasVisible || viewController != nil {
-                    menuPlusButton.alpha = 1
-                }
-                return
-            }
-            if animation {
-                UIView.animate(withDuration: 0.5, delay: 0.3, options: [], animations: {
-                    menuPlusButton.transform = .identity
-                    menuPlusButton.alpha = 1
-                })
-            } else {
-                menuPlusButton.transform = .identity
-                menuPlusButton.alpha = 1
-            }
+            completion(self.plusMenu?.children ?? [])
         }
+        let item = UIBarButtonItem(image: UIImage(systemName: "plus"), menu: UIMenu(children: [deferredMenu]))
+        if #available(iOS 26.0, *) {
+            item.style = .prominent
+        }
+        if #available(iOS 27.0, *) {
+            item.visibilityPriority = .high
+        }
+        item.accessibilityLabel = NSLocalizedString("_add_", comment: "")
+        item.isHidden = true
+        plusItems.setObject(item, forKey: navigationItem)
+        return item
     }
 
-    @MainActor
-    func resetPlusButtonAlpha(animated: Bool = true) {
-        guard let menuPlusButton, menuPlusButton.isEnabled else {
+    /// The (+) button of a folder screen, or `nil` for any other screen.
+    func plusItem(for viewController: UIViewController) -> UIBarButtonItem? {
+        guard let files = viewController as? NCFiles else {
+            return nil
+        }
+        return filesPlusItem(for: files)
+    }
+
+    /// Clears the menu, so the (+) button shows nothing until it is rebuilt for a new account.
+    func resetMenu() {
+        plusMenu = nil
+        menuFiles = nil
+    }
+
+    func updatePlusButtonVisibility(for viewController: UIViewController? = nil) {
+        guard let files = (viewController ?? navigationController?.topViewController) as? NCFiles else {
             return
         }
-        let update = {
-            menuPlusButton.alpha = 1.0
+        let item = filesPlusItem(for: files)
+        let isMenuReady = files === menuFiles && plusMenu != nil
+        let isVisible = (!item.isHidden || isMenuReady) && !files.isEditMode && !files.isSearchingMode && canUsePlusButton(in: files)
+        if isVisible {
+            item.tintColor = NCBrandColor.shared.getElement(account: files.session.account)
         }
-        if animated {
-            UIView.animate(withDuration: 0.3, animations: update)
-        } else {
-            update()
+        if item.isHidden == isVisible {
+            item.isHidden = !isVisible
         }
     }
 }

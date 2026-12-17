@@ -543,7 +543,7 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
                 try fileManager.removeItem(atPath: fullPath)
             }
         } catch {
-            print(error)
+            nkLog(error: "Unable to empty the Documents directory: \(error)")
         }
     }
 
@@ -696,6 +696,19 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
         let formatter: ByteCountFormatter = ByteCountFormatter()
         formatter.countStyle = .binary
         return formatter.string(fromByteCount: bytes)
+    }
+
+    /// Returns the disk space taken by the files that Clear cache removes.
+    func cacheSizeAsync() async -> Int64 {
+        let directories = [getDirectoryProviderStorage(), directoryScan, directoryUserData, directoryDocuments, NSTemporaryDirectory()]
+        var size: Int64 = 0
+        for directory in directories {
+            let urls = await enumerateFilesAsync(at: URL(fileURLWithPath: directory), includingPropertiesForKeys: [.totalFileAllocatedSizeKey])
+            for url in urls {
+                size += Int64((try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0)
+            }
+        }
+        return size
     }
 
     private func enumerateFilesAsync(at url: URL, includingPropertiesForKeys keys: [URLResourceKey]? = nil) async -> [URL] {

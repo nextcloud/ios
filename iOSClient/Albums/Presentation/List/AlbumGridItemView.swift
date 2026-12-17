@@ -86,6 +86,14 @@ struct AlbumGridItemView: View {
 
     @MainActor
     private func coverPhoto() async -> AlbumPhoto? {
+        // A place can hold many photos: read only its last one instead of the whole list,
+        // and fall back to the photos saved when it was last opened.
+        if album.collection == .places {
+            if let metadata = await AlbumsManager.shared.lastPhoto(of: album), metadata.hasPreview {
+                return AlbumPhoto(metadata: metadata)
+            }
+            return NCManageDatabase.shared.getAlbumPhotos(album: album)?.first(where: \.hasPreview).map { AlbumPhoto(metadata: $0) }
+        }
         let cached = NCManageDatabase.shared.getAlbumPhotos(album: album)
         let cachedPhotos = cached?.map { AlbumPhoto(metadata: $0) }
         let cacheIsCurrent: Bool
@@ -97,7 +105,11 @@ struct AlbumGridItemView: View {
         let photos: [AlbumPhoto]
         if let cachedPhotos, cacheIsCurrent {
             photos = cachedPhotos
+        } else if let metadata = await AlbumsManager.shared.lastPhoto(of: album), metadata.hasPreview {
+            // The cached photos are out of date: the last photo is enough for the cover.
+            return AlbumPhoto(metadata: metadata)
         } else {
+            // Another user's photo in a shared album cannot be read on its own: list the album.
             photos = (try? await AlbumsManager.shared.refreshAlbumPhotos(album)) ?? cachedPhotos ?? []
         }
 

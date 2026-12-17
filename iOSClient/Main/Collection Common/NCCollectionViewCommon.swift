@@ -106,14 +106,11 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     internal var emptyDataPortaitOffset: CGFloat = 0
     internal var emptyDataLandscapeOffset: CGFloat = -20
 
-    internal var lastScale: CGFloat = 1.0
-    internal var currentScale: CGFloat = 1.0
+    internal let columnsPinchTransition = NCColumnsPinchTransition()
     internal var maxColumns: Int {
         max(1, Int(collectionView.bounds.width / 55))
     }
-    internal var transitionColumns = false
     internal var numberOfColumns: Int = 0
-    internal var lastNumberOfColumns: Int = 0
 
     internal let heightHeaderRecommendations: CGFloat = 160
     internal let heightHeaderSection: CGFloat = 30
@@ -257,11 +254,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
                 // Stop the refresh control after data is loaded
                 self.refreshControl.endRefreshing()
-
-                // Wait 1.5 seconds before resetting the button alpha
-                try? await Task.sleep(for: .seconds(1.5))
-                // (+)
-                self.mainNavigationController?.menuPlus?.resetPlusButtonAlpha()
             }
         }
 
@@ -372,7 +364,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        NotificationCenter.default.addObserver(self, selector: #selector(applicationWillResignActive(_:)), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(closeRichWorkspaceWebView), name: NSNotification.Name(rawValue: global.notificationCenterCloseRichWorkspaceWebView), object: nil)
     }
 
@@ -413,7 +404,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
             await NCNetworking.shared.transferDispatcher.removeDelegate(self)
         }
 
-        NotificationCenter.default.removeObserver(self, name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: NSNotification.Name(rawValue: global.notificationCenterCloseRichWorkspaceWebView), object: nil)
     }
 
@@ -443,11 +433,6 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
     }
 
     // MARK: - NotificationCenter
-
-    @objc func applicationWillResignActive(_ notification: NSNotification) {
-        // (+)
-        self.mainNavigationController?.menuPlus?.resetPlusButtonAlpha()
-    }
 
     @objc func closeRichWorkspaceWebView() {
         Task {
@@ -690,7 +675,18 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
 
     @MainActor
     func reloadDataSource() async {
-        if !isSearchingMode {
+        if isSearchingMode {
+            // Search results are not searched again: show their local changes (favorite, rename,
+            // pending delete) from the database and sort them with the current options.
+            let searchDataSource = dataSource
+            let ocIds = searchDataSource.getMetadatas().map(\.ocId)
+            let current = await database.getMetadatasAsync(predicate: NSPredicate(format: "ocId IN %@", ocIds)) ?? []
+            // A search that ended meanwhile has its own, newer results.
+            if isSearchingMode, dataSource === searchDataSource {
+                dataSource.update(with: current)
+                dataSource.sortAgain(layoutForView: layoutForView, account: session.account)
+            }
+        } else {
             Task.detached {
                 if await self.isRecommendationActived() {
                     await self.networking.createRecommendations(session: self.session, serverUrl: self.serverUrl, collectionView: self.collectionView)
@@ -973,8 +969,14 @@ extension NCCollectionViewCommon: NCTransferDelegate {
     func transferReloadDataSource(serverUrl: String?, requestData: Bool, status: Int?) {
         Task {
             if self.isSearchingMode {
-                await self.debouncerNetworkSearch.call {
-                    await self.search()
+                if requestData {
+                    await self.debouncerNetworkSearch.call {
+                        await self.search()
+                    }
+                } else {
+                    await self.debouncerReloadDataSource.call {
+                        await self.reloadDataSource()
+                    }
                 }
                 return
             }

@@ -32,7 +32,8 @@ extension NCMedia {
         }
     }
 
-    func setTitleDate() {
+    /// Tells VoiceOver, on the date button, which dates are on screen.
+    func updateVisibleDateRange() {
         let visibleIndexPaths = collectionView.indexPathsForVisibleItems
 
         guard let firstIndexPath = visibleIndexPaths.min(),
@@ -272,20 +273,17 @@ extension NCMedia: NCMediaSelectTabBarDelegate {
             return
         }
 
+        // The shared delete also removes a Live Photo's video, the downloaded copy and the cached metadata.
         let deleteError: NKError
         if metadata.isDirectoryE2EE {
             deleteError = await NCNetworkingE2EEDelete().delete(metadata: metadata)
         } else {
-            let result = await NextcloudKit.shared.deleteFileOrFolderAsync(serverUrlFileName: metadata.serverUrlFileName, account: metadata.account)
-
-            deleteError = result.error
+            deleteError = await NCNetworking.shared.deleteFileOrFolder(metadata: metadata)
         }
 
         guard deleteError == .success || deleteError.errorCode == self.global.errorResourceNotFound else {
             return
         }
-
-        await self.database.deleteMetadataAsync(id: ocId)
 
         await MainActor.run {
             self.dataSource.removeCompactMetadata([ocId])

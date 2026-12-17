@@ -47,6 +47,20 @@ struct NCAlbumsPersistenceTests {
         #expect(other.metadatas(in: realm).isEmpty)
     }
 
+    @Test("A shared album keeps its owner, so its name and collection survive a reload")
+    func sharedAlbumCollaborators() {
+        let owner = NKPhotoAlbumCollaborator(id: "alice", label: "Alice A.", kind: .group)
+        let shared = NKPhotoAlbum(account: "account",
+                                  href: "/remote.php/dav/photos/bob/sharedalbums/Holiday%20(alice)/",
+                                  collaboratorList: [owner])
+        let reloaded = TableAlbum(album: shared).album
+        #expect(reloaded.collaboratorList == [owner])
+        #expect(reloaded.isShared)
+        #expect(reloaded.collection == .sharedAlbums)
+        #expect(reloaded.displayName == "Holiday")
+        #expect(TableAlbum(album: NKPhotoAlbum(account: "account", href: "/albums/Holiday/")).album.collaboratorList.isEmpty)
+    }
+
     @Test("Account cleanup deletes only its albums, leaving files and other accounts intact")
     func accountIsolation() throws {
         let realm = try Realm(configuration: configuration())
@@ -121,5 +135,20 @@ struct NCAlbumsPersistenceTests {
             #expect(entry.photosLoaded)
             #expect(entry.photos.isEmpty)
         }
+    }
+
+    @Test("Saved photos are current only with the album's count and last photo")
+    func savedPhotosMatchTheAlbum() {
+        let photo = makePhoto()
+        let place = "/places/Sandrigo/"
+
+        #expect(AlbumDetailsViewModel.photos([photo], match: NKPhotoAlbum(account: "account", href: place, lastPhotoId: "42", itemCount: 1)))
+        // A new photo: one more, and it is the last one.
+        #expect(!AlbumDetailsViewModel.photos([photo], match: NKPhotoAlbum(account: "account", href: place, lastPhotoId: "43", itemCount: 2)))
+        // Same count, but another photo became the last.
+        #expect(!AlbumDetailsViewModel.photos([photo], match: NKPhotoAlbum(account: "account", href: place, lastPhotoId: "43", itemCount: 1)))
+        // Unknown count: read it again.
+        #expect(!AlbumDetailsViewModel.photos([photo], match: NKPhotoAlbum(account: "account", href: place)))
+        #expect(AlbumDetailsViewModel.photos([], match: NKPhotoAlbum(account: "account", href: place, itemCount: 0)))
     }
 }

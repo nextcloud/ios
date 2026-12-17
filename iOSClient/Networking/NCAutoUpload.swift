@@ -180,6 +180,8 @@ class NCAutoUpload: NSObject {
             }
 
             metadata.creationDate = (asset.creationDate ?? Date()) as NSDate
+            // The Media timeline sorts by capture date: start from the asset's until the server sends its own.
+            metadata.datePhotosOriginal = metadata.creationDate
             metadata.date = (asset.modificationDate ?? Date()) as NSDate
             metadata.assetLocalIdentifier = asset.localIdentifier
             metadata.autoUploadServerUrlBase = autoUploadServerUrlBase

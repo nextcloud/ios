@@ -4,10 +4,10 @@
 name: Build additional targets
 
 on:
-  push:
-    branches:
-      - master
-      - develop
+  # Same triggers as xcode.yml: pull requests, plus a nightly run on master instead of every push.
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
   pull_request:
     types: [synchronize, opened, reopened, ready_for_review]
     branches:

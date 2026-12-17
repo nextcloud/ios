@@ -11,6 +11,9 @@ final class NCImageCache: @unchecked Sendable {
     private let utility = NCUtility()
     private let cache = NSCache<NSString, UIImage>()
     private let maximumCachedImages = 510
+    /// Memory the cached images may take, whatever their size: a quarter of a gigabyte,
+    /// or less on devices with little memory.
+    private let maximumCachedBytes = Int(min(ProcessInfo.processInfo.physicalMemory / 16, 256 * 1024 * 1024))
 
     private lazy var mediaWindowCache = MediaWindowCache(
         maximumCachedImages: maximumCachedImages,
@@ -27,6 +30,7 @@ final class NCImageCache: @unchecked Sendable {
 
     private init() {
         cache.countLimit = maximumCachedImages
+        cache.totalCostLimit = maximumCachedBytes
 
         NotificationCenter.default.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification,
@@ -50,15 +54,40 @@ final class NCImageCache: @unchecked Sendable {
     }
 
     func addImageCache(ocId: String, etag: String, image: UIImage, ext: String) {
-        cache.setObject(image, forKey: cacheKey(ocId: ocId, etag: etag, ext: ext))
+        cache.setObject(image, forKey: cacheKey(ocId: ocId, etag: etag, ext: ext), cost: memoryCost(of: image))
     }
 
     func addImageCache(image: UIImage, key: String) {
-        cache.setObject(image, forKey: key as NSString)
+        cache.setObject(image, forKey: key as NSString, cost: memoryCost(of: image))
     }
 
     func getImageCache(ocId: String, etag: String, ext: String) -> UIImage? {
         cache.object(forKey: cacheKey(ocId: ocId, etag: etag, ext: ext))
+    }
+
+    /// A cached preview of another size, to show while the one of size `ext` loads,
+    /// for example right after the number of columns changes. Bigger sizes come first, as they stay sharp.
+    func getImageCacheOfOtherSize(ocId: String, etag: String, ext: String) -> UIImage? {
+        let sizes = [NCGlobal.shared.previewExt256, NCGlobal.shared.previewExt512, NCGlobal.shared.previewExt1024]
+        guard let index = sizes.firstIndex(of: ext) else {
+            return nil
+        }
+        let otherSizes = sizes[(index + 1)...] + sizes[..<index].reversed()
+
+        for otherExt in otherSizes {
+            if let image = getImageCache(ocId: ocId, etag: etag, ext: otherExt) {
+                return image
+            }
+        }
+        return nil
+    }
+
+    /// Bytes the decoded image takes in memory.
+    private func memoryCost(of image: UIImage) -> Int {
+        if let cgImage = image.cgImage {
+            return cgImage.bytesPerRow * cgImage.height
+        }
+        return Int(image.size.width * image.scale * image.size.height * image.scale * 4)
     }
 
     func getImageCache(key: String) -> UIImage? {
@@ -185,7 +214,6 @@ private actor MediaWindowCache {
     private var lastCacheCenterIndex: Int?
     private var lastCacheExtension: String?
     private var cacheWindowTask: Task<Void, Never>?
-    private var missingImageCacheKeys: Set<String> = []
 
     private var cacheWindowRadius: Int {
         maximumCachedImages / 2
@@ -208,7 +236,6 @@ private actor MediaWindowCache {
         cacheWindowTask = nil
         lastCacheCenterIndex = nil
         lastCacheExtension = nil
-        missingImageCacheKeys.removeAll()
     }
 
     func update(
@@ -247,92 +274,38 @@ private actor MediaWindowCache {
     }
 
     private func load(imageCacheWindowItems: [NCImageCache.ImageCacheWindowItem], centerIndex: Int, ext: String, session: NCSession.Session) async {
-        let itemCount = imageCacheWindowItems.count
         guard imageCacheWindowItems.indices.contains(centerIndex) else {
             return
         }
         let lowerBound = max(0, centerIndex - cacheWindowRadius)
-        let upperBound = min(
-            itemCount,
-            centerIndex + cacheWindowRadius + 1
-        )
-        let items = Array(imageCacheWindowItems[lowerBound..<upperBound])
+        let upperBound = min(imageCacheWindowItems.count, centerIndex + cacheWindowRadius + 1)
+        // From the center outwards: after a jump, the items on screen load first.
+        let indices = (lowerBound..<upperBound).sorted { abs($0 - centerIndex) < abs($1 - centerIndex) }
         let userId = session.userId
         let urlBase = session.urlBase
 
-        var cacheHits = 0
-        var diskReads = 0
-        var knownMissingImages = 0
-        var newMissingImages = 0
-        var loadedImages = 0
-
-        print(
-            "[MEDIA CACHE] START center: \(centerIndex) " +
-            "range: \(lowerBound)..<\(upperBound) " +
-            "items: \(items.count) ext: \(ext)"
-        )
-
-        for item in items {
+        for index in indices {
             guard !Task.isCancelled else {
-                print(
-                    "[MEDIA CACHE] CANCELLED center: \(centerIndex) " +
-                    "hits: \(cacheHits) diskReads: \(diskReads) " +
-                    "knownMissing: \(knownMissingImages) " +
-                    "newMissing: \(newMissingImages) loaded: \(loadedImages)"
-                )
                 return
             }
-
-            let key = imageCacheKey(ocId: item.ocId, etag: item.etag, ext: ext)
-
-            if missingImageCacheKeys.contains(key) {
-                knownMissingImages += 1
-                continue
-            }
-
+            let item = imageCacheWindowItems[index]
             if imageCache.getImageCache(ocId: item.ocId, etag: item.etag, ext: ext) != nil {
-                cacheHits += 1
                 continue
             }
-
-            diskReads += 1
-
+            // A preview not on disk yet is tried again next time: the cell may have downloaded it since.
             let image = await Task.detached(priority: .utility) {
                 autoreleasepool {
-                    NCUtility().getImage(ocId: item.ocId, etag: item.etag, ext: ext, userId: userId, urlBase: urlBase)
+                    // Decode here, not on the main thread when the cell first draws it.
+                    let image = NCUtility().getImage(ocId: item.ocId, etag: item.etag, ext: ext, userId: userId, urlBase: urlBase)
+                    return image?.preparingForDisplay() ?? image
                 }
             }.value
-
             guard !Task.isCancelled else {
-                print(
-                    "[MEDIA CACHE] CANCELLED center: \(centerIndex) " +
-                    "hits: \(cacheHits) diskReads: \(diskReads) " +
-                    "knownMissing: \(knownMissingImages) " +
-                    "newMissing: \(newMissingImages) loaded: \(loadedImages)"
-                )
                 return
             }
-
-            guard let image else {
-                missingImageCacheKeys.insert(key)
-                newMissingImages += 1
-                continue
+            if let image {
+                imageCache.addImageCache(ocId: item.ocId, etag: item.etag, image: image, ext: ext)
             }
-
-            imageCache.addImageCache(ocId: item.ocId, etag: item.etag, image: image, ext: ext)
-
-            loadedImages += 1
         }
-
-        print(
-            "[MEDIA CACHE] END center: \(centerIndex) " +
-            "hits: \(cacheHits) diskReads: \(diskReads) " +
-            "knownMissing: \(knownMissingImages) " +
-            "newMissing: \(newMissingImages) loaded: \(loadedImages)"
-        )
-    }
-
-    private func imageCacheKey(ocId: String, etag: String, ext: String) -> String {
-        "\(ocId)-\(etag)-\(ext)"
     }
 }

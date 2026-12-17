@@ -235,6 +235,12 @@ extension tableMetadata {
         return true
     }
 
+    /// Another user's photo read through a shared album of the Photos app. It is not among the
+    /// account's files, so it can be viewed and shared, but not changed.
+    var isSharedAlbumPhoto: Bool {
+        serverUrl.contains("/remote.php/dav/photos/")
+    }
+
     var canSetAsAvailableOffline: Bool {
         return session.isEmpty && !isDirectoryE2EE && !e2eEncrypted
     }
@@ -604,7 +610,6 @@ extension NCManageDatabase {
                     remote.autoUploadServerUrlBase = metadata.autoUploadServerUrlBase
                     remote.sessionSelector = metadata.sessionSelector
                     remote.uploadDate = NSDate()
-                    remote.datePhotosOriginal = metadata.datePhotosOriginal
                     remote.nativeFormat = metadata.nativeFormat
                     remote.height = metadata.height
                     remote.width = metadata.width
@@ -1044,111 +1049,85 @@ extension NCManageDatabase {
         files: [NKFile],
         metadatas: [tableMetadata]
     ) async -> (inserted: Int, updated: Int, deleted: [tableMetadata]) {
+        // A range now empty on the server: every cached file in it is a deletion candidate.
         guard !files.isEmpty else {
+            return (0, 0, metadatas)
+        }
+
+        let filesByOcId = Dictionary(files.map { ($0.ocId, $0) }, uniquingKeysWith: { _, new in new })
+        let deleted = metadatas.filter { filesByOcId[$0.ocId] == nil }
+        let counts = await core.performRealmWriteWithResultAsync { realm in
+            let existing = realm.objects(tableMetadata.self).filter("ocId IN %@", Array(filesByOcId.keys))
+            let metadatasByOcId = Dictionary(uniqueKeysWithValues: existing.map { ($0.ocId, $0) })
+            let createMetadata = NCManageDatabaseCreateMetadata()
+            var inserted = 0
+            var updated = 0
+
+            for (ocId, file) in filesByOcId {
+                guard let metadata = metadatasByOcId[ocId] else {
+                    let placeholder = createMetadata.createMetadata(file)
+                    placeholder.placeholder = true
+                    realm.add(placeholder)
+                    inserted += 1
+                    continue
+                }
+
+                let captureDate = file.datePhotosOriginal ?? file.date
+                let permissionsChanged = !file.permissions.isEmpty && file.permissions != metadata.permissions
+                // Marking a file as favorite does not change its etag. Keep a local change
+                // that is still waiting to reach the server.
+                let favoriteChanged = file.favorite != metadata.favorite
+                    && metadata.status != NCGlobal.shared.metadataStatusWaitFavorite
+                // Photos cached before the search asked for GPS learn their position for the map.
+                let locationChanged = (file.latitude != 0 || file.longitude != 0)
+                    && (file.latitude != metadata.latitude || file.longitude != metadata.longitude)
+                // Moved or renamed on the server: actions on this file must use its new path, or a delete
+                // would miss it, or hit another file that took the old name. Leave local changes in progress.
+                let pathChanged = (file.serverUrl != metadata.serverUrl || file.fileName != metadata.fileName)
+                    && metadata.status == NCGlobal.shared.metadataStatusNormal
+                guard file.etag != metadata.etag ||
+                      pathChanged ||
+                      locationChanged ||
+                      file.date != metadata.date as Date ||
+                      captureDate != metadata.datePhotosOriginal as Date ||
+                      favoriteChanged ||
+                      permissionsChanged else {
+                    continue
+                }
+
+                metadata.etag = file.etag
+                metadata.date = file.date as NSDate
+                metadata.datePhotosOriginal = captureDate as NSDate
+                if pathChanged {
+                    metadata.fileName = file.fileName
+                    metadata.fileNameView = file.fileName
+                    metadata.path = file.path
+                    metadata.serverUrl = file.serverUrl
+                    metadata.serverUrlFileName = NCUtilityFileSystem().createServerUrl(serverUrl: file.serverUrl, fileName: file.fileName)
+                }
+                if favoriteChanged {
+                    metadata.favorite = file.favorite
+                }
+                if permissionsChanged {
+                    metadata.permissions = file.permissions
+                }
+                if locationChanged {
+                    metadata.latitude = file.latitude
+                    metadata.longitude = file.longitude
+                }
+                if let date = file.creationDate {
+                    metadata.creationDate = date as NSDate
+                }
+                updated += 1
+            }
+
+            return (inserted, updated)
+        }
+
+        guard let counts else {
             return (0, 0, [])
         }
-
-        // Build lookup maps for fast diffing.
-        // Using merge strategy avoids crashes when duplicated ocIds are present.
-        let filesByOcId: [String: NKFile] = Dictionary(
-            files.map { ($0.ocId, $0) },
-            uniquingKeysWith: { _, new in new }
-        )
-
-        // Store detached copies because returned metadata objects must remain usable
-        // outside the Realm lifecycle.
-        let metadatasByOcId: [String: tableMetadata] = Dictionary(
-            metadatas.map { ($0.ocId, $0.detachedCopy()) },
-            uniquingKeysWith: { _, new in new }
-        )
-
-        let fileOcIds = Set(filesByOcId.keys)
-        let metadataOcIds = Set(metadatasByOcId.keys)
-
-        // INSERT: Remote files that are not present in the local date-window metadata list.
-        let toInsertOcIds = fileOcIds.subtracting(metadataOcIds)
-
-        // DELETE CANDIDATES: Local metadata entries that are no longer present
-        // in the current remote date-window result.
-        // They are returned to the caller and must be validated/deleted outside this function.
-        let toDeleteOcIds = metadataOcIds.subtracting(fileOcIds)
-
-        let deletedMetadatas: [tableMetadata] = toDeleteOcIds.compactMap { ocId in
-            metadatasByOcId[ocId]
-        }
-
-        // UPDATE: Refresh lightweight fields and permissions, even when the etag is unchanged.
-        let toUpdateOcIds: [String] = Array(fileOcIds.intersection(metadataOcIds)).filter { ocId in
-            guard let file = filesByOcId[ocId],
-                  let metadata = metadatasByOcId[ocId] else {
-                return false
-            }
-
-            return file.etag != metadata.etag ||
-                (!file.permissions.isEmpty && file.permissions != metadata.permissions)
-        }
-
-        let hasChanges = !toInsertOcIds.isEmpty ||
-                         !toUpdateOcIds.isEmpty
-
-        guard hasChanges else {
-            return (
-                inserted: 0,
-                updated: 0,
-                deleted: deletedMetadatas
-            )
-        }
-
-        let createMetadata = NCManageDatabaseCreateMetadata()
-
-        await core.performRealmWriteAsync { realm in
-            // MODIFY: Update lightweight fields for existing placeholder metadata entries.
-            if !toUpdateOcIds.isEmpty {
-                let resultsToModify = realm.objects(tableMetadata.self)
-                    .filter("ocId IN %@", Array(toUpdateOcIds))
-
-                for metadata in resultsToModify {
-                    guard let file = filesByOcId[metadata.ocId] else {
-                        continue
-                    }
-
-                    metadata.etag = file.etag
-                    metadata.date = file.date as NSDate
-
-                    // Preserve known permissions if the response omits this property.
-                    if !file.permissions.isEmpty {
-                        metadata.permissions = file.permissions
-                    }
-
-                    if let date = file.creationDate as? NSDate {
-                        metadata.creationDate = date
-                    }
-                }
-            }
-
-            // INSERT: Add placeholder metadata entries for files not currently present in the local date-window metadata list.
-            if !toInsertOcIds.isEmpty {
-                let insertedMetadatas: [tableMetadata] = toInsertOcIds.compactMap { ocId in
-                    guard let file = filesByOcId[ocId] else {
-                        return nil
-                    }
-
-                    let metadata = createMetadata.createMetadata(file)
-                    metadata.placeholder = true
-                    return metadata
-                }
-
-                if !insertedMetadatas.isEmpty {
-                    realm.add(insertedMetadatas, update: .modified)
-                }
-            }
-        }
-
-        return (
-            inserted: toInsertOcIds.count,
-            updated: toUpdateOcIds.count,
-            deleted: deletedMetadatas
-        )
+        return (counts.0, counts.1, deleted)
     }
 
     // MARK: - Realm Read
@@ -1802,16 +1781,12 @@ extension NCManageDatabase {
 #if !EXTENSION
     func getMediaCompactMetadatasAsync(
         predicate: NSPredicate,
-        sortedByKeyPath: String,
-        ascending: Bool = false
+        dateSort: NCMediaNetwork.DateSort
     ) async -> [NCMediaDataSource.NCCompactMetadata] {
         await core.performRealmReadAsync { realm in
             let results = realm.objects(tableMetadata.self)
                 .filter(predicate)
-                .sorted(
-                    byKeyPath: sortedByKeyPath,
-                    ascending: ascending
-                )
+                .sorted(byKeyPath: dateSort.rawValue, ascending: false)
 
             let allFileIds = Set(results.map(\.fileId))
 
@@ -1837,7 +1812,7 @@ extension NCManageDatabase {
 
                 compactMetadatas.append(
                     NCMediaDataSource.NCCompactMetadata(
-                        date: metadata.date as Date,
+                        date: (dateSort == .captured ? metadata.datePhotosOriginal : metadata.date) as Date,
                         etag: metadata.etag,
                         imageSize: CGSize(
                             width: metadata.width,

@@ -37,6 +37,7 @@ class NCMediaCell: UICollectionViewCell {
     func selected(_ status: Bool, color: UIColor) {
         imageVisualEffect.alpha = status ? 1 : 0
         imageSelect.alpha = status ? 1 : 0
-        imageSelect.image = NCImageCache.shared.getImageCheckedYes(color: color)
+        // Building the symbol image is costly: only when it shows.
+        imageSelect.image = status ? NCImageCache.shared.getImageCheckedYes(color: color) : nil
     }
 }

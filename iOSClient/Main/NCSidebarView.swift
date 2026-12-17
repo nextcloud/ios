@@ -10,8 +10,22 @@ import NextcloudKit
 struct NCSidebarView: View {
     static let selectionChanged = Notification.Name("NCSidebarSelectionChanged")
     static let closeRequested = Notification.Name("NCSidebarCloseRequested")
+    /// Opening from the column: posted as it widens past the column or narrows back into it, with "beyondRail".
+    static let revealChanged = Notification.Name("NCSidebarRevealChanged")
+    private static let scrollTopID = "sidebarScrollTop"
     let account: String
     let controllerIdentifier: ObjectIdentifier
+    /// Kept beside the content (the expanded column on a Duo opened flat) rather than over it:
+    /// no backdrop, and choosing a destination leaves it open.
+    var isDocked = false
+    /// Set when it opens from the narrow column: UIKit widens it out of the column and narrows it back
+    /// into it, calling the completion once it is narrow again.
+    var narrowIntoRail: ((@escaping () -> Void) -> Void)?
+    /// The narrow column itself: this same sidebar, clipped by UIKit to the column's width, with only
+    /// the icons and the settings button showing. Opened, the sidebar's icons stay where the column's were.
+    var isRail = false
+    /// Expanded from the column with the button: its titles fade in as UIKit widens it.
+    var startsNarrow = false
     let onClose: () -> Void
     let openSettings: () -> Void
     let openAssistant: () -> Void
@@ -35,41 +49,90 @@ struct NCSidebarView: View {
     @State private var selectedDestination: String?
     @State private var headerHeight: CGFloat = 0
     @State private var navigationCenterY: CGFloat?
+    /// Kept as state so a rotation re-applies the inset that `navigationBarCenterY` assumes.
+    @State private var ignoresTopSafeArea = false
     @State private var updatedAccount: String?
     @State private var capabilitiesRevision = UUID()
     @State private var autoUploadCounter = NCAutoUploadCounter()
-    @State private var transfersSubtitle: String?
+    /// Until read for this sidebar, the last subtitle and Auto Upload state read: a sidebar opened from the column
+    /// starts with its rows as tall as they end up, instead of growing them a moment later.
+    @State private var transfersSubtitle: String? = NCSidebarView.knownTransfersSubtitle
+    private static var knownTransfersSubtitle: String?
     @State private var autoUploadEnabled: Bool?
+    private static var knownAutoUploadEnabled: [String: Bool] = [:]
     @State private var quotaDescription = ""
     @State private var quotaProgress: Double = 0
     @State private var quotaHasLimit = false
     @State private var externalSites: [tableExternalSites] = []
-    @State private var showsShares = false
-    @State private var showsGroupfolders = false
-    @State private var showsAssistant = false
-    @State private var showsNotifications = false
+    /// Read from the database for this sidebar; until then, the last ones read for the account.
+    @State private var loadedCapabilities: NKCapabilities.Capabilities?
+    /// The capabilities last read for each account: a new sidebar, such as the one opened from the column,
+    /// starts with the rows the column shows, instead of adding Shares and Team folders a moment later.
+    private static var knownCapabilities: [String: NKCapabilities.Capabilities] = [:]
     @State private var notificationCount: Int?
     @State private var isVisible = false
     @State private var isClosing = false
+    /// Opening from the column: what the column does not show (titles, the rows below Transfers) shows
+    /// once it is wider than the column, and goes again as it narrows back.
+    @State private var showsBeyondRail = false
+    /// Narrowing back into the column: the titles go first.
+    @State private var hidesBeyondRail = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var activeAccount: String {
         updatedAccount ?? account
     }
 
+    private var capabilities: NKCapabilities.Capabilities? {
+        loadedCapabilities ?? Self.knownCapabilities[activeAccount]
+    }
+
+    private var showsShares: Bool { capabilities?.fileSharingApiEnabled ?? false }
+    private var showsGroupfolders: Bool { capabilities?.groupfoldersEnabled ?? false }
+    private var showsAssistant: Bool { capabilities?.assistantEnabled ?? false }
+    private var showsNotifications: Bool { !(capabilities?.notification.isEmpty ?? true) }
+
+    /// Beside the column, or the column itself: the icons sit in the column's lane, so they do not move as it widens.
+    private var alignsWithRail: Bool {
+        isDocked || isRail || narrowIntoRail != nil
+    }
+
+    /// Stays on screen beside the content rather than over it.
+    private var isPinned: Bool {
+        isDocked || isRail
+    }
+
+    /// How much of what the column leaves out shows: none in the column, fading in as it opens from it.
+    private var beyondRailOpacity: Double {
+        if isRail || hidesBeyondRail { return 0 }
+        return narrowIntoRail == nil && !startsNarrow || showsBeyondRail ? 1 : 0
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Color.clear
-                if isVisible {
+                // The docked sidebar is there from the first frame: UIKit slides it in.
+                // Opening from the column, it does not slide: UIKit reveals it from the column's width.
+                if isVisible || isPinned {
                     sidebarPanel(geometry: geometry)
-                        .transition(.move(edge: .leading))
+                        .transition(narrowIntoRail == nil ? .move(edge: .leading) : .identity)
                 }
             }
         }
         .task {
+            // The docked sidebar is slid in by UIKit together with the content.
+            if isPinned {
+                updateHeaderLayout()
+                if startsNarrow {
+                    withAnimation(reduceMotion ? nil : .easeIn(duration: 0.25)) {
+                        showsBeyondRail = true
+                    }
+                }
+                return
+            }
             // Present the overlay before inserting the panel with its slide transition.
-            if !reduceMotion {
+            if !reduceMotion, narrowIntoRail == nil {
                 do {
                     try await Task.sleep(for: .milliseconds(50))
                 } catch {
@@ -78,13 +141,25 @@ struct NCSidebarView: View {
             }
             guard !isClosing, !Task.isCancelled else { return }
             updateHeaderLayout()
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+            // From the column UIKit already reveals it: animating here too would make its glass buttons flash in.
+            withAnimation(reduceMotion || narrowIntoRail != nil ? nil : .easeOut(duration: 0.2)) {
                 isVisible = true
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Self.revealChanged)
+            .receive(on: DispatchQueue.main)) { notification in
+            guard narrowIntoRail != nil || isDocked,
+                  let controller = notification.object as? NCMainTabBarController,
+                  ObjectIdentifier(controller) == controllerIdentifier,
+                  let beyondRail = notification.userInfo?["beyondRail"] as? Bool else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                showsBeyondRail = beyondRail
+                hidesBeyondRail = !beyondRail
             }
         }
         // Only the expanded phone portrait layout (Duo) inherits the navbar inset.
         // Other phones and iPad retain their original safe-area behavior.
-        .ignoresSafeArea(.container, edges: usesExpandedPhonePortrait() ? .top : [])
+        .ignoresSafeArea(.container, edges: ignoresTopSafeArea ? .top : [])
         .onGeometryChange(for: CGRect.self) { geometry in
             geometry.frame(in: .global)
         } action: { _ in
@@ -92,8 +167,11 @@ struct NCSidebarView: View {
         }
         .background {
             // Only the backdrop extends beyond the safe area, not the panel's controls.
-            Color.black.opacity(isVisible ? 0.25 : 0)
+            // Opening from the column, UIKit dims the content right up to the sidebar's moving edge.
+            Color.black.opacity(isVisible && !isDocked && narrowIntoRail == nil ? 0.25 : 0)
+                .contentShape(Rectangle())
                 .ignoresSafeArea()
+                .allowsHitTesting(!isPinned)
                 .onTapGesture { close(then: onClose) }
                 .accessibilityHidden(true)
         }
@@ -102,7 +180,7 @@ struct NCSidebarView: View {
                 .onEnded { value in
                     // Ignore vertical scrolling and short accidental movements.
                     let translation = value.translation
-                    guard translation.width < 0,
+                    guard !isPinned, translation.width < 0,
                           abs(translation.width) > abs(translation.height) * 1.5,
                           translation.width < -60 || value.predictedEndTranslation.width < -100 else { return }
                     close(then: onClose)
@@ -112,12 +190,15 @@ struct NCSidebarView: View {
             .receive(on: DispatchQueue.main)) { notification in
             guard let controller = notification.object as? NCMainTabBarController,
                   ObjectIdentifier(controller) == controllerIdentifier else { return }
-            selectedDestination = currentSelection()
+            // The column stays on screen while the navigation bar changes: its header follows it too.
+            updateHeaderLayout()
         }
         .onReceive(NotificationCenter.default.publisher(for: Self.closeRequested)
             .receive(on: DispatchQueue.main)) { notification in
             guard let controller = notification.object as? NCMainTabBarController,
-                  ObjectIdentifier(controller) == controllerIdentifier else { return }
+                  ObjectIdentifier(controller) == controllerIdentifier,
+                  // The request is meant for the sidebar over the content, not the one beside it.
+                  !isPinned else { return }
             close(then: onClose)
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name(NCGlobal.shared.notificationCenterChangeUser))
@@ -135,11 +216,8 @@ struct NCSidebarView: View {
             quotaDescription = ""
             quotaProgress = 0
             quotaHasLimit = false
-            showsAssistant = false
-            showsNotifications = false
+            loadedCapabilities = nil
             notificationCount = nil
-            showsShares = false
-            showsGroupfolders = false
             capabilitiesRevision = UUID()
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name(NCGlobal.shared.notificationCenterServerDidUpdate))
@@ -160,6 +238,7 @@ struct NCSidebarView: View {
                 if let tableAccount, autoUploadEnabled != tableAccount.autoUploadStart {
                     autoUploadCounter.stop(reset: true)
                     autoUploadEnabled = tableAccount.autoUploadStart
+                    Self.knownAutoUploadEnabled[account] = tableAccount.autoUploadStart
                     autoUploadCounter.start(account: account,
                                             urlBase: tableAccount.urlBase,
                                             userId: tableAccount.userId,
@@ -180,10 +259,8 @@ struct NCSidebarView: View {
             } else {
                 externalSites = []
             }
-            showsShares = capabilities?.fileSharingApiEnabled ?? false
-            showsGroupfolders = capabilities?.groupfoldersEnabled ?? false
-            showsAssistant = capabilities?.assistantEnabled ?? false
-            showsNotifications = !(capabilities?.notification.isEmpty ?? true)
+            loadedCapabilities = capabilities
+            Self.knownCapabilities[activeAccount] = capabilities
             if let tableAccount {
                 updateQuota(tableAccount)
             } else {
@@ -207,7 +284,7 @@ struct NCSidebarView: View {
             // Keep the content clear of the landscape camera area, while glass reaches the edge.
             let leadingInset = contentLeadingInset(geometry: geometry)
             // Preserve the content width and a visible strip of the underlying screen.
-            let width = max(0, min(320 + leadingInset, geometry.size.width - 56))
+            let width = isDocked ? geometry.size.width : max(0, min(320 + leadingInset, geometry.size.width - 56))
             ZStack(alignment: .leading) {
                 VStack {
                     sidebarHeader
@@ -215,19 +292,32 @@ struct NCSidebarView: View {
                             geometry.size.height
                         } action: { height in
                             headerHeight = height
-                            navigationCenterY = navigationBarCenterY()
+                            updateNavigationLayout()
                         }
                         .padding(.leading, headerLeadingInset(geometry: geometry))
-                        .padding(.horizontal)
+                        // Docked, the settings button sits in the column of the expand button below it,
+                        // centered 32 points from the edge like the column's icons.
+                        .padding(.leading, alignsWithRail ? 9 : 16)
+                        .padding(.trailing, 16)
                         .padding(.top, headerTopInset)
                         .padding(.bottom, 16)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("_home_")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 32)
-                                .padding(.bottom, 8)
+                            ScrollViewReader { proxy in
+                                // Narrowing back into the column, which never scrolls: back at the top, its icons
+                                // reach the column's places instead of jumping there at the end.
+                                Color.clear
+                                    .frame(height: 0)
+                                    .id(Self.scrollTopID)
+                                    .onChange(of: hidesBeyondRail) { _, hides in
+                                        guard hides, isDocked else { return }
+                                        // Quicker than the narrowing, which starts a moment before it, so it is at the top first.
+                                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                                            proxy.scrollTo(Self.scrollTopID, anchor: .top)
+                                        }
+                                    }
+                            }
+                            sectionTitle("_home_")
                             sidebarItem("_all_files_", systemImage: "folder", isSelected: selectedDestination == "sidebarFiles", action: openFiles)
                                 .accessibilityIdentifier("sidebarFiles")
                             sidebarItem("_personal_files_", systemImage: "person", isSelected: selectedDestination == "sidebarPersonalFiles", action: openPersonalFiles)
@@ -246,64 +336,53 @@ struct NCSidebarView: View {
                                 .accessibilityIdentifier("sidebarOffline")
                             sidebarItem("_trash_view_", systemImage: "trash", isSelected: selectedDestination == "sidebarTrash", action: openTrash)
                                 .accessibilityIdentifier("sidebarTrash")
-                            Text("_status_")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 32)
-                                .padding(.top, 20)
-                                .padding(.bottom, 8)
+                            sectionTitle("_status_", top: 20)
                             sidebarItem("_transfers_", systemImage: "arrow.left.arrow.right", isSelected: selectedDestination == "sidebarTransfers", subtitle: transfersSubtitle, action: openTransfers)
                                 .accessibilityIdentifier("sidebarTransfers")
-                            Text("_media_")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 32)
-                                .padding(.top, 20)
-                                .padding(.bottom, 8)
-                            sidebarItem("_auto_upload_folder_", icon: autoUploadIcon, subtitle: autoUploadSubtitle, action: openAutoUpload)
-                                .accessibilityIdentifier("sidebarAutoUpload")
-                            sidebarItem("_scanned_images_", systemImage: "doc.text.viewfinder", isSelected: false, action: openScannedImages)
-                                .accessibilityIdentifier("sidebarScannedImages")
-                            if !externalSites.isEmpty {
-                                Text("_external_sites_")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 32)
-                                    .padding(.top, 20)
-                                    .padding(.bottom, 8)
-                                ForEach(externalSites, id: \.idExternalSite) { site in
-                                    sidebarItem(LocalizedStringKey(site.name),
-                                                systemImage: site.type == "settings" ? "gear" : "network",
-                                                isSelected: selectedDestination == "sidebarExternalSite-\(site.idExternalSite)") {
-                                        openExternalSite(site.url, site.name, site.idExternalSite)
+                            // Not in the column: they fade in as the sidebar opens from it.
+                            Group {
+                                sectionTitle("_media_", top: 20)
+                                sidebarItem("_auto_upload_folder_", icon: autoUploadIcon, subtitle: autoUploadSubtitle, action: openAutoUpload)
+                                    .accessibilityIdentifier("sidebarAutoUpload")
+                                sidebarItem("_scanned_images_", systemImage: "doc.text.viewfinder", isSelected: false, action: openScannedImages)
+                                    .accessibilityIdentifier("sidebarScannedImages")
+                                if !externalSites.isEmpty {
+                                    sectionTitle("_external_sites_", top: 20)
+                                    ForEach(externalSites, id: \.idExternalSite) { site in
+                                        sidebarItem(LocalizedStringKey(site.name),
+                                                    systemImage: site.type == "settings" ? "gear" : "network",
+                                                    isSelected: selectedDestination == "sidebarExternalSite-\(site.idExternalSite)") {
+                                            openExternalSite(site.url, site.name, site.idExternalSite)
+                                        }
+                                        .accessibilityIdentifier("sidebarExternalSite-\(site.idExternalSite)")
                                     }
-                                    .accessibilityIdentifier("sidebarExternalSite-\(site.idExternalSite)")
+                                }
+                                if !NCBrandOptions.shared.disable_show_more_nextcloud_apps_in_settings {
+                                    sectionTitle("_apps_", top: 20)
+                                    sidebarApp("Talk", image: "talk-template") {
+                                        openApp(NCGlobal.shared.talkSchemeUrl, NCGlobal.shared.talkAppStoreUrl)
+                                    }
+                                    .accessibilityIdentifier("sidebarTalk")
+                                    sidebarApp("Notes", image: "notes-template") {
+                                        openApp(NCGlobal.shared.notesSchemeUrl, NCGlobal.shared.notesAppStoreUrl)
+                                    }
+                                    .accessibilityIdentifier("sidebarNotes")
+                                    sidebarApp("_more_apps_", image: "more-apps-template") {
+                                        openApp(NCGlobal.shared.moreAppsUrl, nil)
+                                    }
+                                    .accessibilityIdentifier("sidebarMoreApps")
                                 }
                             }
-                            if !NCBrandOptions.shared.disable_show_more_nextcloud_apps_in_settings {
-                                Text("_apps_")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 32)
-                                    .padding(.top, 20)
-                                    .padding(.bottom, 8)
-                                sidebarApp("Talk", image: "talk-template") {
-                                    openApp(NCGlobal.shared.talkSchemeUrl, NCGlobal.shared.talkAppStoreUrl)
-                                }
-                                .accessibilityIdentifier("sidebarTalk")
-                                sidebarApp("Notes", image: "notes-template") {
-                                    openApp(NCGlobal.shared.notesSchemeUrl, NCGlobal.shared.notesAppStoreUrl)
-                                }
-                                .accessibilityIdentifier("sidebarNotes")
-                                sidebarApp("_more_apps_", image: "more-apps-template") {
-                                    openApp(NCGlobal.shared.moreAppsUrl, nil)
-                                }
-                                .accessibilityIdentifier("sidebarMoreApps")
-                            }
+                            .opacity(beyondRailOpacity)
+                            .allowsHitTesting(!isRail)
+                            .accessibilityHidden(isRail)
                         }
                         // Let the final row scroll completely above the fade.
                         .padding(.bottom, quotaDescription.isEmpty ? 0 : 32)
                     }
+                    // Its icons all fit, and what is below them is not shown in the column: scrolled, they would
+                    // no longer sit where the sidebar opened from it puts them.
+                    .scrollDisabled(isRail)
                     .mask {
                         VStack(spacing: 0) {
                             Rectangle()
@@ -314,6 +393,10 @@ struct NCSidebarView: View {
                         }
                     }
                     quotaFooter
+                        .opacity(beyondRailOpacity)
+                        .accessibilityHidden(isRail)
+                        // Leave room for the column's expand button, which stays at the bottom.
+                        .padding(.bottom, isDocked ? 84 : 0)
                 }
                 .padding(.leading, leadingInset)
                 .frame(width: width)
@@ -324,7 +407,7 @@ struct NCSidebarView: View {
                     sidebarBackground
                         .ignoresSafeArea(.container)
                 }
-                .accessibilityAddTraits(.isModal)
+                .accessibilityAddTraits(isPinned ? [] : .isModal)
                 .accessibilityAction(.escape) { close(then: onClose) }
             }
         }
@@ -344,6 +427,7 @@ struct NCSidebarView: View {
         } else {
             subtitle = NSLocalizedString("_no_transfer_in_progress_", comment: "")
         }
+        Self.knownTransfersSubtitle = subtitle
         if transfersSubtitle != subtitle { transfersSubtitle = subtitle }
     }
 
@@ -351,13 +435,17 @@ struct NCSidebarView: View {
         NCFocusedAutoUploadCloudAnimation(
             size: 36,
             cloudColor: Color(NCBrandColor.shared.iconImageColor),
-            arrowColor: autoUploadEnabled == true && !reduceMotion ? Color(UIColor.systemBackground) : Color(NCBrandColor.shared.iconImageColor),
-            isAnimated: autoUploadEnabled == true && !reduceMotion
+            arrowColor: autoUploadIsEnabled == true && !reduceMotion ? Color(UIColor.systemBackground) : Color(NCBrandColor.shared.iconImageColor),
+            isAnimated: autoUploadIsEnabled == true && !reduceMotion
         )
     }
 
+    private var autoUploadIsEnabled: Bool? {
+        autoUploadEnabled ?? Self.knownAutoUploadEnabled[activeAccount]
+    }
+
     private var autoUploadSubtitle: String? {
-        guard let autoUploadEnabled else { return nil }
+        guard let autoUploadEnabled = autoUploadIsEnabled else { return nil }
         guard autoUploadEnabled else { return NSLocalizedString("_disabled_", comment: "") }
         if autoUploadCounter.isLoaded,
            autoUploadCounter.count > 0 || autoUploadCounter.failedCount > 0 || autoUploadCounter.isSuspended {
@@ -437,17 +525,26 @@ struct NCSidebarView: View {
 
     private func updateHeaderLayout() {
         selectedDestination = currentSelection()
+        updateNavigationLayout()
+    }
+
+    /// Reads the layout and the bar position together: the measurement assumes the top inset of the same layout.
+    private func updateNavigationLayout() {
+        ignoresTopSafeArea = usesExpandedPhonePortrait()
         navigationCenterY = navigationBarCenterY()
     }
 
     private func contentLeadingInset(geometry: GeometryProxy) -> CGFloat {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { return 0 }
+        // The docked sidebar's view already starts at the screen edge with the window's safe area,
+        // and its position changes while it slides: measuring it would push the rows aside.
+        guard UIDevice.current.userInterfaceIdiom == .phone, !isDocked else { return 0 }
         // Subtract the safe margin SwiftUI already applied to avoid counting it twice.
         return max(0, windowSafeAreaLeadingInset() - geometry.frame(in: .global).minX)
     }
 
     private func headerLeadingInset(geometry: GeometryProxy) -> CGFloat {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { return 0 }
+        // Beside the column, the settings button stays where the column shows it.
+        guard UIDevice.current.userInterfaceIdiom == .pad, !alignsWithRail else { return 0 }
         if #available(iOS 26.0, *) {
             // Keep the custom header clear of system UI occupying the window's leading corner.
             return geometry.containerCornerInsets.topLeading.width
@@ -481,12 +578,13 @@ struct NCSidebarView: View {
 
             Spacer()
 
-            if showsAssistant {
+            // The column shows only the settings button, in the same place.
+            if showsAssistant, !isRail {
                 headerButton("_assistant_", systemImage: "sparkles", action: openAssistant)
                     .accessibilityIdentifier("sidebarAssistant")
             }
 
-            if showsNotifications {
+            if showsNotifications, !isRail {
                 headerButton("_notifications_", systemImage: "bell.fill", action: openNotifications)
                     .overlay(alignment: .topTrailing) {
                         if let notificationCount, notificationCount > 0 {
@@ -518,6 +616,29 @@ struct NCSidebarView: View {
         return .zero
     }
 
+    /// A section's title; the column shows a short line in its place.
+    private func sectionTitle(_ title: LocalizedStringKey, top: CGFloat = 0) -> some View {
+        Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .opacity(beyondRailOpacity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .leading) {
+                if alignsWithRail {
+                    Capsule()
+                        .fill(Color.secondary.opacity(0.4))
+                        .frame(width: 24, height: 2)
+                        .opacity(1 - beyondRailOpacity)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.leading, alignsWithRail ? 20 : 32)
+            .padding(.trailing, 32)
+            .padding(.top, top)
+            .padding(.bottom, 8)
+            .accessibilityHidden(isRail)
+    }
+
     /// A fixed icon column keeps every destination's title aligned.
     private func sidebarItem(_ title: LocalizedStringKey, systemImage: String, isSelected: Bool, subtitle: String? = nil, action: @escaping () -> Void) -> some View {
         sidebarItem(title, icon: Image(systemName: systemImage).font(.system(size: 20, weight: .regular)), isSelected: isSelected, subtitle: subtitle, action: action)
@@ -529,7 +650,12 @@ struct NCSidebarView: View {
 
     private func sidebarItem<Icon: View>(_ title: LocalizedStringKey, icon: Icon, isSelected: Bool = false, subtitle: String? = nil, action: @escaping () -> Void) -> some View {
         Button {
-            close(then: action)
+            // The docked sidebar and the column stay beside the content while it changes.
+            if isPinned {
+                action()
+            } else {
+                close(then: action)
+            }
         } label: {
             HStack(spacing: 12) {
                 icon.frame(width: 28, height: 28)
@@ -544,27 +670,41 @@ struct NCSidebarView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                // The column keeps the titles' room, so its rows are as tall as the sidebar's;
+                // opening from it, they fade in rather than showing a sliver inside it.
+                .opacity(beyondRailOpacity)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
+            // Beside the column, the icon centers in its lane, 32 points from the edge.
+            .padding(.leading, alignsWithRail ? 10 : 16)
+            .padding(.trailing, 16)
             .padding(.vertical, 8)
-            .background {
+            .background(alignment: .leading) {
                 if isSelected {
+                    // As narrow as the column, it surrounds the icon alone; it widens with the titles.
                     RoundedRectangle(cornerRadius: 10)
                         .fill(Color.primary.opacity(0.08))
+                        .frame(width: alignsWithRail && beyondRailOpacity == 0 ? 48 : nil)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.leading, 28)
+        .padding(.leading, alignsWithRail ? 8 : 28)
         .padding(.trailing, 16)
+        // Spelled out, since the column keeps the titles transparent.
+        .accessibilityLabel(title)
+        .accessibilityValue(subtitle ?? "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func headerButton(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) -> some View {
         Button {
-            close(then: action)
+            if isPinned {
+                action()
+            } else {
+                close(then: action)
+            }
         } label: {
             Label(title, systemImage: systemImage)
                 .labelStyle(.iconOnly)
@@ -574,8 +714,16 @@ struct NCSidebarView: View {
     }
 
     private func close(then action: @escaping () -> Void) {
+        if isRail {
+            action()
+            return
+        }
         guard !isClosing else { return }
         isClosing = true
+        if let narrowIntoRail {
+            narrowIntoRail(action)
+            return
+        }
         withAnimation(reduceMotion ? nil : .easeIn(duration: 0.2), completionCriteria: .removed) {
             isVisible = false
         } completion: {

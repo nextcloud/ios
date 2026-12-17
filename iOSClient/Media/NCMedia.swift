@@ -6,12 +6,12 @@ import Foundation
 import UIKit
 import NextcloudKit
 import RealmSwift
+import SwiftUI
 
 class NCMedia: UIViewController {
     @IBOutlet weak var collectionView: UICollectionView!
 
     let layout = NCMediaLayout()
-    let gradientLayer = CAGradientLayer()
     var layoutType = NCGlobal.shared.mediaLayoutRatio
     var documentPickerViewController: NCDocumentPickerViewController?
     var tabBarSelect: NCMediaSelectTabBar!
@@ -24,56 +24,48 @@ class NCMedia: UIViewController {
     var dataSource = NCMediaDataSource()
     var isEditMode = false
     var fileSelect: [String] = []
-    var attributesZoomIn: UIMenuElement.Attributes = []
-    var attributesZoomOut: UIMenuElement.Attributes = []
-    var showOnlyImages = false
-    var showOnlyVideos = false
+    var filter: NCMediaFilter = .all
+    private var preferredDateSort: NCMediaNetwork.DateSort = .captured
+    var supportsCaptureDateSort: Bool {
+        guard let capabilities = networking.capabilities[session.account] else {
+            return false
+        }
+        return NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v33)
+    }
+    var dateSort: NCMediaNetwork.DateSort {
+        supportsCaptureDateSort ? preferredDateSort : .modified
+    }
     var timeIntervalSearchNewMedia: TimeInterval = 2.0
     var timerSearchNewMedia: Timer?
     let livePhotoImage = NCUtility().loadImage(named: "livephoto", colors: [.white])
     let playImage = NCUtility().loadImage(named: "play.fill", colors: [.white])
-    var photoImage = UIImage()
-    var videoImage = UIImage()
     var pinchGesture: UIPinchGestureRecognizer = UIPinchGestureRecognizer()
 
-    var lastScale: CGFloat = 1.0
-    var currentScale: CGFloat = 1.0
+    /// Media pinches through the same column counts on every device, up to 8: on a phone the last
+    /// step is the densest overview. Only a narrow window (iPad or Mac) stops earlier.
     var maxColumns: Int {
-        max(1, Int(collectionView.bounds.width / 55))
+        max(1, Int(collectionView.bounds.width / 40))
     }
-    var transitionColumns = false
-    var lastNumberOfColumns: Int = 0
-    var numberOfColumns: Int = 0 {
-        didSet {
-            guard oldValue > 0,
-                  numberOfColumns != oldValue else {
-                return
-            }
-
-            let oldExtension = global.getSizeExtension(column: oldValue, viewWidth: self.collectionView.bounds.width)
-            let newExtension = global.getSizeExtension(column: numberOfColumns, viewWidth: self.collectionView.bounds.width)
-
-            guard oldExtension != newExtension else {
-                return
-            }
-
-            imageCache.removeAll()
-        }
-    }
+    let columnsPinchTransition = NCColumnsPinchTransition()
+    var numberOfColumns: Int = 0
     var imageLoadingTasks: [String: Task<Void, Never>] = [:]
     let debouncerLoadDataSource = NCDebouncer(delay: .seconds(3), maxEventCount: 10)
     let debouncerSearch = NCDebouncer(delay: .seconds(2), maxEventCount: 10)
 
-    struct CollectionViewScrollAnchor {
-        let ocId: String
-        let deltaX: CGFloat
-        let deltaY: CGFloat
-    }
-
     var searchMediaTask: Task<Void, Never>?
     var buildDataSourceTask: Task<Void, Never>?
+    private var notificationObservers: [NSObjectProtocol] = []
 
-    var datasourceMediaInProgress: Bool = false
+    var datasourceMediaInProgress: Bool = false {
+        didSet {
+            // Same as below: an empty timeline must not keep "Search in progress" once loading ends.
+            if oldValue, !datasourceMediaInProgress, dataSource.isEmpty() {
+                collectionViewReloadData()
+            }
+        }
+    }
+    /// A search was asked for while another was running.
+    var searchMediaPending = false
     var searchMediaInProgress: Bool = false {
         didSet {
             guard oldValue != searchMediaInProgress else {
@@ -81,6 +73,11 @@ class NCMedia: UIViewController {
             }
 
             updateLeftBarButtonItems(activity: searchMediaInProgress)
+            // An empty timeline shows "Search in progress" or the empty message:
+            // redraw it, or a search that finds nothing leaves "in progress" on screen.
+            if dataSource.isEmpty() {
+                collectionViewReloadData()
+            }
         }
     }
 
@@ -89,6 +86,32 @@ class NCMedia: UIViewController {
             self?.presentMediaDatePicker()
         }
         let item = UIBarButtonItem(image: UIImage(systemName: "calendar"), primaryAction: action)
+        item.menuRepresentation = action
+        item.accessibilityLabel = action.title
+        if #available(iOS 27.1, *) {
+            item.axisBehavior = .horizontalOnly
+        }
+        return item
+    }()
+    /// Places sits next to the Map, as the two views of Nextcloud Photos on the web.
+    internal lazy var buttonPlacesBarItem: UIBarButtonItem = {
+        let action = UIAction(title: NSLocalizedString("_places_", comment: ""), image: UIImage(systemName: "mappin.and.ellipse")) { [weak self] _ in
+            self?.showPlaces()
+        }
+        let item = UIBarButtonItem(image: UIImage(systemName: "mappin.and.ellipse"), primaryAction: action)
+        item.menuRepresentation = action
+        item.accessibilityLabel = action.title
+        if #available(iOS 27.1, *) {
+            item.axisBehavior = .horizontalOnly
+        }
+        return item
+    }()
+    internal lazy var buttonMapBarItem: UIBarButtonItem = {
+        let action = UIAction(title: NSLocalizedString("_photo_map_", comment: ""), image: UIImage(systemName: "map")) { [weak self] _ in
+            guard let self, let controller = self.controller else { return }
+            self.navigationController?.pushViewController(PhotoMapViewController(controller: controller), animated: true)
+        }
+        let item = UIBarButtonItem(image: UIImage(systemName: "map"), primaryAction: action)
         item.menuRepresentation = action
         item.accessibilityLabel = action.title
         if #available(iOS 27.1, *) {
@@ -162,25 +185,11 @@ class NCMedia: UIViewController {
         collectionView.dropDelegate = self
         collectionView.accessibilityIdentifier = "NCMedia"
 
-        layout.sectionInset = UIEdgeInsets(top: 0, left: 2, bottom: 0, right: 2)
         layout.overlaysSectionHeader = true
         collectionView.collectionViewLayout = layout
-        layoutType = database.getLayoutForView(account: session.account, key: global.layoutViewMedia, serverUrl: "", layoutType: global.mediaLayoutRatio).layout
-
-        // Gradient Layer
-        gradientLayer.startPoint = CGPoint(x: 0, y: 0)
-        gradientLayer.endPoint   = CGPoint(x: 0, y: 1)
-
-        gradientLayer.colors = [
-            UIColor.black.withAlphaComponent(0.55).cgColor,
-            UIColor.black.withAlphaComponent(0.40).cgColor,
-            UIColor.black.withAlphaComponent(0.25).cgColor,
-            UIColor.black.withAlphaComponent(0.15).cgColor,
-            UIColor.black.withAlphaComponent(0.08).cgColor,
-            UIColor.black.withAlphaComponent(0.04).cgColor,
-            UIColor.black.withAlphaComponent(0.015).cgColor,
-            UIColor.clear.cgColor
-        ]
+        let mediaLayout = database.getLayoutForView(account: session.account, key: global.layoutViewMedia, serverUrl: "", layoutType: global.mediaLayoutRatio)
+        layoutType = mediaLayout.layout
+        preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
 
         navigationItem.leftItemsSupplementBackButton = true
         navigationItem.leftBarButtonItem = nil
@@ -192,7 +201,7 @@ class NCMedia: UIViewController {
             await loadDataSource()
         }
 
-        NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: global.notificationCenterChangeUser), object: nil, queue: nil) { [weak self] notification in
+        let changeUserObserver = NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: global.notificationCenterChangeUser), object: nil, queue: nil) { [weak self] notification in
             guard let self else {
                 return
             }
@@ -202,18 +211,43 @@ class NCMedia: UIViewController {
                     return
                 }
 
-                self.layoutType = self.database.getLayoutForView(account: account, key: self.global.layoutViewMedia, serverUrl: "").layout
+                // Another window changed its own account: this one keeps its account, layout and filter.
+                let sourceController = userInfo["controller"] as? NCMainTabBarController
+                guard sourceController == nil || sourceController === self.controller else {
+                    return
+                }
+
+                // The map, the places and a place's photos belong to the previous account.
+                self.navigationController?.popToRootViewController(animated: false)
+
+                let mediaLayout = self.database.getLayoutForView(account: account, key: self.global.layoutViewMedia, serverUrl: "")
+                self.layoutType = mediaLayout.layout
+                self.preferredDateSort = NCMediaNetwork.DateSort(rawValue: mediaLayout.sort) ?? .captured
+                // Columns are saved per account: read the new account's.
+                self.numberOfColumns = 0
+                self.collectionView.collectionViewLayout.invalidateLayout()
+
+                // Stop the previous account's searches.
+                await self.networkRemoveAll()
+
+                // Leave selection mode: the selected photos belong to the previous account.
+                if self.isEditMode {
+                    self.setEditMode(false)
+                }
+                // The filter is a temporary view, not a setting: the new account starts on the whole timeline.
+                self.filter = .all
+                await (self.navigationController as? NCMediaNavigationController)?.updateNavigationMenu()
 
                 self.imageCache.removeAll()
                 self.dataSource.clearCompactMetadatas()
-                self.setTitleDate()
+                self.updateVisibleDateRange()
 
                 await self.loadDataSource(forced: true)
                 await self.searchMediaUI(true)
             }
         }
 
-        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
+        let backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
             guard let self else {
                 return
             }
@@ -222,6 +256,12 @@ class NCMedia: UIViewController {
                 await self.networkRemoveAll()
             }
         }
+        notificationObservers = [changeUserObserver, backgroundObserver]
+    }
+
+    deinit {
+        // Block observers are not removed by the system when their owner goes away.
+        notificationObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -268,7 +308,7 @@ class NCMedia: UIViewController {
 
             self.collectionView.layoutIfNeeded()
             self.updateImageCacheWindow()
-            self.setTitleDate()
+            self.updateVisibleDateRange()
         }
     }
 
@@ -315,24 +355,36 @@ class NCMedia: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
 
-        setTitleDate()
+        updateVisibleDateRange()
     }
 
     // MARK: - Timer search media
+
+    func setDateSort(_ dateSort: NCMediaNetwork.DateSort) async {
+        guard supportsCaptureDateSort, self.dateSort != dateSort else { return }
+
+        let account = session.account
+        preferredDateSort = dateSort
+        database.setLayoutForView(account: account, key: global.layoutViewMedia, serverUrl: "", sort: dateSort.rawValue)
+        buildDataSourceTask?.cancel()
+        await networkRemoveAll()
+        guard session.account == account, self.dateSort == dateSort else { return }
+
+        lastVisibleDateRange = nil
+        collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: -collectionView.adjustedContentInset.top), animated: false)
+        await loadDataSource()
+        searchNewMedia()
+    }
 
     func searchNewMedia() {
         timerSearchNewMedia?.invalidate()
 
         timerSearchNewMedia = Timer.scheduledTimer(withTimeInterval: timeIntervalSearchNewMedia, repeats: false) { [weak self] _ in
-            guard let self else {
-                return
-            }
-            self.searchMediaTask?.cancel()
-            self.searchMediaTask = Task { [weak self] in
-                guard let self else {
-                    return
+            MainActor.assumeIsolated {
+                self?.searchMediaTask?.cancel()
+                self?.searchMediaTask = Task { [weak self] in
+                    await self?.searchMediaUI()
                 }
-                await self.searchMediaUI()
             }
         }
     }
@@ -346,7 +398,7 @@ class NCMedia: UIViewController {
         timerSearchNewMedia = nil
 
         let tasks = await networking.getAllDataTask()
-        for task in tasks.filter({ $0.taskDescription == global.taskDescriptionRetrievesProperties }) {
+        for task in tasks.filter({ $0.taskDescription == global.taskDescriptionMediaSearch }) {
             task.cancel()
         }
     }
@@ -356,23 +408,6 @@ class NCMedia: UIViewController {
             await self?.loadDataSource()
         }
         searchNewMedia()
-    }
-
-    func buildMediaPhotoVideo(columnCount: Int) {
-        var pointSize: CGFloat = 0
-
-        switch columnCount {
-        case 0...1: pointSize = 60
-        case 2...3: pointSize = 30
-        case 4...5: pointSize = 25
-        default: pointSize = 20
-        }
-        if let image = UIImage(systemName: "photo.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize))?.withTintColor(.systemGray4, renderingMode: .alwaysOriginal) {
-            photoImage = image
-        }
-        if let image = UIImage(systemName: "video.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize))?.withTintColor(.systemGray4, renderingMode: .alwaysOriginal) {
-            videoImage = image
-        }
     }
 
     @MainActor
@@ -405,5 +440,24 @@ class NCMedia: UIViewController {
             session: session,
             force: force
         )
+    }
+
+    // MARK: - Places
+
+    /// The places the photos were taken, as albums; a place opens its photos.
+    private func showPlaces() {
+        guard let controller else { return }
+        let account = controller.account
+        let screen = PlacesScreen(account: account) { [weak self, weak controller] place in
+            guard let self, let controller, place.account == controller.account else { return }
+            let detailController = AlbumsViewController()
+            detailController.initialAlbum = place
+            self.navigationController?.pushViewController(detailController, animated: true)
+        }
+        let hostingController = UIHostingController(rootView: screen.environment(\.localAccount, account))
+        hostingController.title = NSLocalizedString("_places_", comment: "")
+        hostingController.navigationItem.largeTitleDisplayMode = .never
+        hostingController.view.tintColor = NCBrandColor.shared.getElement(account: account)
+        navigationController?.pushViewController(hostingController, animated: true)
     }
 }

@@ -28,6 +28,9 @@ struct AlbumDetailsScreen: View {
         ) {
             PhotoSelectionSheet(controller: controller, onPhotosSelected: viewModel.onPhotosSelected)
         }
+        .sheet(isPresented: $viewModel.isSharingSheetVisible) {
+            AlbumSharingSheet(viewModel: viewModel.makeSharingViewModel())
+        }
         .inputAlbumNameAlert(
             isPresented: $viewModel.isRenameAlbumPopupVisible,
             albumName: $viewModel.newAlbumName,
@@ -41,11 +44,11 @@ struct AlbumDetailsScreen: View {
             }
         )
         .alert(
-            NSLocalizedString("_albums_delete_album_popup_title_", comment: ""),
+            NSLocalizedString(viewModel.isShared ? "_albums_leave_album_popup_title_" : "_albums_delete_album_popup_title_", comment: ""),
             isPresented: $viewModel.isDeleteAlbumPopupVisible,
             actions: {
                 Button(
-                    NSLocalizedString("_delete_", comment: ""),
+                    NSLocalizedString(viewModel.isShared ? "_albums_leave_album_btn_" : "_delete_", comment: ""),
                     role: .destructive,
                     action: viewModel.onDeleteAlbumPopupConfirm
                 )
@@ -56,31 +59,37 @@ struct AlbumDetailsScreen: View {
                 )
             },
             message: {
-                Text(NSLocalizedString("_albums_delete_album_popup_desc_", comment: ""))
+                Text(NSLocalizedString(viewModel.isShared ? "_albums_leave_album_popup_desc_" : "_albums_delete_album_popup_desc_", comment: ""))
             }
         )
-        .onAppear {
-            // Force end selection mode so the tab bar remains visible on this screen
-            NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidEnd"), object: nil)
-        }
-        .onDisappear {
-            NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidEnd"), object: nil)
-        }
-        .onChange(of: viewModel.isPhotoSelectionSheetVisible) { _, isPresented in
-            if isPresented == false {
-                NotificationCenter.default.post(name: Notification.Name("NCSelectionModeDidEnd"), object: nil)
-            }
-        }
     }
 
     @ViewBuilder
     private func content() -> some View {
         if viewModel.isLoading && !viewModel.hasCachedPhotos {
-            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The same message Media shows while it searches.
+            ContentUnavailableView {
+                Label {
+                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
+                } icon: {
+                    Image(systemName: "photo")
+                        .foregroundStyle(.tint)
+                }
+            }
         } else if let error = viewModel.errorMessage {
-            ScrollView {
-                Text(error)
-                    .frame(maxWidth: .infinity)
+            // Pull to refresh keeps working, so the scroll view spans the screen.
+            GeometryReader { proxy in
+                ScrollView {
+                    ContentUnavailableView {
+                        Label {
+                            Text(error)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                                .foregroundStyle(.tint)
+                        }
+                    }
+                    .frame(minHeight: proxy.size.height)
+                }
             }
             .refreshable { viewModel.onPulledToRefresh() }
         } else if viewModel.photos.isEmpty {
@@ -93,11 +102,12 @@ struct AlbumDetailsScreen: View {
                 controller: controller,
                 photos: viewModel.photos,
                 albumTitle: viewModel.screenTitle,
-                onRemovePhoto: { photo in
+                onRemovePhoto: viewModel.isPlace ? nil : { photo in
                     Task { @MainActor in
                         await viewModel.removePhoto(photo)
                     }
-                }
+                },
+                showsMapInViewer: viewModel.isPlace
             )
             .refreshable { viewModel.onPulledToRefresh() }
         }

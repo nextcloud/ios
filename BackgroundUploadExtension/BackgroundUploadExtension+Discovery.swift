@@ -255,6 +255,8 @@ extension BackgroundUploadExtension {
 
         if let creationDate = asset.creationDate {
             metadata.creationDate = creationDate as NSDate
+            // The Media timeline sorts by capture date: start from the asset's until the server sends its own.
+            metadata.datePhotosOriginal = creationDate as NSDate
         }
 
         if let modificationDate = asset.modificationDate {

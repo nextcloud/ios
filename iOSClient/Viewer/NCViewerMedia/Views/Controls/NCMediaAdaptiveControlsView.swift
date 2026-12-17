@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import MapKit
 import NextcloudKit
 
 // MARK: - Lower panel composition
@@ -23,7 +24,9 @@ struct NCMediaAdaptiveControlsView: View {
         VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
             NCMediaAdaptiveActionsHost(
                 makeActionsView: makeActionsView,
-                showsInformation: false,
+                // The map replaces the inline information of an image: offer it as a sheet.
+                showsInformation: !state.mapPins.isEmpty && !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
+                showsFullScreen: !state.mapPins.isEmpty && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
                 showsAudioOptions: !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.audio.rawValue,
                 playbackOptions: model.playbackOptions,
                 fileName: model.selectedMetadata.map { $0.fileNameView.isEmpty ? $0.fileName : $0.fileNameView } ?? ""
@@ -102,7 +105,18 @@ struct NCMediaAdaptiveControlsView: View {
                 canGoPrevious: model.selectedIndex > 0,
                 canGoNext: model.selectedIndex < model.numberOfPages - 1,
                 onPrevious: { selectAdjacentPage(offset: -1) },
-                onNext: { selectAdjacentPage(offset: 1) }
+                onNext: { selectAdjacentPage(offset: 1) },
+                mapPins: state.mapPins,
+                mapInitialPosition: state.mapInitialPosition,
+                onSelectPin: { ocIds, position in
+                    // The model may have reordered or dropped pages, so look the page up by its id.
+                    if let index = (0..<model.numberOfPages).first(where: { ocIds.contains(model.ocId(at: $0) ?? "") }) {
+                        selectAdjacentPage(offset: index - model.selectedIndex)
+                    } else {
+                        // A pin of the map that is not one of the pages: its photos become the pages.
+                        state.onSelectOtherPins?(ocIds, position)
+                    }
+                }
             )
         } else if let metadata = model.selectedMetadata, metadata.classFile == NKTypeClassFile.audio.rawValue {
             NCAudioAdaptiveControlsView(
@@ -172,6 +186,15 @@ final class NCMediaAdaptiveControlsState: ObservableObject {
     @Published var isFoldedLayout = false
     /// Retain only the visible image's EXIF; the model owns original downloads in the buffer.
     @Published var imageInformation: (ocId: String, exif: NCExifData)?
+    /// Where photos were taken: the pages (a place) or more than the pages (every photo of the photo map).
+    /// Set by callers that already know it; folded images then show a map instead of the information card.
+    var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
+    /// Where the map opens, at which zoom; without it the map frames all its pins.
+    var mapInitialPosition: (center: MKMapPoint, scale: Double)?
+    /// Set when the map shows more photos than the pages: called for a pin whose photos are not pages.
+    var onSelectOtherPins: ((_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void)?
+    /// iPad only: the user asked for the media full screen, so the viewer does not split for the map.
+    @Published var isMapHidden = false
     private struct VideoCoverRegistration {
         let owner: UUID
         let controls: NCVideoPlaybackCoverPresentation
@@ -221,7 +244,7 @@ final class NCMediaAdaptiveActionsView: UIStackView {
     private let fileNameLabel = UILabel()
     private weak var playbackOptions: NCMediaPlaybackOptions?
 
-    init(closeAction: UIAction, moreButton: UIButton, infoAction: UIAction? = nil) {
+    init(closeAction: UIAction, moreButton: UIButton, infoAction: UIAction? = nil, fullScreenAction: UIAction? = nil) {
         super.init(frame: .zero)
         axis = .horizontal
         alignment = .center
@@ -263,6 +286,15 @@ final class NCMediaAdaptiveActionsView: UIStackView {
             infoButton.addAction(infoAction, for: .touchUpInside)
             addArrangedSubview(infoButton)
             informationButton = infoButton
+        }
+        if let fullScreenAction {
+            let button = UIButton(type: .system)
+            button.setImage(UIImage(systemName: "arrow.up.left.and.arrow.down.right"), for: .normal)
+            button.accessibilityLabel = NSLocalizedString("_full_screen_", comment: "")
+            button.addAction(fullScreenAction, for: .touchUpInside)
+            button.isHidden = true
+            addArrangedSubview(button)
+            fullScreenButton = button
         }
         repeatButton.accessibilityLabel = NSLocalizedString("_repeat_current_media_", comment: "")
         repeatButton.addAction(UIAction { [weak self] _ in self?.playbackOptions?.toggleRepeat() }, for: .touchUpInside)
@@ -328,6 +360,8 @@ final class NCMediaAdaptiveActionsView: UIStackView {
     }
 
     private(set) var informationButton: UIButton?
+    /// Leaves the split layout. Only an iPad needs it: a foldable iPhone is opened flat instead.
+    private(set) var fullScreenButton: UIButton?
 
     required init(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -337,6 +371,7 @@ final class NCMediaAdaptiveActionsView: UIStackView {
 private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
     let makeActionsView: () -> UIView
     let showsInformation: Bool
+    let showsFullScreen: Bool
     let showsAudioOptions: Bool
     @ObservedObject var playbackOptions: NCMediaPlaybackOptions
     let fileName: String
@@ -351,6 +386,7 @@ private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
         // UIStackView removes the hidden image-only button from its layout and accessibility.
         guard let actions = uiView as? NCMediaAdaptiveActionsView else { return }
         actions.informationButton?.isHidden = !showsInformation
+        actions.fullScreenButton?.isHidden = !(showsFullScreen && uiView.traitCollection.userInterfaceIdiom == .pad)
         actions.configureAudioOptions(showsAudioOptions ? playbackOptions : nil)
         actions.setFileName(fileName)
     }
@@ -363,7 +399,8 @@ private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
 struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
     let mediaView: NCMediaViewerPagingView
     let model: NCMediaViewerModel
-    let state: NCMediaAdaptiveControlsState
+    /// Observed so that hiding or showing the map lays the container out again.
+    @ObservedObject var state: NCMediaAdaptiveControlsState
     let makeActionsView: () -> UIView
     let supportsAdaptiveLayout: Bool
     let onLayoutModeChanged: (Bool) -> Void
@@ -388,6 +425,9 @@ struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
         controller.onLayoutModeChanged = onLayoutModeChanged
         controller.loadViewIfNeeded()
         controller.layoutView.isLayoutEnabled = supportsAdaptiveLayout
+        // Only an image shows the map: any other page would split for a nearly empty lower half.
+        controller.layoutView.splitsWithoutFold = !state.mapPins.isEmpty && !state.isMapHidden
+            && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue
     }
 }
 

@@ -9,6 +9,7 @@ struct NCShareUploadButton: View {
     let fileCount: Int
     var isPreparing = false
     var title: String?
+    var folderName: String?
     var minimumLabelHeight: CGFloat?
     let action: @MainActor () -> Void
 
@@ -20,7 +21,7 @@ struct NCShareUploadButton: View {
                         .tint(.white)
                     Text(NSLocalizedString("_share_conflict_checking_", comment: ""))
                 } else {
-                    Text(title ?? String.localizedStringWithFormat(NSLocalizedString("_share_upload_to_", comment: ""), fileCount))
+                    Text(title ?? defaultTitle)
                 }
             }
             .lineLimit(2)
@@ -31,5 +32,13 @@ struct NCShareUploadButton: View {
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: 12))
         .padding(.horizontal, 16)
+    }
+
+    /// Names the destination, which may be out of sight in the folder list.
+    private var defaultTitle: String {
+        guard let folderName else {
+            return String.localizedStringWithFormat(NSLocalizedString("_share_upload_to_", comment: ""), fileCount)
+        }
+        return String.localizedStringWithFormat(NSLocalizedString("_share_upload_to_folder_", comment: ""), fileCount, folderName)
     }
 }

@@ -5,7 +5,6 @@
 import UIKit
 import SwiftUI
 import NextcloudKit
-import LucidBanner
 
 class NCMainNavigationController: UINavigationController, UINavigationControllerDelegate {
     let database = NCManageDatabase.shared
@@ -13,7 +12,6 @@ class NCMainNavigationController: UINavigationController, UINavigationController
     let utility = NCUtility()
     let utilityFileSystem = NCUtilityFileSystem()
     let appDelegate = (UIApplication.shared.delegate as? AppDelegate)!
-    let menuPlusButton: UIButton = NCMenuPlusButton(type: .system)
 
     var controller: NCMainTabBarController? {
         self.tabBarController as? NCMainTabBarController
@@ -41,6 +39,8 @@ class NCMainNavigationController: UINavigationController, UINavigationController
 
     /// Latest option menu of each navigation item, read when its overflow menu opens. See `setOptionMenu(_:for:)`.
     private let optionMenus = NSMapTable<UINavigationItem, UIMenu>.weakToStrongObjects()
+    /// The (…) button of screens that show the option menu as their own item. See `optionMenuItem(_:for:)`.
+    private let optionItems = NSMapTable<UINavigationItem, UIBarButtonItem>.weakToStrongObjects()
 
     lazy var sidebarButtonItem: UIBarButtonItem = {
         let action = UIAction(title: NSLocalizedString("_sidebar_navigation_", comment: ""), image: UIImage(systemName: "sidebar.left")) { [weak self] _ in
@@ -71,6 +71,14 @@ class NCMainNavigationController: UINavigationController, UINavigationController
 
     // MARK: - View Life Cycle
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The sidebar column lines up with this bar, which settles after the tab bar controller's layout.
+        if controller?.selectedViewController === self {
+            controller?.layoutSidebarRail()
+        }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         self.delegate = self
@@ -78,52 +86,8 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         setNavigationBarAppearance()
         setNavigationBarHidden(false, animated: true)
 
-        configurePlusButton()
+        menuPlus = NCContextMenuPlus(navigationController: self)
         observeNotifications()
-    }
-
-    // MARK: - Plus Button
-
-    private func configurePlusButton() {
-        let buttonSize: CGFloat = 44
-        let plusConfiguration = UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)
-        let plusImage = UIImage(systemName: "plus", withConfiguration: plusConfiguration)?.withRenderingMode(.alwaysTemplate)
-
-        if #available(iOS 26.0, *) {
-            var glassConfiguration = UIButton.Configuration.prominentGlass()
-            glassConfiguration.image = plusImage
-            menuPlusButton.configuration = glassConfiguration
-        } else {
-            menuPlusButton.setImage(plusImage, for: .normal)
-            menuPlusButton.contentHorizontalAlignment = .center
-            menuPlusButton.contentVerticalAlignment = .center
-            menuPlusButton.layer.cornerRadius = buttonSize / 2
-            menuPlusButton.layer.masksToBounds = false
-            menuPlusButton.layer.shadowColor = UIColor.black.cgColor
-            menuPlusButton.layer.shadowOpacity = 0.18
-            menuPlusButton.layer.shadowRadius = 8
-            menuPlusButton.layer.shadowOffset = CGSize(width: 0, height: 4)
-        }
-
-        menuPlusButton.setPlusButtonColor(NCBrandColor.shared.getElement(account: session.account))
-        menuPlusButton.showsMenuAsPrimaryAction = true
-        menuPlusButton.alpha = 0
-        menuPlusButton.isEnabled = false
-        menuPlusButton.translatesAutoresizingMaskIntoConstraints = false
-        menuPlusButton.accessibilityLabel = NSLocalizedString("_add_", comment: "")
-        // The minimized upload banner keeps away from the + button.
-        menuPlusButton.lucidBannerAvoids = true
-
-        view.addSubview(menuPlusButton)
-
-        NSLayoutConstraint.activate([
-            menuPlusButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
-            menuPlusButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
-            menuPlusButton.widthAnchor.constraint(equalToConstant: buttonSize),
-            menuPlusButton.heightAnchor.constraint(equalToConstant: buttonSize)
-        ])
-
-        menuPlus = NCContextMenuPlus(menuPlusButton: menuPlusButton, navigationController: self)
     }
 
     // MARK: - Notifications
@@ -146,6 +110,8 @@ class NCMainNavigationController: UINavigationController, UINavigationController
 
                 let capabilities = await NKCapabilities.shared.getCapabilities(for: account)
                 guard controller.account == account else { return }
+                // Shares and Team folders in the sidebar column depend on the capabilities.
+                controller.updateSidebarRailSelection()
                 let session = NCSession.shared.getSession(account: account)
 
                 if capabilities.notification.isEmpty {
@@ -181,7 +147,7 @@ class NCMainNavigationController: UINavigationController, UINavigationController
             viewController.navigationItem.navigationBarMinimization.minimizationBehavior = .never
         }
 
-        menuPlus?.updatePlusButtonVisibility(for: viewController, animation: false)
+        menuPlus?.updatePlusButtonVisibility(for: viewController)
         Task { @MainActor in
             setNavigationBarAppearance()
             await updateNavigationMenu()
@@ -233,6 +199,7 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         }
         cancel.accessibilityLabel = NSLocalizedString("_cancel_", comment: "")
         navigationItem.additionalOverflowItems = nil
+        navigationItem.pinnedTrailingGroup = nil
         navigationItem.trailingItemGroups = [UIBarButtonItemGroup(barButtonItems: [cancel], representativeItem: nil)]
     }
 
@@ -252,17 +219,78 @@ class NCMainNavigationController: UINavigationController, UINavigationController
 
         let menu = await createOptionMenu()
         guard self.topViewController === topViewController, !isEditingContent else { return }
-        setOptionMenu(menu, for: topViewController.navigationItem)
-        topViewController.navigationItem.trailingItemGroups = []
+        let navigationItem = topViewController.navigationItem
+        if let menu, let plusItem = menuPlus?.plusItem(for: topViewController) {
+            // UIKit always draws its overflow button last in the vertical bar, so the option menu
+            // gets its own (…) button with the (+) after it. Each group is drawn as its own button,
+            // and the pinned group sits on the trailing edge and never moves to the overflow menu.
+            let optionItem = optionMenuItem(menu, for: navigationItem)
+            layoutTrailingItems(optionItem: optionItem, plusItem: plusItem, in: navigationItem)
+        } else {
+            setOptionMenu(menu, for: navigationItem)
+            navigationItem.trailingItemGroups = []
+            navigationItem.pinnedTrailingGroup = nil
+        }
     }
 
     func createOptionMenu() async -> UIMenu? { return nil }
 
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        // Traits such as the vertical bar edge are up to date only once the transition ends.
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.layoutTrailingItems()
+        }
+    }
+
+    private func layoutTrailingItems() {
+        guard let topViewController, !isEditingContent,
+              let optionItem = optionItems.object(forKey: topViewController.navigationItem),
+              let plusItem = menuPlus?.plusItem(for: topViewController) else {
+            return
+        }
+        layoutTrailingItems(optionItem: optionItem, plusItem: plusItem, in: topViewController.navigationItem)
+    }
+
+    /// Places the (…) and the (+) as two separate buttons, the (+) after the (…).
+    ///
+    /// The pinned group sits on the trailing edge and never moves to the overflow menu. In a
+    /// horizontal bar the trailing edge is on the right, so the (+) is pinned; in the vertical bar
+    /// it is the top, so the (…) is pinned there instead. In landscape both buttons stay in the
+    /// top bar, on the right: in the vertical bar they would squeeze the tabs into one button.
+    private func layoutTrailingItems(optionItem: UIBarButtonItem, plusItem: UIBarButtonItem, in navigationItem: UINavigationItem) {
+        let size = view.window?.bounds.size ?? view.bounds.size
+        let isLandscape = size.width > size.height
+        var hasVerticalBar = false
+        if #available(iOS 27.1, *) {
+            hasVerticalBar = traitCollection.verticalBarEdge != .unspecified
+            let behavior: UIBarButtonItem.AxisBehavior = hasVerticalBar && isLandscape ? .horizontalOnly : .automatic
+            optionItem.axisBehavior = behavior
+            plusItem.axisBehavior = behavior
+        }
+        let usesVerticalBar = hasVerticalBar && !isLandscape
+        let trailingItem = usesVerticalBar ? plusItem : optionItem
+        let pinnedItem = usesVerticalBar ? optionItem : plusItem
+        if navigationItem.trailingItemGroups.first?.barButtonItems != [trailingItem] {
+            navigationItem.trailingItemGroups = [UIBarButtonItemGroup(barButtonItems: [trailingItem], representativeItem: nil)]
+        }
+        if navigationItem.pinnedTrailingGroup?.barButtonItems != [pinnedItem] {
+            navigationItem.pinnedTrailingGroup = UIBarButtonItemGroup(barButtonItems: [pinnedItem], representativeItem: nil)
+        }
+    }
+
     func updateMenuOption() async {
-        guard let topViewController, topViewController.navigationItem.additionalOverflowItems != nil else { return }
+        guard let topViewController, optionMenus.object(forKey: topViewController.navigationItem) != nil else { return }
         let menu = await createOptionMenu()
-        guard self.topViewController === topViewController, topViewController.navigationItem.additionalOverflowItems != nil else { return }
-        setOptionMenu(menu, for: topViewController.navigationItem)
+        let navigationItem = topViewController.navigationItem
+        guard self.topViewController === topViewController, optionMenus.object(forKey: navigationItem) != nil else { return }
+        if optionItems.object(forKey: navigationItem) != nil {
+            if let menu {
+                optionMenus.setObject(menu, forKey: navigationItem)
+            }
+        } else {
+            setOptionMenu(menu, for: navigationItem)
+        }
     }
 
     /// Shares UIKit's overflow button with navigation items that no longer fit in the bar.
@@ -283,7 +311,24 @@ class NCMainNavigationController: UINavigationController, UINavigationController
             return
         }
 
-        navigationItem.additionalOverflowItems = UIDeferredMenuElement.uncached { [weak self, weak navigationItem] completion in
+        navigationItem.additionalOverflowItems = deferredOptionMenu(for: navigationItem)
+    }
+
+    /// Returns the option menu as a (…) button of its own, for screens that place items after it.
+    func optionMenuItem(_ menu: UIMenu, for navigationItem: UINavigationItem) -> UIBarButtonItem {
+        optionMenus.setObject(menu, forKey: navigationItem)
+        navigationItem.additionalOverflowItems = nil
+        if let item = optionItems.object(forKey: navigationItem) {
+            return item
+        }
+        let item = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [deferredOptionMenu(for: navigationItem)]))
+        item.accessibilityLabel = NSLocalizedString("_more_", comment: "")
+        optionItems.setObject(item, forKey: navigationItem)
+        return item
+    }
+
+    private func deferredOptionMenu(for navigationItem: UINavigationItem) -> UIDeferredMenuElement {
+        UIDeferredMenuElement.uncached { [weak self, weak navigationItem] completion in
             guard let navigationItem,
                   let menu = self?.optionMenus.object(forKey: navigationItem) else {
                 completion([])
@@ -310,7 +355,8 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         items.removeAll { $0 === loadingItem }
         let isFiles = topViewController is NCFiles
         if isFiles || topViewController === viewControllers.first,
-           controller != nil,
+           let controller,
+           !controller.showsSidebarRail,
            !isEditingContent {
             items.insert(sidebarButtonItem, at: 0)
             if isFiles {
@@ -387,38 +433,6 @@ class NCMainNavigationController: UINavigationController, UINavigationController
             for item in visibleItems {
                 applyTint(item, color: color)
             }
-        }
-    }
-}
-
-private final class NCMenuPlusButton: NCMenuButton {
-    // Keep hit testing so taps don't fall through if the button is disabled, hidden or low alpha.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        if let view = super.hitTest(point, with: event) {
-            return view
-        }
-
-        guard !isEnabled, !isHidden, alpha >= 0.01, bounds.contains(point) else {
-            return nil
-        }
-
-        return self
-    }
-
-    override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
-        guard isEnabled else { return nil }
-
-        return super.contextMenuInteraction(interaction, configurationForMenuAtLocation: location)
-    }
-}
-
-extension UIButton {
-    func setPlusButtonColor(_ color: UIColor) {
-        if #available(iOS 26.0, *) {
-            tintColor = color
-        } else {
-            backgroundColor = color
-            tintColor = .white
         }
     }
 }

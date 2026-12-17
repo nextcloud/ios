@@ -14,6 +14,14 @@ class AlbumsViewController: UIViewController {
     private(set) var detailsViewModel: AlbumDetailsViewModel?
     private var cancellables: Set<AnyCancellable> = []
     private var hostingController: UIHostingController<AnyView>?
+    private var changeUserObserver: NSObjectProtocol?
+
+    deinit {
+        // Block observers are not removed by the system when their owner goes away.
+        if let changeUserObserver {
+            NotificationCenter.default.removeObserver(changeUserObserver)
+        }
+    }
     internal lazy var serverDataActivityIndicator: UIActivityIndicatorView = {
         let indicator = UIActivityIndicatorView(style: .medium)
         indicator.hidesWhenStopped = true
@@ -33,7 +41,7 @@ class AlbumsViewController: UIViewController {
         // Needed, since we use NCViewerMediaPage to show the media, which expects this!
         navigationController?.navigationBar.prefersLargeTitles = false
 
-        NotificationCenter.default.addObserver(
+        changeUserObserver = NotificationCenter.default.addObserver(
             forName: NSNotification.Name(rawValue: NCGlobal.shared.notificationCenterChangeUser),
             object: nil,
             queue: .main

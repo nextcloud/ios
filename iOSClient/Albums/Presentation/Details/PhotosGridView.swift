@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import CoreLocation
 import NextcloudKit
 
 struct PhotosGridView: View {
@@ -11,21 +12,35 @@ struct PhotosGridView: View {
 
     let photos: [AlbumPhoto]
     let albumTitle: String
-    let onRemovePhoto: (AlbumPhoto) -> Void
+    /// nil when photos cannot be removed, as in a place.
+    let onRemovePhoto: ((AlbumPhoto) -> Void)?
+    /// A place: the viewer then shows its photos on a map when it has the room.
+    let showsMapInViewer: Bool
+    /// Shown between the cover and the photos, as the subfolders of a folder.
+    private let header: AnyView?
 
     @State private var photoToRemove: AlbumPhoto?
     @State private var openingPhoto: AlbumPhoto?
+    @State private var isOpeningFromCover = false
+    /// Where the visible photos sit in the window, by photo id, for the viewer to zoom out of and back
+    /// into. Never read in `body`, so that scrolling does not redraw the grid.
+    @State private var cellFrames: [String: CGRect] = [:]
+    @State private var coverFrame: CGRect?
 
     init(
         controller: NCMainTabBarController,
         photos: [AlbumPhoto],
         albumTitle: String,
-        onRemovePhoto: @escaping (AlbumPhoto) -> Void
+        onRemovePhoto: ((AlbumPhoto) -> Void)?,
+        showsMapInViewer: Bool = false,
+        header: AnyView? = nil
     ) {
         self.controller = controller
         self.photos = photos
         self.albumTitle = albumTitle
         self.onRemovePhoto = onRemovePhoto
+        self.showsMapInViewer = showsMapInViewer
+        self.header = header
     }
 
     private func columns(for width: CGFloat) -> [GridItem] {
@@ -54,6 +69,7 @@ struct PhotosGridView: View {
                 VStack(spacing: 16) {
                     if let coverPhoto {
                         Button {
+                            isOpeningFromCover = true
                             openingPhoto = coverPhoto
                         } label: {
                             ZStack(alignment: .bottomLeading) {
@@ -63,6 +79,7 @@ struct PhotosGridView: View {
                                     showsMediaTypeIcon: false
                                 )
                                 .id(coverPhoto.id)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { coverFrame = $0 }
 
                                 LinearGradient(
                                     colors: [.clear, .black.opacity(0.7)],
@@ -90,22 +107,29 @@ struct PhotosGridView: View {
                         .buttonStyle(.plain)
                     }
 
+                    header
+
                     LazyVGrid(columns: columns(for: geometry.size.width), spacing: 1) {
                         ForEach(sortedPhotos) { photo in
                             Button {
+                                isOpeningFromCover = false
                                 openingPhoto = photo
                             } label: {
                                 PhotoGridItemView(photo: photo)
+                                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cellFrames[photo.id] = $0 }
+                                    .onDisappear { cellFrames[photo.id] = nil }
                             }
                             .disabled(openingPhoto != nil)
                             .contextMenu {
-                                Button(role: .destructive) {
-                                    photoToRemove = photo
-                                } label: {
-                                    Label(
-                                        NSLocalizedString("_remove_from_album_", comment: ""),
-                                        systemImage: "minus.circle"
-                                    )
+                                if onRemovePhoto != nil {
+                                    Button(role: .destructive) {
+                                        photoToRemove = photo
+                                    } label: {
+                                        Label(
+                                            NSLocalizedString("_remove_from_album_", comment: ""),
+                                            systemImage: "minus.circle"
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -133,7 +157,7 @@ struct PhotosGridView: View {
             presenting: photoToRemove
         ) { photo in
             Button(NSLocalizedString("_remove_from_album_", comment: ""), role: .destructive) {
-                onRemovePhoto(photo)
+                onRemovePhoto?(photo)
             }
             Button(NSLocalizedString("_cancel_", comment: ""), role: .cancel) {}
         } message: { _ in
@@ -181,6 +205,15 @@ struct PhotosGridView: View {
                 ? selected.ocId
                 : utility.paddedFileId(albumPhoto.id) + instanceId
         }
+        // The photos of a place that know where they were taken.
+        let mapPins = !showsMapInViewer ? [] : zip(ocIds, sortedPhotos).compactMap { ocId, albumPhoto -> (ocId: String, coordinate: CLLocationCoordinate2D)? in
+            let coordinate = CLLocationCoordinate2D(latitude: albumPhoto.metadata.latitude, longitude: albumPhoto.metadata.longitude)
+            guard coordinate.latitude != 0 || coordinate.longitude != 0, CLLocationCoordinate2DIsValid(coordinate) else { return nil }
+            return (ocId: ocId, coordinate: coordinate)
+        }
+        // The viewer asks by ocId where to zoom back into; the grid knows its photos by file id.
+        let photoIds = Dictionary(zip(ocIds, sortedPhotos.map(\.id)), uniquingKeysWith: { first, _ in first })
+        let openingFrame = isOpeningFromCover ? coverFrame : cellFrames[photo.id]
         let model = NCMediaViewerModel(
             currentMetadata: selected,
             ocIds: ocIds,
@@ -189,9 +222,29 @@ struct PhotosGridView: View {
         )
         NCMediaViewerPresenter.shared.show(
             model: model,
-            viewerTransitionSource: nil,
+            viewerTransitionSource: viewerTransitionSource(photoId: photo.id, frame: openingFrame),
             from: controller.view,
-            contextMenuController: nil
+            contextMenuController: controller,
+            mapPins: mapPins,
+            closingTransitionSourceProvider: { ocId in
+                photoIds[ocId].flatMap { viewerTransitionSource(photoId: $0, frame: cellFrames[$0]) }
+            }
         )
+    }
+
+    /// The photo at `frame` in the window, as the viewer zooms out of it and back into it.
+    /// nil when it is off screen or has no saved preview: the viewer then fades.
+    private func viewerTransitionSource(photoId: String, frame: CGRect?) -> NCMediaViewerTransitionSource? {
+        guard let frame,
+              let photo = photos.first(where: { $0.id == photoId }),
+              let window = controller.view.window,
+              window.bounds.intersects(frame) else {
+            return nil
+        }
+        let metadata = photo.metadata
+        guard let image = NCUtility().getImage(ocId: metadata.ocId, etag: metadata.etag, ext: NCGlobal.shared.previewExt512, userId: metadata.userId, urlBase: metadata.urlBase) else {
+            return nil
+        }
+        return NCMediaViewerTransitionSource(image: image, sourceFrame: frame)
     }
 }
