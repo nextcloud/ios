@@ -29,9 +29,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>Upload %1$ld file to %2$@</string>
+			<string>Laadi %1$ld fail üles „%2$@“ kausta</string>
 			<key>other</key>
-			<string>Upload %1$ld files to %2$@</string>
+			<string>Laadi %1$ld faili üles „%2$@“ kausta</string>
 		</dict>
 	</dict>
 	<key>_remaining_share_downloads_</key>
