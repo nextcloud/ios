@@ -205,7 +205,7 @@
       "location" : "https://github.com/nextcloud/NextcloudKit",
       "state" : {
         "branch" : "main",
-        "revision" : "6fcace378576f8ce8c85dfd6b08d1370a69e0ad7"
+        "revision" : "d2e5fa7ac38108d1811ba010cd8d94e9f49ab129"
       }
     },
     {
