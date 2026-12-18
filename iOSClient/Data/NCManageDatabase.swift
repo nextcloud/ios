@@ -518,6 +518,8 @@ final class NCManageDatabase: @unchecked Sendable {
     // MARK: -
     // MARK: SWIFTUI PREVIEW
 
+#if DEBUG
+    /// Demo accounts for Xcode previews. Debug only, so the demo credentials never ship in a release build.
     func createDBForPreview() async {
         // Account
         let account = "marinofaggiana https://cloudtest.nextcloud.com"
@@ -535,4 +537,5 @@ final class NCManageDatabase: @unchecked Sendable {
         userProfile2.email = "cloudtest@nextcloud.com"
         await setAccountUserProfileAsync(account: account2, userProfile: userProfile2)
     }
+#endif
 }

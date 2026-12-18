@@ -39,11 +39,13 @@ class NCAccountSettingsModel: ObservableObject, ViewOnAppearHandling {
     init(controller: NCMainTabBarController?, delegate: NCAccountSettingsModelDelegate?) {
         self.controller = controller
         self.delegate = delegate
+#if DEBUG
         if isXcodeRunningForPreviews {
             Task {
                 await self.database.createDBForPreview()
             }
         }
+#endif
         onViewAppear()
         observeTableAccount()
     }
