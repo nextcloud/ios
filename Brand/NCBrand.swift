@@ -133,26 +133,26 @@ final class NCBrandOptions: @unchecked Sendable {
             if let str = configurationManaged[NCGlobal.shared.configuration_brand] as? String {
                 brand = str
             }
-            if let str = configurationManaged[NCGlobal.shared.configuration_disable_intro] as? String {
-                disable_intro = (str as NSString).boolValue
+            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_intro]) {
+                disable_intro = value
             }
-            if let str = configurationManaged[NCGlobal.shared.configuration_disable_multiaccount] as? String {
-                disable_multiaccount = (str as NSString).boolValue
+            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_multiaccount]) {
+                disable_multiaccount = value
             }
-            if let str = configurationManaged[NCGlobal.shared.configuration_disable_crash_service] as? String {
-                disable_crash_service = (str as NSString).boolValue
+            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_crash_service]) {
+                disable_crash_service = value
             }
-            if let str = configurationManaged[NCGlobal.shared.configuration_disable_log] as? String {
-                disable_log = (str as NSString).boolValue
+            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_log]) {
+                disable_log = value
             }
-            if let str = configurationManaged[NCGlobal.shared.configuration_disable_more_external_site] as? String {
-                disable_more_external_site = (str as NSString).boolValue
+            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_more_external_site]) {
+                disable_more_external_site = value
             }
-            if let str = configurationManaged[NCGlobal.shared.configuration_disable_openin_file] as? String {
-                disable_openin_file = (str as NSString).boolValue
+            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_disable_openin_file]) {
+                disable_openin_file = value
             }
-            if let str = configurationManaged[NCGlobal.shared.configuration_enforce_passcode_lock] as? String {
-                enforce_passcode_lock = (str as NSString).boolValue
+            if let value = Self.managedBool(configurationManaged[NCGlobal.shared.configuration_enforce_passcode_lock]) {
+                enforce_passcode_lock = value
             }
         }
 
@@ -162,6 +162,18 @@ final class NCBrandOptions: @unchecked Sendable {
             // DEBUG SERVER PUSH
             // pushNotificationServerProxy = "https://c0004.customerpush.nextcloud.com"
         }
+    }
+
+    /// Reads a boolean from the managed app configuration (MDM).
+    ///
+    /// MDM servers send it as a Boolean or as a String such as "true", "YES" or "1", so both are accepted.
+    /// Returns `nil` when the key is missing or holds another type, so the default stays.
+    static func managedBool(_ value: Any?) -> Bool? {
+        if let string = value as? String {
+            return (string as NSString).boolValue
+        }
+
+        return value as? Bool
     }
 
     @objc func getUserAgent() -> String {
