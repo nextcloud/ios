@@ -44,6 +44,11 @@ final class NCAudioNowPlayingController {
 
     /// Makes `model` the owner of the Now Playing session and enables the remote commands.
     func activate(_ model: NCAudioViewerModel, metadata: NCAudioNowPlayingMetadata) {
+        // Without an owner every other method of this class does nothing.
+        guard !NCBrandOptions.shared.disable_external_playback else {
+            return
+        }
+
         if owner !== model {
             owner = model
             clearPublishedState()

@@ -145,6 +145,8 @@ final class NCUtility: NSObject, Sendable {
 
         if let location = NCManageDatabase.shared.getLocationFromLatAndLong(latitude: latitude, longitude: longitude) {
             completion(location)
+        } else if NCBrandOptions.shared.disable_map_services {
+            completion(nil)
         } else {
             geocoder.reverseGeocodeLocation(llocation) { placemarks, error in
                 if error == nil, let placemark = placemarks?.first {

@@ -14,7 +14,8 @@ class NCPushNotification {
     func subscribingNextcloudServerPushNotification(account: String, urlBase: String) async {
         let preferences = NCPreferences()
         let proxyServerUrl = NCBrandOptions.shared.pushNotificationServerProxy
-        guard !proxyServerUrl.isEmpty,
+        guard !NCBrandOptions.shared.disable_push_notification,
+              !proxyServerUrl.isEmpty,
               let pushTokenHash = NCEndToEndEncryption.shared().createSHA512(preferences.deviceTokenPushNotification) else {
             return
         }

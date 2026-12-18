@@ -42,7 +42,7 @@ struct NCUploadAssetsView: View {
                                         }) {
                                             Label(NSLocalizedString("_rename_", comment: ""), systemImage: "pencil")
                                         }
-                                        if item.asset?.type == .photo || item.asset?.type == .livePhoto {
+                                        if !NCBrandOptions.shared.disable_quicklook, item.asset?.type == .photo || item.asset?.type == .livePhoto {
                                             Button(action: {
                                                 if model.presentedQuickLook(index: index, fileNamePath: fileNamePath) {
                                                     self.index = index
@@ -131,7 +131,7 @@ struct NCUploadAssetsView: View {
                         }
                     }
 
-                    if !model.tempAssets.isEmpty {
+                    if !model.tempAssets.isEmpty, !NCBrandOptions.shared.disable_save_to_photo_library {
                         Section {
                             Toggle(NSLocalizedString("_save_to_camera_roll_", comment: ""), isOn: $model.saveToCameraRoll)
                                 .font(.body)

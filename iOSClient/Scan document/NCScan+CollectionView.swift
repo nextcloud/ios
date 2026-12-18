@@ -43,6 +43,7 @@ extension NCScan: UICollectionViewDataSource {
                     self.collectionViewSource.deleteItems(at: [indexPath])
                 }
             }
+            cell.modify.isHidden = NCBrandOptions.shared.disable_quicklook
             cell.modify.action(for: .touchUpInside) { sender in
                 let buttonPosition: CGPoint = (sender as? UIButton)!.convert(.zero, to: self.collectionViewSource)
                 if let indexPath = self.collectionViewSource.indexPathForItem(at: buttonPosition) {

@@ -585,8 +585,9 @@ final class NCVideoAVPlayerViewController: UIViewController {
     }
 
     private func configureExternalPlayback() {
-        player.allowsExternalPlayback = true
-        player.usesExternalPlaybackWhileExternalScreenIsActive = true
+        let isAllowed = !NCBrandOptions.shared.disable_external_playback
+        player.allowsExternalPlayback = isAllowed
+        player.usesExternalPlaybackWhileExternalScreenIsActive = isAllowed
     }
 
     private func configurePictureInPicture() {

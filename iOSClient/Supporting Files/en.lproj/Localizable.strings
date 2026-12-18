@@ -912,3 +912,4 @@
 "_error_password_incorrect_" = "The password is incorrect.";
 "_error_file_busy_" = "The file is still being transferred. Try again later.";
 "_error_login_server_not_found_" = "No server was found at this address.";
+"_preview_not_available_" = "No preview is available for this file.";

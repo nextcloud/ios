@@ -101,6 +101,20 @@ final class NCBrandOptions: @unchecked Sendable {
     var disable_mobileconfig: Bool = false  
     var disable_show_more_nextcloud_apps_in_settings: Bool = false
     var disable_source_code_in_settings: Bool = false
+    /// No registration for remote notifications and no subscription on the push proxy.
+    var disable_push_notification: Bool = false
+    /// Hides every way to save a file to the photo library.
+    var disable_save_to_photo_library: Bool = false
+    /// Hides the photo map and no longer resolves coordinates to a place name.
+    var disable_map_services: Bool = false
+    /// No AirPlay, no playback on an external screen, no controls on the Lock Screen.
+    var disable_external_playback: Bool = false
+    /// Hides "Play video from a link".
+    var disable_play_from_url: Bool = false
+    /// Never asks for an App Store review.
+    var disable_store_review: Bool = false
+    /// Never opens the system Quick Look preview: no preview of files without a viewer of their own, no image markup.
+    var disable_quicklook: Bool = false
     var enforce_passcode_lock = false
     var enforce_privacyScreenEnabled = false
 
