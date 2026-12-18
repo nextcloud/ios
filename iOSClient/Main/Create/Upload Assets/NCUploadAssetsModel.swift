@@ -147,7 +147,8 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
         self.tempAssets = tempAssets
         self.serverUrl = serverUrl
         self.controller = controller
-        self.saveToCameraRoll = NCPreferences().saveCameraMediaToCameraRoll
+        // A preference saved before the option was turned on must not apply.
+        self.saveToCameraRoll = !NCBrandOptions.shared.disable_save_to_photo_library && NCPreferences().saveCameraMediaToCameraRoll
 
         self.useAutoUploadFolder = keychain.getUploadUseAutoUploadFolder(account: session.account)
         self.useAutoUploadSubFolder = keychain.getUploadUseAutoUploadSubFolder(account: session.account)

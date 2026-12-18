@@ -489,9 +489,11 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
                     }
                     .buttonStyle(.plain)
 
-                    NCAirPlayRoutePickerView()
-                        .frame(width: NCMediaAdaptiveControlsLayout.actionsHeight, height: NCMediaAdaptiveControlsLayout.actionsHeight)
-                        .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 12))
+                    if !NCBrandOptions.shared.disable_external_playback {
+                        NCAirPlayRoutePickerView()
+                            .frame(width: NCMediaAdaptiveControlsLayout.actionsHeight, height: NCMediaAdaptiveControlsLayout.actionsHeight)
+                            .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 12))
+                    }
 
                 case .vlcTracks:
                     subtitleActionMenu(

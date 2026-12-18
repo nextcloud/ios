@@ -170,9 +170,11 @@ struct NCAudioViewerContentView: View {
 
                         Spacer()
 
-                        NCAirPlayRoutePickerView(prioritizesVideoDevices: false)
-                            .frame(width: 38, height: 38)
-                            .audioControlGlassBackground(shape: Circle())
+                        if !NCBrandOptions.shared.disable_external_playback {
+                            NCAirPlayRoutePickerView(prioritizesVideoDevices: false)
+                                .frame(width: 38, height: 38)
+                                .audioControlGlassBackground(shape: Circle())
+                        }
                     }
                     .padding(.horizontal, 28)
                     .padding(.bottom, mainSpacing)

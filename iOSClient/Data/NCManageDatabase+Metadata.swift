@@ -203,7 +203,7 @@ extension tableMetadata {
     }
 
     var isModifiableWithQuickLook: Bool {
-        if directory || isEndToEndEncrypted {
+        if directory || isEndToEndEncrypted || NCBrandOptions.shared.disable_quicklook {
             return false
         }
         return isPDF || isImage

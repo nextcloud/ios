@@ -25,7 +25,10 @@ class NCMediaNavigationController: NCMainNavigationController {
 
         // Rebuild from Media's state, not UIKit's derived leftBarButtonItems.
         // Moving items into groups can change that getter during Select/Cancel.
-        var items: [UIBarButtonItem] = [media.buttonDateBarItem, media.buttonPlacesBarItem, media.buttonMapBarItem]
+        var items: [UIBarButtonItem] = [media.buttonDateBarItem, media.buttonPlacesBarItem]
+        if !NCBrandOptions.shared.disable_map_services {
+            items.append(media.buttonMapBarItem)
+        }
         // The sidebar column, when shown, replaces this button.
         if media === viewControllers.first, let controller, !controller.showsSidebarRail, !media.isEditMode {
             items.insert(sidebarButtonItem, at: 0)
@@ -309,7 +312,7 @@ class NCMediaNavigationController: NCMainNavigationController {
             self.present(alert, animated: true)
         }
 
-        let playMenu = UIMenu(title: NSLocalizedString("_play_", comment: ""), image: utility.loadImage(named: "play.circle"), children: [playFile, playURL])
+        let playMenu = UIMenu(title: NSLocalizedString("_play_", comment: ""), image: utility.loadImage(named: "play.circle"), children: NCBrandOptions.shared.disable_play_from_url ? [playFile] : [playFile, playURL])
 
         let selectAll = UIMenu(title: "", options: .displayInline, children: [
             UIAction(

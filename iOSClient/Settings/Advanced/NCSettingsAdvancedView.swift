@@ -69,17 +69,19 @@ struct NCSettingsAdvancedView: View {
             })
 
             // Save camera media to camera roll
-            Section(content: {
-                Toggle(NSLocalizedString("_save_to_camera_roll_", comment: ""), isOn: $model.saveCameraMediaToCameraRoll)
-                    .font(.body)
-                    .tint(Color(NCBrandColor.shared.getElement(account: model.session.account)))
-                    .onChange(of: model.saveCameraMediaToCameraRoll) {
-                        model.updateSaveCameraMediaToCameraRoll()
-                    }
-            }, footer: {
-                Text(NSLocalizedString("_save_to_camera_roll_desc_", comment: ""))
-                    .font(.footnote)
-            })
+            if !NCBrandOptions.shared.disable_save_to_photo_library {
+                Section(content: {
+                    Toggle(NSLocalizedString("_save_to_camera_roll_", comment: ""), isOn: $model.saveCameraMediaToCameraRoll)
+                        .font(.body)
+                        .tint(Color(NCBrandColor.shared.getElement(account: model.session.account)))
+                        .onChange(of: model.saveCameraMediaToCameraRoll) {
+                            model.updateSaveCameraMediaToCameraRoll()
+                        }
+                }, footer: {
+                    Text(NSLocalizedString("_save_to_camera_roll_desc_", comment: ""))
+                        .font(.footnote)
+                })
+            }
             // Section : Files App
             if !NCBrandOptions.shared.disable_openin_file {
                 Section(content: {

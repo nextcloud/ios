@@ -119,6 +119,7 @@ class NCContextMenuViewer: NSObject {
         }
 
         if !webView,
+           !NCBrandOptions.shared.disable_save_to_photo_library,
            NCNetworking.shared.isOnline,
            let metadataMOV = NCManageDatabase.shared.getMetadataLivePhoto(metadata: metadata) {
             savingActions.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
