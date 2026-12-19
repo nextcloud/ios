@@ -29,9 +29,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>Upload %1$ld file to %2$@</string>
+			<string>Overfør %1$ld fil til %2$@</string>
 			<key>other</key>
-			<string>Upload %1$ld files to %2$@</string>
+			<string>Overfør %1$ld filer til %2$@</string>
 		</dict>
 	</dict>
 	<key>_remaining_share_downloads_</key>
