@@ -35,9 +35,15 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
 			<key>one</key>
-			<string>Upload %1$ld file to %2$@</string>
+			<string>Uaslódáil comhad %1$ld chuig %2$@</string>
+			<key>two</key>
+			<string>Uaslódáil %1$ld comhad chuig %2$@</string>
+			<key>few</key>
+			<string>Uaslódáil %1$ld comhad chuig %2$@</string>
+			<key>many</key>
+			<string>Uaslódáil %1$ld comhad chuig %2$@</string>
 			<key>other</key>
-			<string>Upload %1$ld files to %2$@</string>
+			<string>Uaslódáil %1$ld comhad chuig %2$@</string>
 		</dict>
 	</dict>
 	<key>_remaining_share_downloads_</key>
