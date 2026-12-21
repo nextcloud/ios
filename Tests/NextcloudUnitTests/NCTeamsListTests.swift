@@ -129,4 +129,24 @@ struct NCTeamsListTests {
         #expect(NCTeamsError.addMember(NKError(statusCode: 403, fallbackDescription: "")) == NSLocalizedString("_team_error_add_member_not_allowed_", comment: ""))
         #expect(NCTeamsError.invitation(server, accept: false) == NSLocalizedString("_teams_invitation_decline_failed_", comment: ""))
     }
+
+    @Test("Saving an account's teams replaces them in order and leaves other accounts alone")
+    func savedTeams() async {
+        let database = NCManageDatabase.shared
+        let account = UUID().uuidString
+        let otherAccount = UUID().uuidString
+
+        await database.setTeamsAsync(account: account, teams: [team("a", name: "A", initiator: nil), team("b", name: "B", initiator: nil)])
+        await database.setTeamsAsync(account: otherAccount, teams: [team("a", name: "A", initiator: nil)])
+        await database.setTeamsAsync(account: account, teams: [team("c", name: "C", initiator: nil), team("b", name: "B", initiator: nil)])
+
+        let saved = await database.getTeamsAsync(account: account)
+        let otherSaved = await database.getTeamsAsync(account: otherAccount)
+
+        await database.setTeamsAsync(account: account, teams: [])
+        await database.setTeamsAsync(account: otherAccount, teams: [])
+
+        #expect(saved.map(\.id) == ["c", "b"])
+        #expect(otherSaved.map(\.id) == ["a"])
+    }
 }
