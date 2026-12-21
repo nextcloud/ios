@@ -13,6 +13,17 @@ struct NCShareExpirationDateTests {
         try #require(try? Date(string, strategy: Date.ISO8601FormatStyle(timeZone: .gmt)))
     }
 
+    @Test("The date picker omits text editing shortcuts")
+    @MainActor
+    func datePickerOmitsTextShortcuts() {
+        let cell = NCShareDateCell(share: NKShare())
+        let shortcuts = cell.textField.inputAssistantItem
+        #expect(shortcuts.leadingBarButtonGroups.isEmpty)
+        #expect(shortcuts.trailingBarButtonGroups.isEmpty)
+        #expect(cell.textField.inputView === cell.picker)
+        #expect(cell.textField.inputAccessoryView != nil)
+    }
+
     @Test("The server's expiration date is sent back as the same day")
     func serverDateKeepsItsDay() throws {
         // NextcloudKit parses the server's "2026-12-05 23:59:59" as UTC.
