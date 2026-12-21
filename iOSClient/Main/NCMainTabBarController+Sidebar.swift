@@ -91,7 +91,8 @@ extension NCMainTabBarController {
 
     /// Widens the sidebar to its own width, dropping the mask, or narrows it back into the column.
     private func animateSidebarReveal(open: Bool, completion: (() -> Void)? = nil) {
-        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.25, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+        // Same duration as the sidebar sliding in where there is no column (NCSidebarView), so both open alike.
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.3, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
             self.updateSidebarReveal(width: open ? self.sidebarRevealFullWidth : self.sidebarRevealMinWidth)
         } completion: { _ in
             if open {
@@ -450,7 +451,7 @@ extension NCMainTabBarController: UIGestureRecognizerDelegate {
 // The swipe from the leading edge still opens the sidebar over the content.
 extension NCMainTabBarController {
     static let sidebarRailWidth: CGFloat = 64
-    private static let sidebarDockedWidth: CGFloat = 320
+    private static let sidebarDockedWidth: CGFloat = 280
     /// The room the content keeps beside the expanded sidebar. With less (an iPad or a Duo in portrait),
     /// the system tab bar and the navigation bar no longer fit beside it.
     private static let sidebarDockedMinimumContentWidth: CGFloat = 600
@@ -530,6 +531,7 @@ extension NCMainTabBarController {
             navigationController.configureSidebarButton()
         }
         updateSidebarRailSelection()
+        updateTabBarMinimizeBehavior()
         view.setNeedsLayout()
     }
 

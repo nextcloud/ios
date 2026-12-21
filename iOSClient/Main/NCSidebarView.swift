@@ -78,6 +78,7 @@ struct NCSidebarView: View {
     /// Narrowing back into the column: the titles go first.
     @State private var hidesBeyondRail = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
 
     private var activeAccount: String {
         updatedAccount ?? account
@@ -142,7 +143,7 @@ struct NCSidebarView: View {
             guard !isClosing, !Task.isCancelled else { return }
             updateHeaderLayout()
             // From the column UIKit already reveals it: animating here too would make its glass buttons flash in.
-            withAnimation(reduceMotion || narrowIntoRail != nil ? nil : .easeOut(duration: 0.2)) {
+            withAnimation(reduceMotion || narrowIntoRail != nil ? nil : .easeOut(duration: 0.3)) {
                 isVisible = true
             }
         }
@@ -554,7 +555,15 @@ struct NCSidebarView: View {
 
     @ViewBuilder
     private var sidebarBackground: some View {
-        if #available(iOS 26.0, *) {
+        if alignsWithRail {
+            // Beside the content there is nothing to show through: glass only renders differently while
+            // the sidebar widens and narrows, which flickers on a dark background.
+            // Without the glass and its edge, a hairline tells the sidebar from the content, as the column's does.
+            Color(uiColor: .systemBackground)
+                .overlay(alignment: .trailing) {
+                    Color(uiColor: .separator).frame(width: 1 / displayScale)
+                }
+        } else if #available(iOS 26.0, *) {
             Color.clear
                 .glassEffect(.regular, in: Rectangle())
         } else {
@@ -724,7 +733,7 @@ struct NCSidebarView: View {
             narrowIntoRail(action)
             return
         }
-        withAnimation(reduceMotion ? nil : .easeIn(duration: 0.2), completionCriteria: .removed) {
+        withAnimation(reduceMotion ? nil : .easeIn(duration: 0.3), completionCriteria: .removed) {
             isVisible = false
         } completion: {
             action()
