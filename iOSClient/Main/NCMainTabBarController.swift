@@ -157,10 +157,13 @@ class NCMainTabBarController: UITabBarController {
     /// The behavior belongs to the whole tab bar controller, not to one tab,
     /// so it is switched on only while Media or Albums is selected. The other tabs are
     /// used for navigation and keep the system default (`.automatic`), as before.
+    ///
+    /// Not beside the sidebar column (iPad, iPhone Duo opened flat): the collapsed
+    /// button sits at the leading edge, where the column would cover it.
     func updateTabBarMinimizeBehavior() {
         guard #available(iOS 26.0, *) else { return }
         let isPhotoGrid = selectedViewController is NCMediaNavigationController || selectedViewController is NCAlbumsNavigationController
-        let behavior: UITabBarController.MinimizeBehavior = isPhotoGrid ? .onScrollDown : .automatic
+        let behavior: UITabBarController.MinimizeBehavior = isPhotoGrid && !showsSidebarRail ? .onScrollDown : .automatic
         if tabBarMinimizeBehavior != behavior {
             tabBarMinimizeBehavior = behavior
         }

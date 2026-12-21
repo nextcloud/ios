@@ -142,7 +142,7 @@ struct NCSidebarView: View {
             guard !isClosing, !Task.isCancelled else { return }
             updateHeaderLayout()
             // From the column UIKit already reveals it: animating here too would make its glass buttons flash in.
-            withAnimation(reduceMotion || narrowIntoRail != nil ? nil : .easeOut(duration: 0.2)) {
+            withAnimation(reduceMotion || narrowIntoRail != nil ? nil : .easeOut(duration: 0.3)) {
                 isVisible = true
             }
         }
@@ -724,7 +724,7 @@ struct NCSidebarView: View {
             narrowIntoRail(action)
             return
         }
-        withAnimation(reduceMotion ? nil : .easeIn(duration: 0.2), completionCriteria: .removed) {
+        withAnimation(reduceMotion ? nil : .easeIn(duration: 0.3), completionCriteria: .removed) {
             isVisible = false
         } completion: {
             action()

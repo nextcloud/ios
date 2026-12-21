@@ -91,7 +91,8 @@ extension NCMainTabBarController {
 
     /// Widens the sidebar to its own width, dropping the mask, or narrows it back into the column.
     private func animateSidebarReveal(open: Bool, completion: (() -> Void)? = nil) {
-        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.25, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+        // Same duration as the sidebar sliding in where there is no column (NCSidebarView), so both open alike.
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.3, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
             self.updateSidebarReveal(width: open ? self.sidebarRevealFullWidth : self.sidebarRevealMinWidth)
         } completion: { _ in
             if open {
@@ -530,6 +531,7 @@ extension NCMainTabBarController {
             navigationController.configureSidebarButton()
         }
         updateSidebarRailSelection()
+        updateTabBarMinimizeBehavior()
         view.setNeedsLayout()
     }
 
