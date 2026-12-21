@@ -451,7 +451,7 @@ extension NCMainTabBarController: UIGestureRecognizerDelegate {
 // The swipe from the leading edge still opens the sidebar over the content.
 extension NCMainTabBarController {
     static let sidebarRailWidth: CGFloat = 64
-    private static let sidebarDockedWidth: CGFloat = 320
+    private static let sidebarDockedWidth: CGFloat = 280
     /// The room the content keeps beside the expanded sidebar. With less (an iPad or a Duo in portrait),
     /// the system tab bar and the navigation bar no longer fit beside it.
     private static let sidebarDockedMinimumContentWidth: CGFloat = 600

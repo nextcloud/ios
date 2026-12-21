@@ -554,7 +554,11 @@ struct NCSidebarView: View {
 
     @ViewBuilder
     private var sidebarBackground: some View {
-        if #available(iOS 26.0, *) {
+        if alignsWithRail {
+            // Beside the content there is nothing to show through: glass only renders differently while
+            // the sidebar widens and narrows, which flickers on a dark background.
+            Color(uiColor: .systemBackground)
+        } else if #available(iOS 26.0, *) {
             Color.clear
                 .glassEffect(.regular, in: Rectangle())
         } else {
