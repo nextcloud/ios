@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import NextcloudKit
 
 extension NCMainTabBarController {
     /// - Parameter interactive: the opening drag widens it out of the column; otherwise it widens by itself.
@@ -148,6 +149,9 @@ extension NCMainTabBarController {
         }, openTeams: { [weak self] in
             self?.removeSidebar()
             self?.openSidebarTeams()
+        }, openTeam: { [weak self] team in
+            self?.removeSidebar()
+            self?.openSidebarTeams(showing: team)
         }, openTransfers: { [weak self] in
             self?.removeSidebar()
             self?.openSidebarTransfers()
@@ -375,7 +379,8 @@ extension NCMainTabBarController {
         selectSidebarDestination(navigationController)
     }
 
-    private func openSidebarTeams() {
+    /// Opens the Teams list, pushing `team` unless it is an invitation, which is answered from the list.
+    private func openSidebarTeams(showing team: NKTeam? = nil) {
         let model = NCTeamsModel(session: NCSession.shared.getSession(controller: self), sceneIdentifier: sceneIdentifier)
 
         let hostingController = UIHostingController(rootView: NCTeamsView(model: model))
@@ -397,6 +402,10 @@ extension NCMainTabBarController {
         }
 
         selectSidebarDestination(navigationController)
+
+        if let team, !team.isInvitation {
+            navigationController.showTeam(team, animated: false)
+        }
     }
 
     func openSidebarTransfers() {

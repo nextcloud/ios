@@ -36,6 +36,7 @@ struct NCSidebarView: View {
     let openShares: () -> Void
     let openGroupfolders: () -> Void
     let openTeams: () -> Void
+    let openTeam: (NKTeam) -> Void
     let openTransfers: () -> Void
     let openOffline: () -> Void
     let openTrash: () -> Void
@@ -71,6 +72,7 @@ struct NCSidebarView: View {
     /// starts with the rows the column shows, instead of adding Shares and Team folders a moment later.
     private static var knownCapabilities: [String: NKCapabilities.Capabilities] = [:]
     @State private var notificationCount: Int?
+    @State private var teams = NCTeamsSections(teams: [])
     @State private var isVisible = false
     @State private var isClosing = false
     /// Opening from the column: what the column does not show (titles, the rows below Transfers) shows
@@ -80,6 +82,14 @@ struct NCSidebarView: View {
     @State private var hidesBeyondRail = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
+
+    /// Keeps each account's teams so the section shows at once when the sidebar reopens.
+    private static var cachedTeams: [String: NCTeamsSections] = [:]
+
+    /// Invitations first, then a few of the user's teams; the rest are under All teams.
+    private var sidebarTeams: [NKTeam] {
+        Array((teams.invitations + teams.myTeams).prefix(5))
+    }
 
     private var activeAccount: String {
         updatedAccount ?? account
@@ -250,6 +260,21 @@ struct NCSidebarView: View {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
             }
         }
+        .task(id: activeAccount) {
+            // The column doesn't show the teams.
+            guard !isRail else { return }
+
+            let account = activeAccount
+            teams = Self.cachedTeams[account] ?? NCTeamsSections(teams: [])
+
+            let result = await NextcloudKit.shared.getTeams(account: account)
+
+            guard !Task.isCancelled, result.error == .success else { return }
+
+            let sections = NCTeamsSections(teams: result.teams ?? [])
+            Self.cachedTeams[account] = sections
+            teams = sections
+        }
         .task(id: "\(activeAccount)-\(capabilitiesRevision)") {
             // Account changes and server updates cancel the previous read automatically.
             let capabilities = await NCManageDatabase.shared.getCapabilities(account: activeAccount)
@@ -344,14 +369,25 @@ struct NCSidebarView: View {
                             // Not in the column: they fade in as the sidebar opens from it.
                             Group {
                                 sectionTitle("_teams_", top: 20)
-                                sidebarItem("_teams_all_",
+                                ForEach(sidebarTeams) { team in
+                                    sidebarItem(Text(verbatim: team.displayName),
+                                                icon: NCTeamAvatarView(source: .team(id: team.id),
+                                                                       displayName: team.displayName,
+                                                                       session: NCSession.shared.getSession(account: activeAccount),
+                                                                       size: 28),
+                                                subtitle: team.isInvitation ? NSLocalizedString("_teams_invited_", comment: "") : nil) {
+                                        openTeam(team)
+                                    }
+                                    .accessibilityIdentifier("sidebarTeam-\(team.id)")
+                                }
+                                sidebarItem(Text("_teams_all_"),
                                             icon: Image(systemName: "person.3").resizable().scaledToFit().frame(width: 28),
                                             isSelected: selectedDestination == "sidebarTeams",
                                             showsDisclosure: true,
                                             action: openTeams)
                                     .accessibilityIdentifier("sidebarTeams")
                                 sectionTitle("_media_", top: 20)
-                                sidebarItem("_auto_upload_folder_", icon: autoUploadIcon, subtitle: autoUploadSubtitle, action: openAutoUpload)
+                                sidebarItem(Text("_auto_upload_folder_"), icon: autoUploadIcon, subtitle: autoUploadSubtitle, action: openAutoUpload)
                                     .accessibilityIdentifier("sidebarAutoUpload")
                                 sidebarItem("_scanned_images_", systemImage: "doc.text.viewfinder", isSelected: false, action: openScannedImages)
                                     .accessibilityIdentifier("sidebarScannedImages")
@@ -666,14 +702,14 @@ struct NCSidebarView: View {
 
     /// A fixed icon column keeps every destination's title aligned.
     private func sidebarItem(_ title: LocalizedStringKey, systemImage: String, isSelected: Bool, subtitle: String? = nil, action: @escaping () -> Void) -> some View {
-        sidebarItem(title, icon: Image(systemName: systemImage).font(.system(size: 20, weight: .regular)), isSelected: isSelected, subtitle: subtitle, action: action)
+        sidebarItem(Text(title), icon: Image(systemName: systemImage).font(.system(size: 20, weight: .regular)), isSelected: isSelected, subtitle: subtitle, action: action)
     }
 
     private func sidebarApp(_ title: LocalizedStringKey, image: String, action: @escaping () -> Void) -> some View {
-        sidebarItem(title, icon: Image(image).resizable().scaledToFit().frame(width: 20, height: 20), action: action)
+        sidebarItem(Text(title), icon: Image(image).resizable().scaledToFit().frame(width: 20, height: 20), action: action)
     }
 
-    private func sidebarItem<Icon: View>(_ title: LocalizedStringKey, icon: Icon, isSelected: Bool = false, subtitle: String? = nil, showsDisclosure: Bool = false, action: @escaping () -> Void) -> some View {
+    private func sidebarItem<Icon: View>(_ title: Text, icon: Icon, isSelected: Bool = false, subtitle: String? = nil, showsDisclosure: Bool = false, action: @escaping () -> Void) -> some View {
         Button {
             // The docked sidebar and the column stay beside the content while it changes.
             if isPinned {
@@ -685,7 +721,7 @@ struct NCSidebarView: View {
             HStack(spacing: 12) {
                 icon.frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    title
                         .font(.callout)
                         .fontWeight(isSelected ? .semibold : .regular)
                     if let subtitle {

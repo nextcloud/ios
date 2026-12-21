@@ -10,7 +10,7 @@ final class NCTeamsNavigationController: NCMainNavigationController {
     // Teams screens set their own bar items, which the shared option menu would clear.
     override func updateNavigationMenu() async {}
 
-    func showTeam(_ team: NKTeam) {
+    func showTeam(_ team: NKTeam, animated: Bool = true) {
         guard let controller else { return }
 
         let model = NCTeamDetailModel(team: team, session: session, sceneIdentifier: controller.sceneIdentifier)
@@ -28,6 +28,6 @@ final class NCTeamsNavigationController: NCMainNavigationController {
             hostingController.navigationItem.rightBarButtonItem = settingsItem
         }
 
-        pushViewController(hostingController, animated: true)
+        pushViewController(hostingController, animated: animated)
     }
 }
