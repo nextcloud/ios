@@ -73,6 +73,7 @@ struct NCSidebarView: View {
     private static var knownCapabilities: [String: NKCapabilities.Capabilities] = [:]
     @State private var notificationCount: Int?
     @State private var teams = NCTeamsSections(teams: [])
+    @State private var teamsCollapsed = NCPreferences().sidebarTeamsCollapsed
     @State private var isVisible = false
     @State private var isClosing = false
     /// Opening from the column: what the column does not show (titles, the rows below Transfers) shows
@@ -368,24 +369,26 @@ struct NCSidebarView: View {
                                 .accessibilityIdentifier("sidebarTransfers")
                             // Not in the column: they fade in as the sidebar opens from it.
                             Group {
-                                sectionTitle("_teams_", top: 20)
-                                ForEach(sidebarTeams) { team in
-                                    sidebarItem(Text(verbatim: team.displayName),
-                                                icon: NCTeamAvatarView(source: .team(id: team.id),
-                                                                       displayName: team.displayName,
-                                                                       session: NCSession.shared.getSession(account: activeAccount),
-                                                                       size: 28),
-                                                subtitle: team.isInvitation ? NSLocalizedString("_teams_invited_", comment: "") : nil) {
-                                        openTeam(team)
+                                teamsHeader
+                                if !teamsCollapsed {
+                                    ForEach(sidebarTeams) { team in
+                                        sidebarItem(Text(verbatim: team.displayName),
+                                                    icon: NCTeamAvatarView(source: .team(id: team.id),
+                                                                           displayName: team.displayName,
+                                                                           session: NCSession.shared.getSession(account: activeAccount),
+                                                                           size: 28),
+                                                    subtitle: team.isInvitation ? NSLocalizedString("_teams_invited_", comment: "") : nil) {
+                                            openTeam(team)
+                                        }
+                                        .accessibilityIdentifier("sidebarTeam-\(team.id)")
                                     }
-                                    .accessibilityIdentifier("sidebarTeam-\(team.id)")
+                                    sidebarItem(Text("_teams_all_"),
+                                                icon: Image(systemName: "person.3").resizable().scaledToFit().frame(width: 28),
+                                                isSelected: selectedDestination == "sidebarTeams",
+                                                showsDisclosure: true,
+                                                action: openTeams)
+                                        .accessibilityIdentifier("sidebarTeams")
                                 }
-                                sidebarItem(Text("_teams_all_"),
-                                            icon: Image(systemName: "person.3").resizable().scaledToFit().frame(width: 28),
-                                            isSelected: selectedDestination == "sidebarTeams",
-                                            showsDisclosure: true,
-                                            action: openTeams)
-                                    .accessibilityIdentifier("sidebarTeams")
                                 sectionTitle("_media_", top: 20)
                                 sidebarItem(Text("_auto_upload_folder_"), icon: autoUploadIcon, subtitle: autoUploadSubtitle, action: openAutoUpload)
                                     .accessibilityIdentifier("sidebarAutoUpload")
@@ -698,6 +701,37 @@ struct NCSidebarView: View {
             .padding(.top, top)
             .padding(.bottom, 8)
             .accessibilityHidden(isRail)
+    }
+
+    /// The Teams section's title, which folds the section away.
+    private var teamsHeader: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy) {
+                teamsCollapsed.toggle()
+            }
+
+            NCPreferences().sidebarTeamsCollapsed = teamsCollapsed
+        } label: {
+            HStack {
+                Text("_teams_")
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .rotationEffect(.degrees(teamsCollapsed ? -90 : 0))
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, alignsWithRail ? 20 : 32)
+        .padding(.trailing, 32)
+        .padding(.top, 20)
+        .padding(.bottom, 8)
+        .accessibilityLabel(String(format: NSLocalizedString(teamsCollapsed ? "_share_expand_folder_" : "_share_collapse_folder_", comment: ""),
+                                   NSLocalizedString("_teams_", comment: "")))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("sidebarTeamsHeader")
     }
 
     /// A fixed icon column keeps every destination's title aligned.
