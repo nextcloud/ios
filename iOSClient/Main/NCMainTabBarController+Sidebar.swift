@@ -458,7 +458,6 @@ extension NCMainTabBarController {
     private static let sidebarRailButtonSize: CGFloat = 48
     private static let sidebarRailExpandTag = 0x5241494C
     private static let sidebarRailDividerTag = 0x5241494D
-    private static let sidebarDockedTag = 0x5241494E
 
     /// Whether the expanded sidebar fits beside the content; otherwise only the column is offered.
     private var sidebarDockFits: Bool {
@@ -510,12 +509,8 @@ extension NCMainTabBarController {
             return
         }
         sidebarRailView?.isHidden = !showsRail
-        // The expanded sidebar covers the column, also while it narrows back into it: two layers of glass,
-        // or one fading, show lighter than the column and flash. Keep VoiceOver from reading it twice.
-        let dockedOnScreen = view.viewWithTag(Self.sidebarDockedTag) != nil
-        UIView.performWithoutAnimation {
-            sidebarRailView?.alpha = dockedOnScreen ? 0 : 1
-        }
+        // The expanded sidebar covers the column: fade it out and keep VoiceOver from reading it twice.
+        sidebarRailView?.alpha = sidebarDockedController != nil ? 0 : 1
         sidebarRailView?.accessibilityElementsHidden = sidebarDockedController != nil
         // Where the expanded sidebar does not fit beside the content, only the column is offered.
         sidebarRailExpandButton?.isHidden = !dockFits
@@ -569,7 +564,6 @@ extension NCMainTabBarController {
             self?.sidebarNavigationBarCenterY(in: hostingController?.viewIfLoaded)
         }
         hostingController.view.backgroundColor = .clear
-        hostingController.view.tag = Self.sidebarDockedTag
         // It sits beside the content like the column: the keyboard must not squeeze it.
         hostingController.safeAreaRegions = .container
         // Only the view is added: UITabBarController drops child controllers that are not tabs
@@ -607,11 +601,6 @@ extension NCMainTabBarController {
             mask.frame.size.width = minWidth
         } completion: {
             hostingController.view.removeFromSuperview()
-            // Only the column comes back: deciding again here whether the sidebar fits could bring it back
-            // in the middle of a rotation or a fold, measured against the old size.
-            if self.sidebarDockedController == nil {
-                self.sidebarRailView?.alpha = 1
-            }
         }
     }
 
