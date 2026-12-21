@@ -607,7 +607,11 @@ extension NCMainTabBarController {
             mask.frame.size.width = minWidth
         } completion: {
             hostingController.view.removeFromSuperview()
-            self.updateSidebarRail()
+            // Only the column comes back: deciding again here whether the sidebar fits could bring it back
+            // in the middle of a rotation or a fold, measured against the old size.
+            if self.sidebarDockedController == nil {
+                self.sidebarRailView?.alpha = 1
+            }
         }
     }
 
