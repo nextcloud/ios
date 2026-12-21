@@ -72,7 +72,9 @@ struct NCSidebarView: View {
     /// starts with the rows the column shows, instead of adding Shares and Team folders a moment later.
     private static var knownCapabilities: [String: NKCapabilities.Capabilities] = [:]
     @State private var notificationCount: Int?
-    @State private var teams = NCTeamsSections(teams: [])
+    @State private var savedTeams: [TableTeam] = []
+    @State private var syncedTeams: [String: NKTeam] = [:]
+    @State private var isSyncingTeams = false
     @State private var teamsCollapsed = NCPreferences().sidebarTeamsCollapsed
     @State private var isVisible = false
     @State private var isClosing = false
@@ -84,12 +86,9 @@ struct NCSidebarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
-    /// Keeps each account's teams so the section shows at once when the sidebar reopens.
-    private static var cachedTeams: [String: NCTeamsSections] = [:]
-
     /// Invitations first, then a few of the user's teams; the rest are under All teams.
-    private var sidebarTeams: [NKTeam] {
-        Array((teams.invitations + teams.myTeams).prefix(5))
+    private var sidebarTeams: ArraySlice<TableTeam> {
+        savedTeams.prefix(5)
     }
 
     private var activeAccount: String {
@@ -224,6 +223,8 @@ struct NCSidebarView: View {
             // Hide the previous account's actions while loading the new cached capabilities.
             updatedAccount = account
             externalSites = []
+            savedTeams = []
+            syncedTeams = [:]
             autoUploadEnabled = nil
             autoUploadCounter.stop(reset: true)
             quotaDescription = ""
@@ -261,20 +262,36 @@ struct NCSidebarView: View {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
             }
         }
-        .task(id: activeAccount) {
+        .task(id: "\(activeAccount)-\(capabilitiesRevision)") {
             // The column doesn't show the teams.
             guard !isRail else { return }
 
             let account = activeAccount
-            teams = Self.cachedTeams[account] ?? NCTeamsSections(teams: [])
+            savedTeams = await NCManageDatabase.shared.getTeamsAsync(account: account)
+
+            guard !Task.isCancelled else { return }
+
+            isSyncingTeams = true
 
             let result = await NextcloudKit.shared.getTeams(account: account)
 
-            guard !Task.isCancelled, result.error == .success else { return }
+            guard !Task.isCancelled else { return }
+
+            isSyncingTeams = false
+
+            // Not found means Teams is gone from the server, so saved teams go too; other failures keep them.
+            guard result.error == .success || result.error.kind == .notFound else { return }
 
             let sections = NCTeamsSections(teams: result.teams ?? [])
-            Self.cachedTeams[account] = sections
-            teams = sections
+            let teams = sections.invitations + sections.myTeams
+
+            await NCManageDatabase.shared.setTeamsAsync(account: account, teams: teams)
+            let saved = await NCManageDatabase.shared.getTeamsAsync(account: account)
+
+            guard !Task.isCancelled else { return }
+
+            savedTeams = saved
+            syncedTeams = Dictionary(teams.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         }
         .task(id: "\(activeAccount)-\(capabilitiesRevision)") {
             // Account changes and server updates cancel the previous read automatically.
@@ -371,16 +388,23 @@ struct NCSidebarView: View {
                             Group {
                                 teamsHeader
                                 if !teamsCollapsed {
-                                    ForEach(sidebarTeams) { team in
-                                        sidebarItem(Text(verbatim: team.displayName),
-                                                    icon: NCTeamAvatarView(source: .team(id: team.id),
-                                                                           displayName: team.displayName,
+                                    ForEach(sidebarTeams, id: \.id) { saved in
+                                        // A saved team opens only once the server confirms it.
+                                        let team = syncedTeams[saved.id]
+
+                                        sidebarItem(Text(verbatim: saved.displayName),
+                                                    icon: NCTeamAvatarView(source: .team(id: saved.id),
+                                                                           displayName: saved.displayName,
                                                                            session: NCSession.shared.getSession(account: activeAccount),
                                                                            size: 28),
-                                                    subtitle: team.isInvitation ? NSLocalizedString("_teams_invited_", comment: "") : nil) {
-                                            openTeam(team)
+                                                    subtitle: saved.isInvitation ? NSLocalizedString("_teams_invited_", comment: "") : nil) {
+                                            if let team {
+                                                openTeam(team)
+                                            }
                                         }
-                                        .accessibilityIdentifier("sidebarTeam-\(team.id)")
+                                        .disabled(team == nil)
+                                        .opacity(team == nil ? 0.4 : 1)
+                                        .accessibilityIdentifier("sidebarTeam-\(saved.id)")
                                     }
                                     sidebarItem(Text("_teams_all_"),
                                                 icon: Image(systemName: "person.3").resizable().scaledToFit().frame(width: 28),
@@ -715,6 +739,10 @@ struct NCSidebarView: View {
             HStack {
                 Text("_teams_")
                 Spacer()
+                if isSyncingTeams {
+                    ProgressView()
+                        .controlSize(.mini)
+                }
                 Image(systemName: "chevron.down")
                     .font(.footnote.weight(.semibold))
                     .rotationEffect(.degrees(teamsCollapsed ? -90 : 0))
