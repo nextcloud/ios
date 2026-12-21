@@ -12,10 +12,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
+			<key>zero</key>
+			<string>رفع %ld ملف</string>
 			<key>one</key>
-			<string>Upload %ld file</string>
+			<string>رفع %ld ملف</string>
+			<key>two</key>
+			<string>رفع %ld ملفين</string>
+			<key>few</key>
+			<string>رفع %ld ملفات</string>
+			<key>many</key>
+			<string>رفع %ld ملفًا</string>
 			<key>other</key>
-			<string>Upload %ld files</string>
+			<string>رفع %ld ملف</string>
 		</dict>
 	</dict>
 	<key>_share_upload_to_folder_</key>
@@ -28,10 +36,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
+			<key>zero</key>
+			<string>رفع %1$ld ملف إلى %2$@</string>
 			<key>one</key>
-			<string>Upload %1$ld file to %2$@</string>
+			<string>رفع %1$ld ملف إلى %2$@</string>
+			<key>two</key>
+			<string>رفع %1$ld ملفين إلى %2$@</string>
+			<key>few</key>
+			<string>رفع %1$ld ملفات إلى %2$@</string>
+			<key>many</key>
+			<string>رفع %1$ld ملفًا إلى %2$@</string>
 			<key>other</key>
-			<string>Upload %1$ld files to %2$@</string>
+			<string>رفع %1$ld ملف إلى %2$@</string>
 		</dict>
 	</dict>
 	<key>_remaining_share_downloads_</key>
@@ -68,10 +84,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
+			<key>zero</key>
+			<string>%d ملف في قائمة الانتظار</string>
 			<key>one</key>
-			<string>%d file in queue</string>
+			<string>%d ملف في قائمة الانتظار</string>
+			<key>two</key>
+			<string>%d ملفان في قائمة الانتظار</string>
+			<key>few</key>
+			<string>%d ملفات في قائمة الانتظار</string>
+			<key>many</key>
+			<string>%d ملفًا في قائمة الانتظار</string>
 			<key>other</key>
-			<string>%d files in queue</string>
+			<string>%d ملف في قائمة الانتظار</string>
 		</dict>
 	</dict>
 	<key>_focused_auto_upload_photos_to_back_up_</key>
@@ -84,10 +108,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
+			<key>zero</key>
+			<string>لديك %d ملف لنسخه احتياطيًا</string>
 			<key>one</key>
-			<string>You have %d file to back up</string>
+			<string>لديك %d ملف لنسخه احتياطيًا</string>
+			<key>two</key>
+			<string>لديك %d ملفان لنسخهما احتياطيًا</string>
+			<key>few</key>
+			<string>لديك %d ملفات لنسخها احتياطيًا</string>
+			<key>many</key>
+			<string>لديك %d ملفًا لنسخها احتياطيًا</string>
 			<key>other</key>
-			<string>You have %d files to back up</string>
+			<string>لديك %d ملف لنسخها احتياطيًا</string>
 		</dict>
 	</dict>
 	<key>_focused_auto_upload_failed_</key>
@@ -100,10 +132,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
+			<key>zero</key>
+			<string>فشل %d</string>
 			<key>one</key>
-			<string>%d failed</string>
+			<string>فشل %d</string>
+			<key>two</key>
+			<string>فشل %d</string>
+			<key>few</key>
+			<string>فشل %d</string>
+			<key>many</key>
+			<string>فشل %d</string>
 			<key>other</key>
-			<string>%d failed</string>
+			<string>فشل %d</string>
 		</dict>
 	</dict>
 	<key>_albums_photos_count_</key>
@@ -116,10 +156,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
+			<key>zero</key>
+			<string>%d صورة</string>
 			<key>one</key>
-			<string>%d photo</string>
+			<string>%d صورة</string>
+			<key>two</key>
+			<string>%d صورتان</string>
+			<key>few</key>
+			<string>%d صور</string>
+			<key>many</key>
+			<string>%d صورةً</string>
 			<key>other</key>
-			<string>%d photos</string>
+			<string>%d صورة</string>
 		</dict>
 	</dict>
 	<key>_albums_list_photos_and_videos_count_</key>
@@ -132,10 +180,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
+			<key>zero</key>
+			<string>%d صورة أو فيديو</string>
 			<key>one</key>
-			<string>%d photo or video</string>
+			<string>%d صورة أو فيديو</string>
+			<key>two</key>
+			<string>%d من الصور ومقاطع الفيديو</string>
+			<key>few</key>
+			<string>%d صور ومقاطع فيديو</string>
+			<key>many</key>
+			<string>%d صورةً ومقطع فيديو</string>
 			<key>other</key>
-			<string>%d photos and videos</string>
+			<string>%d صورة ومقطع فيديو</string>
 		</dict>
 	</dict>
 	<key>_folders_count_</key>
@@ -148,10 +204,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
+			<key>zero</key>
+			<string>%ld مجلد</string>
 			<key>one</key>
-			<string>%ld folder</string>
+			<string>%ld مجلد</string>
+			<key>two</key>
+			<string>%ld مجلدان</string>
+			<key>few</key>
+			<string>%ld مجلدات</string>
+			<key>many</key>
+			<string>%ld مجلدًا</string>
 			<key>other</key>
-			<string>%ld folders</string>
+			<string>%ld مجلد</string>
 		</dict>
 	</dict>
 	<key>_files_count_</key>
@@ -164,10 +228,18 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
+			<key>zero</key>
+			<string>%ld ملف</string>
 			<key>one</key>
-			<string>%ld file</string>
+			<string>%ld ملف</string>
+			<key>two</key>
+			<string>%ld ملفان</string>
+			<key>few</key>
+			<string>%ld ملفات</string>
+			<key>many</key>
+			<string>%ld ملفًا</string>
 			<key>other</key>
-			<string>%ld files</string>
+			<string>%ld ملف</string>
 		</dict>
 	</dict>
 </dict>
