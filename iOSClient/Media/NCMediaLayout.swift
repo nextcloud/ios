@@ -119,6 +119,25 @@ public class NCMediaLayout: UICollectionViewLayout {
         needsPrepare = false
         preparedSignature = signature
 
+        // A new width gives every item a new height, so the same offset would show other photos and the
+        // grid would cross-fade into them (sidebar expanding beside it, rotation): keep the first visible one in place.
+        let widthChangeAnchor = preparedLayoutsWidth != 0 && preparedLayoutsWidth != collectionView.bounds.width
+            ? layoutAttributesForElements(in: collectionView.bounds)?
+                .filter { $0.representedElementCategory == .cell }
+                .min { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }
+                .map { (indexPath: $0.indexPath, distance: $0.frame.minY - collectionView.bounds.minY) }
+            : nil
+        defer {
+            if let widthChangeAnchor, let frame = layoutAttributesForItem(at: widthChangeAnchor.indexPath)?.frame {
+                let inset = collectionView.adjustedContentInset
+                let maxY = max(-inset.top, collectionViewContentSize.height - collectionView.bounds.height + inset.bottom)
+                let offsetY = min(max(frame.minY - widthChangeAnchor.distance, -inset.top), maxY)
+                if abs(collectionView.contentOffset.y - offsetY) > 0.5 {
+                    collectionView.contentOffset.y = offsetY
+                }
+            }
+        }
+
         let dataVersion = delegate.getLayoutDataVersion()
         if dataVersion != preparedLayoutsDataVersion || collectionView.bounds.width != preparedLayoutsWidth {
             preparedLayouts.removeAll()
