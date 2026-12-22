@@ -18,12 +18,16 @@ actor NCMediaLabelIndex {
     struct Photo: Sendable {
         let ocId: String
         let etag: String
+        let date: Date
         let previewPath: String
     }
 
     private struct Entry: Codable {
         var etag: String
         var labels: [String]
+        /// When the photo was taken, to show the newest first without asking the database.
+        /// Missing in files saved before it was kept; `update` fills it in.
+        var date: Date?
     }
 
     /// Vision gives every label a confidence from 0 to 1; below this the label is often wrong.
@@ -51,12 +55,19 @@ actor NCMediaLabelIndex {
     private var names: [String: [String: String]] = [:]
 
     /// Analyzes the photos that are new or changed and have a saved preview, then returns the ids
-    /// of the photos of each label. `progress` gets how many of the photos to analyze are done.
+    /// of the photos of each label, the newest first. `progress` gets how many of the photos to
+    /// analyze are done.
     func update(photos: [Photo], account: String, progress: @Sendable (_ done: Int, _ total: Int) -> Void) -> [String: [String]] {
         let known = entries[account] ?? load(account: account)
         // The photos that are gone from the account are forgotten.
         let ids = Set(photos.map(\.ocId))
         var accountEntries = known.filter { ids.contains($0.key) }
+        // The dates are kept up to date without analyzing the photo again.
+        var datesChanged = false
+        for photo in photos where accountEntries[photo.ocId] != nil && accountEntries[photo.ocId]?.date != photo.date {
+            accountEntries[photo.ocId]?.date = photo.date
+            datesChanged = true
+        }
 
         let pending = photos.filter {
             accountEntries[$0.ocId]?.etag != $0.etag && FileManager.default.fileExists(atPath: $0.previewPath)
@@ -64,7 +75,7 @@ actor NCMediaLabelIndex {
         for (index, photo) in pending.enumerated() {
             if Task.isCancelled { break }
             if let labels = Self.labels(ofImageAt: photo.previewPath) {
-                accountEntries[photo.ocId] = Entry(etag: photo.etag, labels: labels)
+                accountEntries[photo.ocId] = Entry(etag: photo.etag, labels: labels, date: photo.date)
             }
             if index % 20 == 0 {
                 progress(index, pending.count)
@@ -75,28 +86,31 @@ actor NCMediaLabelIndex {
             }
         }
         entries[account] = accountEntries
-        if !pending.isEmpty || accountEntries.count != known.count {
+        if !pending.isEmpty || datesChanged || accountEntries.count != known.count {
             save(accountEntries, account: account)
         }
 
-        return Self.photosByLabel(photos, entries: accountEntries)
+        // A changed photo that could not be analyzed again is left out: its labels are of the old picture.
+        let etags = Dictionary(photos.map { ($0.ocId, $0.etag) }, uniquingKeysWith: { first, _ in first })
+        let current = accountEntries.filter { etags[$0.key] == $0.value.etag }
+        return Self.photosByLabel(current)
     }
 
-    /// The ids of the photos of each label as analyzed so far, without analyzing anything:
-    /// what can be shown at once while `update` looks at the new photos.
-    func saved(photos: [Photo], account: String) -> [String: [String]] {
+    /// The ids of the photos of each label as saved, the newest first, without analyzing anything
+    /// and without the database: what can be shown at once while `update` looks at the photos.
+    func saved(account: String) -> [String: [String]] {
         let accountEntries = entries[account] ?? load(account: account)
         entries[account] = accountEntries
-        return Self.photosByLabel(photos, entries: accountEntries)
+        return Self.photosByLabel(accountEntries)
     }
 
-    private static func photosByLabel(_ photos: [Photo], entries: [String: Entry]) -> [String: [String]] {
+    private static func photosByLabel(_ entries: [String: Entry]) -> [String: [String]] {
         var result: [String: [String]] = [:]
-        for photo in photos {
-            guard let entry = entries[photo.ocId], entry.etag == photo.etag else { continue }
+        let newestFirst = entries.sorted { ($0.value.date ?? .distantPast, $0.key) > ($1.value.date ?? .distantPast, $1.key) }
+        for (ocId, entry) in newestFirst {
             // Checked here too: labels saved before one was listed as generic or redundant stay hidden.
             for label in entry.labels where !genericLabels.contains(label) && !redundantLabels.contains(label) {
-                result[label, default: []].append(photo.ocId)
+                result[label, default: []].append(ocId)
             }
         }
         return result

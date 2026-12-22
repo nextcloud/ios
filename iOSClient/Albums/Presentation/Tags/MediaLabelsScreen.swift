@@ -13,7 +13,11 @@ struct MediaLabelsScreen: View {
     let windowWidth: () -> CGFloat
     let onLabelClicked: (_ title: String, _ photos: [AlbumPhoto]) -> Void
 
-    @State private var labels: [(name: String, photos: [AlbumPhoto])] = []
+    /// The found labels with the ids of their photos, the newest first.
+    @State private var labels: [(name: String, ocIds: [String])] = []
+    /// The cover of each label by photo id. Only these are read from the database to show the
+    /// grid: reading every photo of the account takes seconds.
+    @State private var covers: [String: AlbumPhoto] = [:]
     @State private var isLoading = true
     @State private var done = 0
     @State private var total = 0
@@ -28,31 +32,29 @@ struct MediaLabelsScreen: View {
 
     /// The labels whose name contains the searched text, all of them when nothing is searched,
     /// under the names as shown and in their alphabetical order.
-    private var shownLabels: [(name: String, photos: [AlbumPhoto])] {
+    private var shownLabels: [(name: String, ocIds: [String])] {
         let text = searchText.trimmingCharacters(in: .whitespaces)
         // The English name still finds the label, as "kitchen" beside "cucina".
         let found = text.isEmpty ? labels : labels.filter {
             title($0.name).localizedCaseInsensitiveContains(text) || Self.englishTitle($0.name).localizedCaseInsensitiveContains(text)
         }
         // Labels a language has one name for, as "child" and "baby" in Italian, are shown as one.
-        var photosByTitle: [String: [AlbumPhoto]] = [:]
+        var ocIdsByTitle: [String: [String]] = [:]
         var merged = Set<String>()
         for label in found {
             let name = title(label.name)
-            if photosByTitle[name] != nil { merged.insert(name) }
-            photosByTitle[name, default: []].append(contentsOf: label.photos)
+            if ocIdsByTitle[name] != nil { merged.insert(name) }
+            ocIdsByTitle[name, default: []].append(contentsOf: label.ocIds)
         }
-        var shown: [(name: String, photos: [AlbumPhoto])] = []
-        for (name, photos) in photosByTitle {
+        var shown: [(name: String, ocIds: [String])] = []
+        for (name, ocIds) in ocIdsByTitle {
             guard merged.contains(name) else {
-                shown.append((name: name, photos: photos))
+                shown.append((name: name, ocIds: ocIds))
                 continue
             }
-            // A photo can carry more than one of the merged labels; the newest stays first, as the cover.
+            // A photo can carry more than one of the merged labels.
             var seen = Set<String>()
-            let unique = photos.filter { seen.insert($0.id).inserted }
-                .sorted { $0.metadata.date.compare($1.metadata.date as Date) == .orderedDescending }
-            shown.append((name: name, photos: unique))
+            shown.append((name: name, ocIds: ocIds.filter { seen.insert($0).inserted }))
         }
         return shown.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -107,20 +109,20 @@ struct MediaLabelsScreen: View {
         }
     }
 
-    private func grid(_ shown: [(name: String, photos: [AlbumPhoto])]) -> some View {
+    private func grid(_ shown: [(name: String, ocIds: [String])]) -> some View {
         GeometryReader { geometry in
             let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: geometry.size.width >= 600 ? 3 : 2)
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 20) {
                     ForEach(shown, id: \.name) { label in
                         Button {
-                            onLabelClicked(label.name, label.photos)
+                            Task { await open(label.name, ocIds: label.ocIds) }
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Color.clear
                                     .aspectRatio(1, contentMode: .fit)
                                     .overlay {
-                                        if let cover = label.photos.first {
+                                        if let cover = label.ocIds.first.flatMap({ covers[$0] }) {
                                             PhotoGridItemView(photo: cover, showsMediaTypeIcon: false)
                                         }
                                     }
@@ -130,7 +132,7 @@ struct MediaLabelsScreen: View {
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundColor(.primary)
                                     .lineLimit(1)
-                                Text(String.localizedStringWithFormat(NSLocalizedString("_albums_list_photos_and_videos_count_", comment: ""), label.photos.count))
+                                Text(String.localizedStringWithFormat(NSLocalizedString("_albums_list_photos_and_videos_count_", comment: ""), label.ocIds.count))
                                     .font(.system(size: 13))
                                     .foregroundColor(Color(UIColor.systemGray))
                                     .lineLimit(1)
@@ -182,20 +184,21 @@ struct MediaLabelsScreen: View {
         total = 0
         defer { isLoading = false }
 
+        // What is already known is shown at once, from the saved labels alone.
+        names = await NCMediaLabelIndex.shared.names(language: language)
+        await show(await NCMediaLabelIndex.shared.saved(account: account))
+
+        // Behind it, every photo of the account is read and the new ones are analyzed.
         let metadatas = await NCManageDatabase.shared.getMetadatasAsync(
             predicate: NSPredicate(format: "account == %@ AND classFile == %@ AND hasPreview == true", account, NKTypeClassFile.image.rawValue)
         )
-        guard let first = metadatas.first else { return }
-        names = await NCMediaLabelIndex.shared.names(language: language)
+        guard let first = metadatas.first, !Task.isCancelled else { return }
         // Built by hand: the file system helper would create a folder for every photo.
         let storage = NCUtilityFileSystem().getDocumentStorage(userId: first.userId, urlBase: first.urlBase)
         let photos = metadatas.map {
-            NCMediaLabelIndex.Photo(ocId: $0.ocId, etag: $0.etag, previewPath: "\(storage)/\($0.ocId)/\($0.etag)\(NCGlobal.shared.previewExt512)")
+            NCMediaLabelIndex.Photo(ocId: $0.ocId, etag: $0.etag, date: $0.date as Date,
+                                    previewPath: "\(storage)/\($0.ocId)/\($0.etag)\(NCGlobal.shared.previewExt512)")
         }
-        let byId = Dictionary(metadatas.map { ($0.ocId, $0) }, uniquingKeysWith: { first, _ in first })
-
-        // What is already known is shown at once; the new photos are analyzed behind it.
-        show(await NCMediaLabelIndex.shared.saved(photos: photos, account: account), metadatas: byId)
         let result = await NCMediaLabelIndex.shared.update(photos: photos, account: account) { done, total in
             Task { @MainActor in
                 self.done = done
@@ -203,23 +206,33 @@ struct MediaLabelsScreen: View {
             }
         }
         guard !Task.isCancelled else { return }
-        show(result, metadatas: byId)
+        await show(result)
     }
 
-    /// Keeps the found labels with their photos; `shownLabels` puts them in the order they are shown in.
-    private func show(_ result: [String: [String]], metadatas: [String: tableMetadata]) {
-        var found: [(name: String, photos: [AlbumPhoto])] = []
-        for (name, ocIds) in result {
-            // The newest photo first: it is the cover.
-            let newestFirst: [tableMetadata] = ocIds.compactMap { metadatas[$0] }
-                .sorted { $0.date.compare($1.date as Date) == .orderedDescending }
-            found.append((name: name, photos: newestFirst.map { AlbumPhoto(metadata: $0) }))
-        }
+    /// Keeps the found labels; `shownLabels` puts them in the order they are shown in.
+    private func show(_ result: [String: [String]]) async {
         // By number of photos: the order the names are translated in, most used first.
-        found.sort { lhs, rhs in
-            lhs.photos.count != rhs.photos.count ? lhs.photos.count > rhs.photos.count : lhs.name < rhs.name
+        labels = result.map { (name: $0.key, ocIds: $0.value) }.sorted { lhs, rhs in
+            lhs.ocIds.count != rhs.ocIds.count ? lhs.ocIds.count > rhs.ocIds.count : lhs.name < rhs.name
         }
-        labels = found
+        // The newest photo of each label is its cover.
+        let missing = Set(result.values.compactMap(\.first)).subtracting(covers.keys)
+        for photo in await photos(ocIds: Array(missing)) {
+            covers[photo.metadata.ocId] = photo
+        }
+    }
+
+    /// Opens the photos of a label, read from the database when it is clicked.
+    private func open(_ title: String, ocIds: [String]) async {
+        let found = await photos(ocIds: ocIds)
+        onLabelClicked(title, found.sorted { $0.metadata.date.compare($1.metadata.date as Date) == .orderedDescending })
+    }
+
+    private func photos(ocIds: [String]) async -> [AlbumPhoto] {
+        guard !ocIds.isEmpty else { return [] }
+        return await NCManageDatabase.shared.getMetadatasAsync(
+            predicate: NSPredicate(format: "account == %@ AND ocId IN %@", account, ocIds)
+        ).map { AlbumPhoto(metadata: $0) }
     }
 }
 
