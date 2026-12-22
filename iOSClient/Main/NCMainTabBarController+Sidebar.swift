@@ -71,6 +71,14 @@ extension NCMainTabBarController {
             dimmingView.isUserInteractionEnabled = false
             view.addSubview(dimmingView)
             sidebarRevealDimmingView = dimmingView
+            // The sidebar's edge line, just beside its moving edge. Over the dimmed content rather than over
+            // the sidebar's own background, where a light separator would be paler than the dimming next to it.
+            let edgeView = UIView(frame: CGRect(x: 0, y: 0, width: 1 / max(1, view.traitCollection.displayScale), height: view.bounds.height))
+            edgeView.backgroundColor = .separator
+            edgeView.autoresizingMask = .flexibleHeight
+            edgeView.isUserInteractionEnabled = false
+            view.addSubview(edgeView)
+            sidebarRevealEdgeView = edgeView
         }
         updateSidebarReveal(width: width)
     }
@@ -86,6 +94,7 @@ extension NCMainTabBarController {
             NotificationCenter.default.post(name: NCSidebarView.revealChanged, object: self, userInfo: ["beyondRail": width > threshold])
         }
         mask.frame.size.width = width
+        sidebarRevealEdgeView?.frame.origin.x = width
         sidebarRevealDimmingView?.alpha = 0.25 * (width - minWidth) / max(1, fullWidth - minWidth)
     }
 
@@ -238,6 +247,8 @@ extension NCMainTabBarController {
         hostingController.dismiss(animated: false)
         sidebarHostingController = nil
         sidebarRevealMask = nil
+        sidebarRevealEdgeView?.removeFromSuperview()
+        sidebarRevealEdgeView = nil
         sidebarRevealDimmingView?.removeFromSuperview()
         sidebarRevealDimmingView = nil
     }
@@ -624,6 +635,10 @@ extension NCMainTabBarController {
     }
 
     func layoutSidebarRail() {
+        // The sidebar open over the content keeps its edge line beside it through a rotation.
+        if sidebarRevealMask == nil {
+            sidebarRevealEdgeView?.frame.origin.x = sidebarRevealFullWidth
+        }
         guard showsSidebarRail, let rail = sidebarRailView,
               let expandButton = sidebarRailExpandButton else { return }
         // The column sits in the room the expanded sidebar's inset makes: measure from the window's own margin.
@@ -642,7 +657,9 @@ extension NCMainTabBarController {
                 railView.frame = view.bounds
                 // UIKit can keep the margin the expanded sidebar gave it, as the column neither moves nor resizes
                 // when it goes: adding it again makes it read the current one, or its icons stay out of sight.
-                if abs(railView.safeAreaInsets.left - view.safeAreaInsets.left) > 0.5 {
+                // The same goes for the top margin after a rotation, which would leave the settings button too low.
+                if abs(railView.safeAreaInsets.left - view.safeAreaInsets.left) > 0.5
+                    || abs(railView.safeAreaInsets.top - view.safeAreaInsets.top) > 0.5 {
                     railView.removeFromSuperview()
                     rail.addSubview(railView)
                 }
@@ -657,6 +674,9 @@ extension NCMainTabBarController {
         let columnX = safe.left + (Self.sidebarRailWidth - Self.sidebarRailButtonSize) / 2
         expandButton.frame = CGRect(x: columnX, y: view.bounds.height - safe.bottom - Self.sidebarRailButtonSize - 12,
                                     width: Self.sidebarRailButtonSize, height: Self.sidebarRailButtonSize)
+        // The sidebar keeps the navigation bar's height as last measured, and beside the content its own frame
+        // never changes: whenever the layout does, the bar may have moved, so it measures again.
+        updateSidebarRailSelection()
     }
 
     func updateSidebarRailSelection() {

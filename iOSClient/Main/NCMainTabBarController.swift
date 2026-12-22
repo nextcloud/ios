@@ -32,6 +32,8 @@ class NCMainTabBarController: UITabBarController {
     var sidebarHostingController: UIHostingController<NCSidebarView>?
     /// Reveals the sidebar opened from the narrow column, from the column's width to its own.
     var sidebarRevealMask: UIView?
+    /// The edge line of the sidebar opened from the narrow column, beside its moving edge.
+    var sidebarRevealEdgeView: UIView?
     /// Dims the content beside the sidebar opened from the column, right up to its moving edge.
     var sidebarRevealDimmingView: UIView?
     /// Narrow column of sidebar icons kept beside the content when there is room for it.
