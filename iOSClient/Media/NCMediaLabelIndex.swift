@@ -39,6 +39,14 @@ actor NCMediaLabelIndex {
         "container", "tool", "housewares", "consumer_electronics", "decoration", "raw_glass"
     ]
 
+    /// Labels between a precise one and its group, as "canine" between "dog" and "animal": they hold
+    /// the same photos again under a name nobody looks for. Vision does not tell which label contains
+    /// which, so they are listed by hand.
+    static let redundantLabels: Set<String> = [
+        "canine", "feline", "adult_cat", "mammal", "ungulates", "automobile", "engine_vehicle", "watercraft",
+        "footwear", "headgear", "tableware", "water_body", "road_other", "string_instrument"
+    ]
+
     private var entries: [String: [String: Entry]] = [:]
     private var names: [String: [String: String]] = [:]
 
@@ -85,14 +93,15 @@ actor NCMediaLabelIndex {
         var result: [String: [String]] = [:]
         for photo in photos {
             guard let entry = entries[photo.ocId], entry.etag == photo.etag else { continue }
-            for label in entry.labels {
+            // Checked here too: labels saved before one was listed as generic or redundant stay hidden.
+            for label in entry.labels where !genericLabels.contains(label) && !redundantLabels.contains(label) {
                 result[label, default: []].append(photo.ocId)
             }
         }
         return result
     }
 
-    /// The labels Vision is confident about for an image, without the generic ones; nil when the
+    /// The labels Vision is confident about for an image, without the generic and the redundant ones; nil when the
     /// image could not be analyzed, as in the iOS Simulator, where this Vision model does not run.
     static func labels(ofImageAt path: String) -> [String]? {
         let request = VNClassifyImageRequest()
@@ -103,7 +112,7 @@ actor NCMediaLabelIndex {
             return nil
         }
         return (request.results ?? [])
-            .filter { $0.confidence >= minimumConfidence && !genericLabels.contains($0.identifier) }
+            .filter { $0.confidence >= minimumConfidence && !genericLabels.contains($0.identifier) && !redundantLabels.contains($0.identifier) }
             .map(\.identifier)
     }
 
