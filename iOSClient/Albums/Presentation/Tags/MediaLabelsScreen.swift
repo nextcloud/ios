@@ -9,6 +9,8 @@ import NextcloudKit
 /// label as in the Tags view. Only the photos whose preview is already saved are analyzed.
 struct MediaLabelsScreen: View {
     let account: String
+    /// The width of the window, which the tab bar is centered in; 0 when it is not known.
+    let windowWidth: () -> CGFloat
     let onLabelClicked: (_ title: String, _ photos: [AlbumPhoto]) -> Void
 
     @State private var labels: [(name: String, photos: [AlbumPhoto])] = []
@@ -116,16 +118,23 @@ struct MediaLabelsScreen: View {
             .safeAreaInset(edge: .bottom) {
                 // New photos are being analyzed behind the labels already known.
                 if isLoading, total > 0 {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text("\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)")
-                            .font(.footnote)
-                            .monospacedDigit()
+                    // Centered in the window as the tab bar below it, not in this view,
+                    // which is off center when the sidebar column is beside it.
+                    GeometryReader { bar in
+                        let width = windowWidth()
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)")
+                                .font(.footnote)
+                                .monospacedDigit()
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .mediaLabelsGlassBackground()
+                        .position(x: width > 0 ? width / 2 - bar.frame(in: .global).minX : bar.size.width / 2,
+                                  y: bar.size.height / 2)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(.bottom, 8)
+                    .frame(height: 44)
                 }
             }
         }
@@ -185,5 +194,17 @@ struct MediaLabelsScreen: View {
             lhs.photos.count != rhs.photos.count ? lhs.photos.count > rhs.photos.count : lhs.name < rhs.name
         }
         labels = found
+    }
+}
+
+private extension View {
+    /// Liquid Glass as the bars around it on iOS 26 and later; a blurred material before.
+    @ViewBuilder
+    func mediaLabelsGlassBackground() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular, in: Capsule())
+        } else {
+            self.background(.regularMaterial, in: Capsule())
+        }
     }
 }

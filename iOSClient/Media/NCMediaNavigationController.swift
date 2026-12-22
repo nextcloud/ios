@@ -177,7 +177,8 @@ class NCMediaNavigationController: NCMainNavigationController {
     private func showLabels() {
         guard let controller else { return }
         let account = controller.account
-        let screen = MediaLabelsScreen(account: account) { [weak self, weak controller] title, photos in
+        let windowWidth: () -> CGFloat = { [weak controller] in controller?.view.window?.bounds.width ?? 0 }
+        let screen = MediaLabelsScreen(account: account, windowWidth: windowWidth) { [weak self, weak controller] title, photos in
             guard let self, let controller, controller.account == account else { return }
             let grid = PhotosGridView(controller: controller, photos: photos, albumTitle: title, onRemovePhoto: nil)
             self.pushViewController(self.hostingController(grid, title: title, account: account), animated: true)
