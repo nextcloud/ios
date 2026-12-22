@@ -29,6 +29,9 @@ actor NCMediaLabelIndex {
     /// Vision gives every label a confidence from 0 to 1; below this the label is often wrong.
     static let minimumConfidence: Float = 0.5
 
+    /// How many analyzed photos are saved at a time.
+    static let saveInterval = 200
+
     /// Labels on so many photos that they are of no use to find one.
     static let genericLabels: Set<String> = [
         "structure", "people", "adult", "outdoor", "material", "wood_processed", "machine",
@@ -56,6 +59,10 @@ actor NCMediaLabelIndex {
             }
             if index % 20 == 0 {
                 progress(index, pending.count)
+            }
+            // Saved along the way too: if the app is closed in the middle, only the last photos are analyzed again.
+            if (index + 1) % Self.saveInterval == 0 {
+                save(accountEntries, account: account)
             }
         }
         entries[account] = accountEntries
