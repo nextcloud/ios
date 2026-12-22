@@ -49,11 +49,9 @@ extension BackgroundUploadExtension {
         if let creationDate = asset.creationDate,
            creationDate.timeIntervalSince1970 > minimumAcceptedTimestamp {
             request.setValue("\(creationDate.timeIntervalSince1970)", forHTTPHeaderField: "X-OC-CTime")
-        }
-
-        if let modificationDate = asset.modificationDate,
-           modificationDate.timeIntervalSince1970 > minimumAcceptedTimestamp {
-            request.setValue("\(modificationDate.timeIntervalSince1970)", forHTTPHeaderField: "X-OC-MTime")
+            // The capture date is the modification date too: Photos moves the asset's own on every
+            // edit of its metadata, which would file an old photo under the day of that edit.
+            request.setValue("\(creationDate.timeIntervalSince1970)", forHTTPHeaderField: "X-OC-MTime")
         }
 
         logInfo("Destination created for \(metadata.fileName) -> \(metadata.serverUrlFileName)")
