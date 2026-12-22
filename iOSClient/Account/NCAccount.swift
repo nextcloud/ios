@@ -180,6 +180,8 @@ class NCAccount: NSObject {
         NCPreferences().clearAllKeysPushNotification(account: account)
         // Remove Account Server in Error
         NCNetworking.shared.removeServerErrorAccount(account)
+        // Remove the labels found in the account's photos
+        await NCMediaLabelIndex.shared.removeAccount(account)
         // Stop offering the account to other apps
         _ = await updateAppsShareAccounts()
     }

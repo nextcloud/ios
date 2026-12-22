@@ -1,0 +1,147 @@
+// SPDX-FileCopyrightText: Nextcloud GmbH
+// SPDX-FileCopyrightText: 2026 Marino Faggiana
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import Vision
+
+/// Prototype: what the photos show (kitchen, cat, car …), found on the device by Apple's Vision
+/// framework in the previews that are already saved. Nothing is sent to a server.
+///
+/// The labels of each photo are kept in a JSON file per account, so a photo is analyzed only
+/// once, and again when its etag changes. The index knows nothing about the database: it gets
+/// the photos as plain values.
+actor NCMediaLabelIndex {
+    static let shared = NCMediaLabelIndex()
+
+    /// A photo to analyze: where its saved preview is, if there is one.
+    struct Photo: Sendable {
+        let ocId: String
+        let etag: String
+        let previewPath: String
+    }
+
+    private struct Entry: Codable {
+        var etag: String
+        var labels: [String]
+    }
+
+    /// Vision gives every label a confidence from 0 to 1; below this the label is often wrong.
+    static let minimumConfidence: Float = 0.5
+
+    /// Labels on so many photos that they are of no use to find one.
+    static let genericLabels: Set<String> = [
+        "structure", "people", "adult", "outdoor", "material", "wood_processed", "machine",
+        "land", "liquid", "textile", "conveyance", "portal", "optical_equipment", "interior_room",
+        "container", "tool", "housewares", "consumer_electronics", "decoration", "raw_glass"
+    ]
+
+    private var entries: [String: [String: Entry]] = [:]
+    private var names: [String: [String: String]] = [:]
+
+    /// Analyzes the photos that are new or changed and have a saved preview, then returns the ids
+    /// of the photos of each label. `progress` gets how many of the photos to analyze are done.
+    func update(photos: [Photo], account: String, progress: @Sendable (_ done: Int, _ total: Int) -> Void) -> [String: [String]] {
+        var accountEntries = entries[account] ?? load(account: account)
+        let ids = Set(photos.map(\.ocId))
+        accountEntries = accountEntries.filter { ids.contains($0.key) }
+
+        let pending = photos.filter {
+            accountEntries[$0.ocId]?.etag != $0.etag && FileManager.default.fileExists(atPath: $0.previewPath)
+        }
+        for (index, photo) in pending.enumerated() {
+            if Task.isCancelled { break }
+            if let labels = Self.labels(ofImageAt: photo.previewPath) {
+                accountEntries[photo.ocId] = Entry(etag: photo.etag, labels: labels)
+            }
+            if index % 20 == 0 {
+                progress(index, pending.count)
+            }
+        }
+        entries[account] = accountEntries
+        if !pending.isEmpty {
+            save(accountEntries, account: account)
+        }
+
+        var result: [String: [String]] = [:]
+        for photo in photos {
+            guard let entry = accountEntries[photo.ocId], entry.etag == photo.etag else { continue }
+            for label in entry.labels {
+                result[label, default: []].append(photo.ocId)
+            }
+        }
+        return result
+    }
+
+    /// The labels Vision is confident about for an image, without the generic ones; nil when the
+    /// image could not be analyzed, as in the iOS Simulator, where this Vision model does not run.
+    static func labels(ofImageAt path: String) -> [String]? {
+        let request = VNClassifyImageRequest()
+        let handler = VNImageRequestHandler(url: URL(fileURLWithPath: path))
+        do {
+            try handler.perform([request])
+        } catch {
+            return nil
+        }
+        return (request.results ?? [])
+            .filter { $0.confidence >= minimumConfidence && !genericLabels.contains($0.identifier) }
+            .map(\.identifier)
+    }
+
+    // MARK: - Names
+
+    /// The names of the labels in a language such as "it", as far as they are translated.
+    func names(language: String) -> [String: String] {
+        if let known = names[language] { return known }
+        var loaded: [String: String] = [:]
+        if let data = try? Data(contentsOf: namesURL(language: language)) {
+            loaded = (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+        }
+        names[language] = loaded
+        return loaded
+    }
+
+    /// Keeps new translations of label names, so each label is translated only once.
+    func addNames(_ translated: [String: String], language: String) {
+        let merged = names(language: language).merging(translated) { _, new in new }
+        names[language] = merged
+        guard let data = try? JSONEncoder().encode(merged) else { return }
+        try? data.write(to: namesURL(language: language), options: .atomic)
+    }
+
+    private func namesURL(language: String) -> URL {
+        URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData).appendingPathComponent("mediaLabelNames-\(language).json")
+    }
+
+    // MARK: - Remove
+
+    /// Forgets an account that is removed from the app: its labels, and the translated names,
+    /// which tell what its photos show. The accounts that are left get their names translated again.
+    func removeAccount(_ account: String) {
+        entries[account] = nil
+        names.removeAll()
+        let fileManager = FileManager.default
+        try? fileManager.removeItem(at: fileURL(account: account))
+        let directory = URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData)
+        for name in (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [] where name.hasPrefix("mediaLabelNames-") {
+            try? fileManager.removeItem(at: directory.appendingPathComponent(name))
+        }
+    }
+
+    // MARK: - File
+
+    private func fileURL(account: String) -> URL {
+        let name = account.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "-" }.joined()
+        return URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData).appendingPathComponent("mediaLabels-\(name).json")
+    }
+
+    private func load(account: String) -> [String: Entry] {
+        guard let data = try? Data(contentsOf: fileURL(account: account)) else { return [:] }
+        return (try? JSONDecoder().decode([String: Entry].self, from: data)) ?? [:]
+    }
+
+    private func save(_ entries: [String: Entry], account: String) {
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        try? data.write(to: fileURL(account: account), options: .atomic)
+    }
+}
