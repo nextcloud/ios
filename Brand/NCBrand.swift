@@ -115,6 +115,8 @@ final class NCBrandOptions: @unchecked Sendable {
     var disable_store_review: Bool = false
     /// Never opens the system Quick Look preview: no preview of files without a viewer of their own, no image markup.
     var disable_quicklook: Bool = false
+    /// Hides "Objects and scenes" in Media: photos are never analyzed on the device and no label name is translated.
+    var disable_media_labels: Bool = false
     var enforce_passcode_lock = false
     var enforce_privacyScreenEnabled = false
 

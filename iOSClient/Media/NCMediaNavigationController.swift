@@ -153,7 +153,11 @@ class NCMediaNavigationController: NCMainNavigationController {
             let tags = UIAction(title: NSLocalizedString("_tags_", comment: ""), image: self.utility.loadImage(named: "tag")) { [weak self] _ in
                 self?.showTags()
             }
-            sections.append(UIMenu(options: .displayInline, children: [folders, sharedWithYou, tags]))
+            let labels = UIAction(title: NSLocalizedString("_media_labels_", comment: ""), image: self.utility.loadImage(named: "sparkle.magnifyingglass")) { [weak self] _ in
+                self?.showLabels()
+            }
+            let screens = NCBrandOptions.shared.disable_media_labels ? [folders, sharedWithYou, tags] : [folders, sharedWithYou, tags, labels]
+            sections.append(UIMenu(options: .displayInline, children: screens))
             completion(sections)
         }])
     }
@@ -167,6 +171,19 @@ class NCMediaNavigationController: NCMainNavigationController {
             self.pushViewController(self.hostingController(TagPhotosScreen(controller: controller, tag: tag), title: tag.name, account: account), animated: true)
         }
         pushViewController(hostingController(screen, title: NSLocalizedString("_tags_", comment: ""), account: account), animated: true)
+    }
+
+    /// The objects and scenes found on the device in the photos; a label opens its photos, read-only.
+    private func showLabels() {
+        guard let controller else { return }
+        let account = controller.account
+        let windowWidth: () -> CGFloat = { [weak controller] in controller?.view.window?.bounds.width ?? 0 }
+        let screen = MediaLabelsScreen(account: account, windowWidth: windowWidth) { [weak self, weak controller] title, photos in
+            guard let self, let controller, controller.account == account else { return }
+            let grid = PhotosGridView(controller: controller, photos: photos, albumTitle: title, onRemovePhoto: nil)
+            self.pushViewController(self.hostingController(grid, title: title, account: account), animated: true)
+        }
+        pushViewController(hostingController(screen, title: NSLocalizedString("_media_labels_", comment: ""), account: account), animated: true)
     }
 
     /// A folder as the Folders view of Nextcloud Photos shows it, starting at the account's root;

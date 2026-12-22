@@ -830,6 +830,10 @@
 "_places_empty_desc_"                               = "Photos taken with a device recording its location are grouped here by city.";
 "_tags_empty_"                                      = "No tags";
 "_tags_empty_desc_"                                 = "Photos you tag in Files or in the Photos app are grouped here by tag.";
+"_media_labels_"                                    = "Objects and scenes";
+"_media_labels_analyzing_"                          = "Analyzing photos …";
+"_media_labels_empty_"                              = "Nothing found yet";
+"_media_labels_empty_desc_"                         = "Photos are analyzed on this device once Media has loaded their previews.";
 "_shared_with_you_"            = "Shared with you";
 "_folders_"                                         = "Folders";
 "_photo_folder_empty_"                              = "No photos in here";
