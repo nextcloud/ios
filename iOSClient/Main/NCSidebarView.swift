@@ -561,7 +561,10 @@ struct NCSidebarView: View {
             // Without the glass and its edge, a hairline tells the sidebar from the content, as the column's does.
             Color(uiColor: .systemBackground)
                 .overlay(alignment: .trailing) {
-                    Color(uiColor: .separator).frame(width: 1 / displayScale)
+                    // Opened from the column, UIKit draws the line beside its moving edge.
+                    if narrowIntoRail == nil {
+                        Color(uiColor: .separator).frame(width: 1 / displayScale)
+                    }
                 }
         } else if #available(iOS 26.0, *) {
             Color.clear
