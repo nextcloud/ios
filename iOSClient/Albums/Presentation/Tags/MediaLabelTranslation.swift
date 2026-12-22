@@ -6,7 +6,7 @@ import SwiftUI
 import Translation
 import NextcloudKit
 
-/// Prototype: translates the names of media labels from English with Apple's on-device
+/// Translates the names of media labels from English with Apple's on-device
 /// translation. Nothing is sent to a server; the first time, iOS may ask to download the language.
 ///
 /// The names come back one at a time, in the order of `labels`, because a few hundred of them

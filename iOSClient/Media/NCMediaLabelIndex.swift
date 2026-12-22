@@ -5,7 +5,7 @@
 import Foundation
 import Vision
 
-/// Prototype: what the photos show (kitchen, cat, car …), found on the device by Apple's Vision
+/// What the photos show (kitchen, cat, car …), found on the device by Apple's Vision
 /// framework in the previews that are already saved. Nothing is sent to a server.
 ///
 /// The labels of each photo are kept in a JSON file per account, so a photo is analyzed only

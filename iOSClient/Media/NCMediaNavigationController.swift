@@ -173,7 +173,7 @@ class NCMediaNavigationController: NCMainNavigationController {
         pushViewController(hostingController(screen, title: NSLocalizedString("_tags_", comment: ""), account: account), animated: true)
     }
 
-    /// Prototype: the objects and scenes found on the device in the photos; a label opens its photos, read-only.
+    /// The objects and scenes found on the device in the photos; a label opens its photos, read-only.
     private func showLabels() {
         guard let controller else { return }
         let account = controller.account

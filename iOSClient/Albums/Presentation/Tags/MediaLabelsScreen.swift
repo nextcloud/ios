@@ -5,7 +5,7 @@
 import SwiftUI
 import NextcloudKit
 
-/// Prototype: the objects and scenes found on the device in the account's photos, one cover per
+/// The objects and scenes found on the device in the account's photos, one cover per
 /// label as in the Tags view. Only the photos whose preview is already saved are analyzed.
 struct MediaLabelsScreen: View {
     let account: String
