@@ -370,7 +370,7 @@ extension NCCreateFormUploadConflict: UITableViewDataSource {
             if !metadataNewFile.assetLocalIdentifier.isEmpty {
 
                 let result = PHAsset.fetchAssets(withLocalIdentifiers: [metadataNewFile.assetLocalIdentifier], options: nil)
-                let date = result.firstObject!.modificationDate
+                let date = result.firstObject!.creationDate
                 let mediaType = result.firstObject!.mediaType
 
                 if let fileNamePath = self.fileNamesPath[metadataNewFile.fileNameView] {

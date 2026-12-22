@@ -337,7 +337,8 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
                         metadata.creationDate = asset.creationDate as? NSDate ?? (Date() as NSDate)
                         // The Media timeline sorts by capture date: start from the asset's until the server sends its own.
                         metadata.datePhotosOriginal = metadata.creationDate
-                        metadata.date = asset.modificationDate as? NSDate ?? (Date() as NSDate)
+                        // Also the modification date: Photos moves the asset's own on every edit of its metadata.
+                        metadata.date = metadata.creationDate
                     } catch {}
                 }
 
