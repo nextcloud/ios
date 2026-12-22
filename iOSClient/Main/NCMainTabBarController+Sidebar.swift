@@ -212,15 +212,22 @@ extension NCMainTabBarController {
 
     /// Measure the visible button row in the panel's safe content coordinates.
     /// Bar-item identifiers are not necessarily forwarded to their rendered views.
-    /// Use public control types and accessibility traits, with the bar as fallback.
+    /// Use public control types and accessibility traits, then the title, with the bar as fallback.
     private func sidebarNavigationBarCenterY(in hostingView: UIView?) -> CGFloat? {
         guard let navigationController = currentNavigationController(),
               !navigationController.isNavigationBarHidden else { return nil }
         let bar = navigationController.navigationBar
         guard let hostingView, let window = hostingView.window,
               bar.window === window, !bar.isHidden, !bar.bounds.isEmpty else { return nil }
-        let buttonFrames = sidebarNavigationButtonFrames(in: bar, navigationBar: bar)
-        let centers = buttonFrames.map(\.midY).sorted()
+        var frames = sidebarNavigationBarFrames(in: bar, navigationBar: bar) { view in
+            view is UIControl && (view is UIButton || view.accessibilityTraits.contains(.button))
+        }
+        if frames.isEmpty {
+            // A bar with no buttons, as Transfers has: its title sits on the same row,
+            // which is higher than the middle of the bar.
+            frames = sidebarNavigationBarFrames(in: bar, navigationBar: bar) { $0 is UILabel }
+        }
+        let centers = frames.map(\.midY).sorted()
         // The median avoids favoring either the leading or trailing button group.
         let barCenterY = centers.isEmpty ? bar.bounds.midY : centers[centers.count / 2]
         let safeTop = sidebarUsesExpandedPhonePortrait ? 0 : hostingView.safeAreaInsets.top
@@ -229,16 +236,17 @@ extension NCMainTabBarController {
         return centerY
     }
 
-    private func sidebarNavigationButtonFrames(in view: UIView, navigationBar: UINavigationBar) -> [CGRect] {
+    /// The frames, in the bar, of its visible views that `matches` accepts.
+    private func sidebarNavigationBarFrames(in view: UIView, navigationBar: UINavigationBar, matches: (UIView) -> Bool) -> [CGRect] {
         guard !view.isHidden, view.alpha > 0 else { return [] }
-        if view is UIControl, view is UIButton || view.accessibilityTraits.contains(.button) {
+        if matches(view) {
             let frame = view.convert(view.bounds, to: navigationBar)
             if !frame.isEmpty, navigationBar.bounds.contains(frame) {
                 return [frame]
             }
         }
         return view.subviews.flatMap { subview in
-            sidebarNavigationButtonFrames(in: subview, navigationBar: navigationBar)
+            sidebarNavigationBarFrames(in: subview, navigationBar: navigationBar, matches: matches)
         }
     }
 
