@@ -178,9 +178,10 @@ class NCMediaNavigationController: NCMainNavigationController {
         guard let controller else { return }
         let account = controller.account
         let windowWidth: () -> CGFloat = { [weak controller] in controller?.view.window?.bounds.width ?? 0 }
-        let screen = MediaLabelsScreen(account: account, windowWidth: windowWidth) { [weak self, weak controller] title, photos in
+        let dateSort = (topViewController as? NCMedia)?.dateSort ?? .modified
+        let screen = MediaLabelsScreen(account: account, dateSort: dateSort, windowWidth: windowWidth) { [weak self, weak controller] title, photos in
             guard let self, let controller, controller.account == account else { return }
-            let grid = PhotosGridView(controller: controller, photos: photos, albumTitle: title, onRemovePhoto: nil)
+            let grid = PhotosGridView(controller: controller, photos: photos, albumTitle: title, onRemovePhoto: nil, keepsPhotoOrder: true)
             self.pushViewController(self.hostingController(grid, title: title, account: account), animated: true)
         }
         pushViewController(hostingController(screen, title: NSLocalizedString("_media_labels_", comment: ""), account: account), animated: true)

@@ -17,6 +17,8 @@ struct PhotosGridView: View {
     /// A place: the viewer then shows its photos on a map when it has the room.
     let showsMapInViewer: Bool
     /// Shown between the cover and the photos, as the subfolders of a folder.
+    /// Shows the photos in the order they are given in, the first as the cover, instead of by file name.
+    private let keepsPhotoOrder: Bool
     private let header: AnyView?
 
     @State private var photoToRemove: AlbumPhoto?
@@ -33,6 +35,7 @@ struct PhotosGridView: View {
         albumTitle: String,
         onRemovePhoto: ((AlbumPhoto) -> Void)?,
         showsMapInViewer: Bool = false,
+        keepsPhotoOrder: Bool = false,
         header: AnyView? = nil
     ) {
         self.controller = controller
@@ -40,6 +43,7 @@ struct PhotosGridView: View {
         self.albumTitle = albumTitle
         self.onRemovePhoto = onRemovePhoto
         self.showsMapInViewer = showsMapInViewer
+        self.keepsPhotoOrder = keepsPhotoOrder
         self.header = header
     }
 
@@ -49,13 +53,15 @@ struct PhotosGridView: View {
     }
 
     private var sortedPhotos: [AlbumPhoto] {
-        photos.sorted { lhs, rhs in
+        guard !keepsPhotoOrder else { return photos }
+        return photos.sorted { lhs, rhs in
             lhs.metadata.fileNameView.localizedCaseInsensitiveCompare(rhs.metadata.fileNameView) == .orderedAscending
         }
     }
 
     private var coverPhoto: AlbumPhoto? {
-        photos.filter(\.metadata.hasPreview).max {
+        guard !keepsPhotoOrder else { return photos.first(where: \.metadata.hasPreview) }
+        return photos.filter(\.metadata.hasPreview).max {
             if $0.metadata.date != $1.metadata.date {
                 return $0.metadata.date.compare($1.metadata.date as Date) == .orderedAscending
             }
