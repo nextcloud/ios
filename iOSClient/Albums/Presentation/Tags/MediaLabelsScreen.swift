@@ -27,14 +27,34 @@ struct MediaLabelsScreen: View {
     }
 
     /// The labels whose name contains the searched text, all of them when nothing is searched,
-    /// in the alphabetical order of the names as shown.
+    /// under the names as shown and in their alphabetical order.
     private var shownLabels: [(name: String, photos: [AlbumPhoto])] {
         let text = searchText.trimmingCharacters(in: .whitespaces)
         // The English name still finds the label, as "kitchen" beside "cucina".
         let found = text.isEmpty ? labels : labels.filter {
             title($0.name).localizedCaseInsensitiveContains(text) || Self.englishTitle($0.name).localizedCaseInsensitiveContains(text)
         }
-        return found.sorted { title($0.name).localizedStandardCompare(title($1.name)) == .orderedAscending }
+        // Labels a language has one name for, as "child" and "baby" in Italian, are shown as one.
+        var photosByTitle: [String: [AlbumPhoto]] = [:]
+        var merged = Set<String>()
+        for label in found {
+            let name = title(label.name)
+            if photosByTitle[name] != nil { merged.insert(name) }
+            photosByTitle[name, default: []].append(contentsOf: label.photos)
+        }
+        var shown: [(name: String, photos: [AlbumPhoto])] = []
+        for (name, photos) in photosByTitle {
+            guard merged.contains(name) else {
+                shown.append((name: name, photos: photos))
+                continue
+            }
+            // A photo can carry more than one of the merged labels; the newest stays first, as the cover.
+            var seen = Set<String>()
+            let unique = photos.filter { seen.insert($0.id).inserted }
+                .sorted { $0.metadata.date.compare($1.metadata.date as Date) == .orderedDescending }
+            shown.append((name: name, photos: unique))
+        }
+        return shown.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     var body: some View {
@@ -90,7 +110,7 @@ struct MediaLabelsScreen: View {
                 LazyVGrid(columns: columns, spacing: 20) {
                     ForEach(shownLabels, id: \.name) { label in
                         Button {
-                            onLabelClicked(title(label.name), label.photos)
+                            onLabelClicked(label.name, label.photos)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Color.clear
@@ -102,7 +122,7 @@ struct MediaLabelsScreen: View {
                                     }
                                     .clipped()
                                     .cornerRadius(8)
-                                Text(title(label.name))
+                                Text(label.name)
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundColor(.primary)
                                     .lineLimit(1)
