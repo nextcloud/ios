@@ -26,14 +26,15 @@ struct MediaLabelsScreen: View {
         Locale.Language(identifier: Bundle.main.preferredLocalizations.first ?? "en").languageCode?.identifier ?? "en"
     }
 
-    /// The labels whose name contains the searched text; all of them when nothing is searched.
+    /// The labels whose name contains the searched text, all of them when nothing is searched,
+    /// in the alphabetical order of the names as shown.
     private var shownLabels: [(name: String, photos: [AlbumPhoto])] {
         let text = searchText.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return labels }
         // The English name still finds the label, as "kitchen" beside "cucina".
-        return labels.filter {
+        let found = text.isEmpty ? labels : labels.filter {
             title($0.name).localizedCaseInsensitiveContains(text) || Self.englishTitle($0.name).localizedCaseInsensitiveContains(text)
         }
+        return found.sorted { title($0.name).localizedStandardCompare(title($1.name)) == .orderedAscending }
     }
 
     var body: some View {
@@ -190,6 +191,7 @@ struct MediaLabelsScreen: View {
                 .sorted { $0.date.compare($1.date as Date) == .orderedDescending }
             found.append((name: name, photos: newestFirst.map { AlbumPhoto(metadata: $0) }))
         }
+        // By number of photos: the order the names are translated in, most used first.
         found.sort { lhs, rhs in
             lhs.photos.count != rhs.photos.count ? lhs.photos.count > rhs.photos.count : lhs.name < rhs.name
         }
