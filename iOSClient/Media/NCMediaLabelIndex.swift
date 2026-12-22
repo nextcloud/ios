@@ -147,6 +147,17 @@ actor NCMediaLabelIndex {
         }
     }
 
+    /// Forgets the labels and the translated names of every account, to start again from nothing.
+    func removeAll() {
+        entries.removeAll()
+        names.removeAll()
+        let fileManager = FileManager.default
+        let directory = URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData)
+        for name in (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [] where name.hasPrefix("mediaLabels-") || name.hasPrefix("mediaLabelNames-") {
+            try? fileManager.removeItem(at: directory.appendingPathComponent(name))
+        }
+    }
+
     // MARK: - File
 
     private func fileURL(account: String) -> URL {

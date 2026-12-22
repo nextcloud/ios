@@ -24,6 +24,7 @@ struct NCSettingsView: View {
     @State private var showSourceCode = false
 #if DEBUG
     @State private var isExportingDatabase = false
+    @State private var didDeleteMediaLabels = false
     @State private var showDatabaseExportError = false
     @State private var databaseExportError = ""
 #endif
@@ -290,6 +291,26 @@ struct NCSettingsView: View {
                 })
                 .tint(Color(NCBrandColor.shared.textColor))
                 .disabled(isExportingDatabase)
+
+                // Lets "Objects and scenes" in Media analyze the photos and translate the names again.
+                Button(action: {
+                    Task {
+                        await NCMediaLabelIndex.shared.removeAll()
+                        didDeleteMediaLabels = true
+                    }
+                }, label: {
+                    HStack {
+                        Image(systemName: "sparkle.magnifyingglass")
+                            .font(.icon())
+                            .foregroundColor(.orange)
+                            .frame(width: 39)
+
+                        Text(didDeleteMediaLabels ? "Media labels deleted" : "Delete media labels (objects and scenes)")
+                            .font(.body)
+                    }
+                })
+                .tint(Color(NCBrandColor.shared.textColor))
+                .disabled(didDeleteMediaLabels)
 
                 Button(action: {
                     Crashlytics.crashlytics().log("Test crash triggered")
