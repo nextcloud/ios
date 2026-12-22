@@ -480,10 +480,6 @@ struct NCAutoUploadView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(NSLocalizedString("_background_upload_extension_", comment: ""))
                                     .font(.body)
-
-                                Text("TEST")
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(.orange)
                             }
                         }
                     }
