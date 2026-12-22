@@ -28,7 +28,6 @@
 		6501DB937E796504A4FD5295 /* NCAudioNowPlayingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0D472E7FABA459B16BD5E04 /* NCAudioNowPlayingTests.swift */; };
 		6A0C9FAC76A54DFB9862507F /* NCAutoUploadWiFiOnlyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B5B8F70A15498C834B4601 /* NCAutoUploadWiFiOnlyTests.swift */; };
 		729609D38218F8A21700723C /* NCLoginAppConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCCD8BFC693B6BB556D97C47 /* NCLoginAppConfigTests.swift */; };
-		A1B2C3D4E5F60718293A4B5C /* NCBrandOptionsManagedBoolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B4A3928170F6E5D4C3B2A1 /* NCBrandOptionsManagedBoolTests.swift */; };
 		7670DABED44E4D56AD99E6DC /* NCPasscodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F902B24E44354B6D9F329F12 /* NCPasscodeView.swift */; };
 		822D68B06B101563A759AD59 /* NKError+UserFriendlyMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79DFE0BDF3898A66910E67CA /* NKError+UserFriendlyMessage.swift */; };
 		87768C6AB8E040219DF85898 /* NCPasscodeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 131F8E2F43AD414E9DB53019 /* NCPasscodeModel.swift */; };
@@ -37,6 +36,7 @@
 		9F0E3B428AB44A6480190C2D /* NCPasscodeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 131F8E2F43AD414E9DB53019 /* NCPasscodeModel.swift */; };
 		A0C0DE0230E0000100C0D001 /* NCPasscodeWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0DE0130E0000100C0D001 /* NCPasscodeWindow.swift */; };
 		A12720261001000000000001 /* NCBackgroundUploadExtensionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F793E7C230417C7100F011FE /* NCBackgroundUploadExtensionManager.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* NCBrandOptionsManagedBoolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B4A3928170F6E5D4C3B2A1 /* NCBrandOptionsManagedBoolTests.swift */; };
 		A1B5A0C32F3C000100D0A1B1 /* AlbumSharingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C12F3C000100D0A1B1 /* AlbumSharingSheet.swift */; };
 		A1B5A0C42F3C000100D0A1B1 /* AlbumSharingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C22F3C000100D0A1B1 /* AlbumSharingViewModel.swift */; };
 		A1B5A0C72F3C000100D0A1B1 /* AlbumSharingViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0C62F3C000100D0A1B1 /* AlbumSharingViewModelTests.swift */; };
@@ -1537,13 +1537,13 @@
 		C0DEDA7E30C1000100B00001 /* NCShareExpirationDateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCShareExpirationDateTests.swift; sourceTree = "<group>"; };
 		C0DEDA7E30C1000300B00001 /* NCOpenFileLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCOpenFileLinkTests.swift; sourceTree = "<group>"; };
 		C4A84566BEF80733CC99BA52 /* NCAccountSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccountSetupView.swift; sourceTree = "<group>"; };
+		C5B4A3928170F6E5D4C3B2A1 /* NCBrandOptionsManagedBoolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCBrandOptionsManagedBoolTests.swift; sourceTree = "<group>"; };
 		C7D2A1F04E6B4A9F8E3D5A12 /* NCMediaDatePickerModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDatePickerModelTests.swift; sourceTree = "<group>"; };
 		CE0CD9A00D74B01055F238E9 /* NCErrorContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCErrorContext.swift; sourceTree = "<group>"; };
 		CE2A4CC67E2712B70FCFC090 /* NCLoginServerErrorClassifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCLoginServerErrorClassifierTests.swift; sourceTree = "<group>"; };
 		D5B6AA7727200C7200D49C24 /* NCActivityTableViewCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCActivityTableViewCell.swift; sourceTree = "<group>"; };
 		D70A6B3977E7430CAC43ABA6 /* NCClearCacheTablesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClearCacheTablesTests.swift; sourceTree = "<group>"; };
 		DCCD8BFC693B6BB556D97C47 /* NCLoginAppConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCLoginAppConfigTests.swift; sourceTree = "<group>"; };
-		C5B4A3928170F6E5D4C3B2A1 /* NCBrandOptionsManagedBoolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCBrandOptionsManagedBoolTests.swift; sourceTree = "<group>"; };
 		E8E39D2FC977AA9ACE6A0F05 /* NCAccountSetupModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAccountSetupModelTests.swift; sourceTree = "<group>"; };
 		E9B5B8F70A15498C834B4601 /* NCAutoUploadWiFiOnlyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAutoUploadWiFiOnlyTests.swift; sourceTree = "<group>"; };
 		F0A1B2C330B5000100D4E5F6 /* NCMediaViewerFloatingTitleViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaViewerFloatingTitleViewTests.swift; sourceTree = "<group>"; };
@@ -6831,7 +6831,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = NKUJUXUJ3B;
@@ -6898,7 +6898,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = NKUJUXUJ3B;
