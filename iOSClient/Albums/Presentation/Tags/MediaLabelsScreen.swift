@@ -24,16 +24,6 @@ struct MediaLabelsScreen: View {
         Locale.Language(identifier: Bundle.main.preferredLocalizations.first ?? "en").languageCode?.identifier ?? "en"
     }
 
-    /// The English text of the labels still to translate; none when the app is in English.
-    private var untranslated: [String: String] {
-        guard language != "en" else { return [:] }
-        var texts: [String: String] = [:]
-        for label in labels where names[label.name] == nil {
-            texts[label.name] = Self.englishTitle(label.name).lowercased()
-        }
-        return texts
-    }
-
     /// The labels whose name contains the searched text; all of them when nothing is searched.
     private var shownLabels: [(name: String, photos: [AlbumPhoto])] {
         let text = searchText.trimmingCharacters(in: .whitespaces)
@@ -47,9 +37,9 @@ struct MediaLabelsScreen: View {
     var body: some View {
         content
             .searchable(text: $searchText)
-            .mediaLabelTranslation(texts: untranslated, language: language) { translated in
-                names.merge(translated) { _, new in new }
-                Task { await NCMediaLabelIndex.shared.addNames(translated, language: language) }
+            .mediaLabelTranslation(labels: language == "en" ? [] : labels.map(\.name), names: names, language: language) { label, name in
+                names[label] = name
+                Task { await NCMediaLabelIndex.shared.addNames([label: name], language: language) }
             }
             .task { await load() }
     }
@@ -123,6 +113,21 @@ struct MediaLabelsScreen: View {
                 }
                 .padding()
             }
+            .safeAreaInset(edge: .bottom) {
+                // New photos are being analyzed behind the labels already known.
+                if isLoading, total > 0 {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)")
+                            .font(.footnote)
+                            .monospacedDigit()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 8)
+                }
+            }
         }
     }
 
@@ -139,6 +144,8 @@ struct MediaLabelsScreen: View {
 
     private func load() async {
         isLoading = true
+        done = 0
+        total = 0
         defer { isLoading = false }
 
         let metadatas = await NCManageDatabase.shared.getMetadatasAsync(
@@ -151,6 +158,10 @@ struct MediaLabelsScreen: View {
         let photos = metadatas.map {
             NCMediaLabelIndex.Photo(ocId: $0.ocId, etag: $0.etag, previewPath: "\(storage)/\($0.ocId)/\($0.etag)\(NCGlobal.shared.previewExt512)")
         }
+        let byId = Dictionary(metadatas.map { ($0.ocId, $0) }, uniquingKeysWith: { first, _ in first })
+
+        // What is already known is shown at once; the new photos are analyzed behind it.
+        show(await NCMediaLabelIndex.shared.saved(photos: photos, account: account), metadatas: byId)
         let result = await NCMediaLabelIndex.shared.update(photos: photos, account: account) { done, total in
             Task { @MainActor in
                 self.done = done
@@ -158,12 +169,15 @@ struct MediaLabelsScreen: View {
             }
         }
         guard !Task.isCancelled else { return }
+        show(result, metadatas: byId)
+    }
 
-        let byId = Dictionary(metadatas.map { ($0.ocId, $0) }, uniquingKeysWith: { first, _ in first })
+    /// Shows the labels with the most photos first.
+    private func show(_ result: [String: [String]], metadatas: [String: tableMetadata]) {
         var found: [(name: String, photos: [AlbumPhoto])] = []
         for (name, ocIds) in result {
             // The newest photo first: it is the cover.
-            let newestFirst: [tableMetadata] = ocIds.compactMap { byId[$0] }
+            let newestFirst: [tableMetadata] = ocIds.compactMap { metadatas[$0] }
                 .sorted { $0.date.compare($1.date as Date) == .orderedDescending }
             found.append((name: name, photos: newestFirst.map { AlbumPhoto(metadata: $0) }))
         }

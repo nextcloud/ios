@@ -70,9 +70,21 @@ actor NCMediaLabelIndex {
             save(accountEntries, account: account)
         }
 
+        return Self.photosByLabel(photos, entries: accountEntries)
+    }
+
+    /// The ids of the photos of each label as analyzed so far, without analyzing anything:
+    /// what can be shown at once while `update` looks at the new photos.
+    func saved(photos: [Photo], account: String) -> [String: [String]] {
+        let accountEntries = entries[account] ?? load(account: account)
+        entries[account] = accountEntries
+        return Self.photosByLabel(photos, entries: accountEntries)
+    }
+
+    private static func photosByLabel(_ photos: [Photo], entries: [String: Entry]) -> [String: [String]] {
         var result: [String: [String]] = [:]
         for photo in photos {
-            guard let entry = accountEntries[photo.ocId], entry.etag == photo.etag else { continue }
+            guard let entry = entries[photo.ocId], entry.etag == photo.etag else { continue }
             for label in entry.labels {
                 result[label, default: []].append(photo.ocId)
             }
