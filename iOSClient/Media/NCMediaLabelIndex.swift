@@ -53,9 +53,10 @@ actor NCMediaLabelIndex {
     /// Analyzes the photos that are new or changed and have a saved preview, then returns the ids
     /// of the photos of each label. `progress` gets how many of the photos to analyze are done.
     func update(photos: [Photo], account: String, progress: @Sendable (_ done: Int, _ total: Int) -> Void) -> [String: [String]] {
-        var accountEntries = entries[account] ?? load(account: account)
+        let known = entries[account] ?? load(account: account)
+        // The photos that are gone from the account are forgotten.
         let ids = Set(photos.map(\.ocId))
-        accountEntries = accountEntries.filter { ids.contains($0.key) }
+        var accountEntries = known.filter { ids.contains($0.key) }
 
         let pending = photos.filter {
             accountEntries[$0.ocId]?.etag != $0.etag && FileManager.default.fileExists(atPath: $0.previewPath)
@@ -74,7 +75,7 @@ actor NCMediaLabelIndex {
             }
         }
         entries[account] = accountEntries
-        if !pending.isEmpty {
+        if !pending.isEmpty || accountEntries.count != known.count {
             save(accountEntries, account: account)
         }
 
@@ -137,7 +138,7 @@ actor NCMediaLabelIndex {
         try? data.write(to: namesURL(language: language), options: .atomic)
     }
 
-    private func namesURL(language: String) -> URL {
+    func namesURL(language: String) -> URL {
         URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData).appendingPathComponent("mediaLabelNames-\(language).json")
     }
 
@@ -169,7 +170,7 @@ actor NCMediaLabelIndex {
 
     // MARK: - File
 
-    private func fileURL(account: String) -> URL {
+    func fileURL(account: String) -> URL {
         let name = account.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "-" }.joined()
         return URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData).appendingPathComponent("mediaLabels-\(name).json")
     }

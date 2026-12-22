@@ -891,6 +891,7 @@
 		F7A1D0022F2B000100C0FFEE /* NCMediaFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0012F2B000100C0FFEE /* NCMediaFilter.swift */; };
 		F7A1D0A22F2B000100C0FFEE /* NCMediaLabelIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0A12F2B000100C0FFEE /* NCMediaLabelIndex.swift */; };
 		F7A1D0042F2B000100C0FFEE /* NCMediaFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */; };
+		F7A1D0A42F2B000100C0FFEE /* NCMediaLabelIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0A32F2B000100C0FFEE /* NCMediaLabelIndexTests.swift */; };
 		F7A27B2D3053007C00EF02C7 /* NextcloudKitUI in Frameworks */ = {isa = PBXBuildFile; productRef = F7A27B2C3053007C00EF02C7 /* NextcloudKitUI */; };
 		F7A3DB932DDE23B5008F7EC8 /* NCDebouncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A3DB8F2DDE238C008F7EC8 /* NCDebouncer.swift */; };
 		F7A48415297028FC00BD1B49 /* Nextcloud Hub.png in Resources */ = {isa = PBXBuildFile; fileRef = F7A48414297028FC00BD1B49 /* Nextcloud Hub.png */; };
@@ -1975,6 +1976,7 @@
 		F7A1D0012F2B000100C0FFEE /* NCMediaFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaFilter.swift; sourceTree = "<group>"; };
 		F7A1D0A12F2B000100C0FFEE /* NCMediaLabelIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaLabelIndex.swift; sourceTree = "<group>"; };
 		F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaFilterTests.swift; sourceTree = "<group>"; };
+		F7A1D0A32F2B000100C0FFEE /* NCMediaLabelIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaLabelIndexTests.swift; sourceTree = "<group>"; };
 		F7A3DB8F2DDE238C008F7EC8 /* NCDebouncer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCDebouncer.swift; sourceTree = "<group>"; };
 		F7A48414297028FC00BD1B49 /* Nextcloud Hub.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Nextcloud Hub.png"; sourceTree = SOURCE_ROOT; };
 		F7A509242C26BD5D00326106 /* NCCreate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCCreate.swift; sourceTree = "<group>"; };
@@ -2457,6 +2459,7 @@
 				4E3A0C13000D000100A00011 /* NCReceivedShareRootTests.swift */,
 				4E3A0C13000D000100A00005 /* NCMenuPresentationMonitorTests.swift */,
 				F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */,
+				F7A1D0A32F2B000100C0FFEE /* NCMediaLabelIndexTests.swift */,
 				A1B5A0F12F3C000100D0A1B1 /* PhotoMapFramingTests.swift */,
 				A1B5A0F32F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift */,
 				0F28C68021674D2CA04F63A7 /* NCMediaDateSortTests.swift */,
@@ -4871,6 +4874,7 @@
 				4E3A0C13000D000100A00012 /* NCReceivedShareRootTests.swift in Sources */,
 				4E3A0C13000D000100A00006 /* NCMenuPresentationMonitorTests.swift in Sources */,
 				F7A1D0042F2B000100C0FFEE /* NCMediaFilterTests.swift in Sources */,
+				F7A1D0A42F2B000100C0FFEE /* NCMediaLabelIndexTests.swift in Sources */,
 				A1B5A0F22F3C000100D0A1B1 /* PhotoMapFramingTests.swift in Sources */,
 				A1B5A0F42F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift in Sources */,
 				A2BE9A5387CA4DD2A8D871C2 /* NCMediaDateSortTests.swift in Sources */,

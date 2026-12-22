@@ -96,19 +96,23 @@ struct MediaLabelsScreen: View {
             } description: {
                 Text(NSLocalizedString("_media_labels_empty_desc_", comment: ""))
             }
-        } else if shownLabels.isEmpty {
-            ContentUnavailableView.search(text: searchText)
         } else {
-            grid
+            // Worked out once for both: it sorts and merges every label.
+            let shown = shownLabels
+            if shown.isEmpty {
+                ContentUnavailableView.search(text: searchText)
+            } else {
+                grid(shown)
+            }
         }
     }
 
-    private var grid: some View {
+    private func grid(_ shown: [(name: String, photos: [AlbumPhoto])]) -> some View {
         GeometryReader { geometry in
             let columns = Array(repeating: GridItem(.flexible(), spacing: 16), count: geometry.size.width >= 600 ? 3 : 2)
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 20) {
-                    ForEach(shownLabels, id: \.name) { label in
+                    ForEach(shown, id: \.name) { label in
                         Button {
                             onLabelClicked(label.name, label.photos)
                         } label: {
@@ -202,7 +206,7 @@ struct MediaLabelsScreen: View {
         show(result, metadatas: byId)
     }
 
-    /// Shows the labels with the most photos first.
+    /// Keeps the found labels with their photos; `shownLabels` puts them in the order they are shown in.
     private func show(_ result: [String: [String]], metadatas: [String: tableMetadata]) {
         var found: [(name: String, photos: [AlbumPhoto])] = []
         for (name, ocIds) in result {
