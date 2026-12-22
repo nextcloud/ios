@@ -28,6 +28,10 @@ struct PhotosGridView: View {
     /// into. Never read in `body`, so that scrolling does not redraw the grid.
     @State private var cellFrames: [String: CGRect] = [:]
     @State private var coverFrame: CGRect?
+    /// The photos deleted while this grid is open, in the viewer or anywhere else: they are left out at once,
+    /// as the screen that gave the photos reads them again only when it is opened.
+    @State private var deletedOcIds: Set<String> = []
+    @State private var transferDelegate: NCMediaViewerTransferDelegate?
 
     init(
         controller: NCMainTabBarController,
@@ -53,7 +57,7 @@ struct PhotosGridView: View {
 
     /// The newest first, as the Media timeline.
     private var sortedPhotos: [AlbumPhoto] {
-        photos.sorted { lhs, rhs in
+        photos.filter { !deletedOcIds.contains($0.metadata.ocId) }.sorted { lhs, rhs in
             let lhsDate = dateSort.date(for: lhs.metadata)
             let rhsDate = dateSort.date(for: rhs.metadata)
             return lhsDate != rhsDate ? lhsDate > rhsDate : lhs.id > rhs.id
@@ -95,7 +99,7 @@ struct PhotosGridView: View {
                                     Text(
                                         String.localizedStringWithFormat(
                                             NSLocalizedString("_albums_photos_count_", comment: ""),
-                                            photos.count
+                                            sortedPhotos.count
                                         )
                                     )
                                         .font(.subheadline)
@@ -144,6 +148,12 @@ struct PhotosGridView: View {
                     .padding()
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
             }
+        }
+        .task {
+            // The dispatcher keeps its delegates weakly: the grid holds this one for as long as it is shown.
+            let delegate = NCMediaViewerTransferDelegate(onDeletedOcId: { deletedOcIds.insert($0) }, onReloadDataSource: { })
+            transferDelegate = delegate
+            await NCNetworking.shared.transferDispatcher.addDelegate(delegate)
         }
         .task(id: openingPhoto?.id) {
             guard let photo = openingPhoto else { return }
