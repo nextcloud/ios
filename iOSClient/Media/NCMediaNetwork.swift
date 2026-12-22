@@ -13,6 +13,25 @@ final class NCMediaNetwork {
         case modified = "date"
         case captured = "datePhotosOriginal"
 
+        /// The date Media is sorted by for the account: the one picked in its filter menu, or the date last
+        /// modified on a server that cannot sort by the date taken (before Nextcloud 33).
+        @MainActor
+        static func chosen(account: String) -> DateSort {
+            guard let capabilities = NCNetworking.shared.capabilities[account],
+                  NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v33) else {
+                return .modified
+            }
+            let layout = NCManageDatabase.shared.getLayoutForView(account: account, key: NCGlobal.shared.layoutViewMedia, serverUrl: "", layoutType: NCGlobal.shared.mediaLayoutRatio)
+            return DateSort(rawValue: layout.sort) ?? .captured
+        }
+
+        func date(for metadata: tableMetadata) -> Date {
+            switch self {
+            case .modified: metadata.date as Date
+            case .captured: metadata.datePhotosOriginal as Date
+            }
+        }
+
         func date(for file: NKFile) -> Date {
             switch self {
             case .modified: file.date

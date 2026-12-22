@@ -9,7 +9,7 @@ import NextcloudKit
 /// label as in the Tags view. Only the photos whose preview is already saved are analyzed.
 struct MediaLabelsScreen: View {
     let account: String
-    /// The date Media is sorted by, taken or last modified: the photos of a label and its cover follow it.
+    /// The date Media is sorted by, taken or last modified: the cover of a label follows it.
     let dateSort: NCMediaNetwork.DateSort
     /// The width of the window, which the tab bar is centered in; 0 when it is not known.
     let windowWidth: () -> CGFloat
@@ -198,7 +198,7 @@ struct MediaLabelsScreen: View {
         // Built by hand: the file system helper would create a folder for every photo.
         let storage = NCUtilityFileSystem().getDocumentStorage(userId: first.userId, urlBase: first.urlBase)
         let photos = metadatas.map {
-            NCMediaLabelIndex.Photo(ocId: $0.ocId, etag: $0.etag, date: date(of: $0),
+            NCMediaLabelIndex.Photo(ocId: $0.ocId, etag: $0.etag, date: dateSort.date(for: $0),
                                     previewPath: "\(storage)/\($0.ocId)/\($0.etag)\(NCGlobal.shared.previewExt512)")
         }
         let result = await NCMediaLabelIndex.shared.update(photos: photos, account: account) { done, total in
@@ -227,15 +227,7 @@ struct MediaLabelsScreen: View {
     /// Opens the photos of a label, read from the database when it is clicked.
     private func open(_ title: String, ocIds: [String]) async {
         let found = await photos(ocIds: ocIds)
-        // The newest first, as the Media timeline.
-        onLabelClicked(title, found.sorted { date(of: $0.metadata) > date(of: $1.metadata) })
-    }
-
-    private func date(of metadata: tableMetadata) -> Date {
-        switch dateSort {
-        case .modified: metadata.date as Date
-        case .captured: metadata.datePhotosOriginal as Date
-        }
+        onLabelClicked(title, found)
     }
 
     private func photos(ocIds: [String]) async -> [AlbumPhoto] {

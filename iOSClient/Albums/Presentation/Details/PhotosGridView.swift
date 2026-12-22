@@ -17,8 +17,8 @@ struct PhotosGridView: View {
     /// A place: the viewer then shows its photos on a map when it has the room.
     let showsMapInViewer: Bool
     /// Shown between the cover and the photos, as the subfolders of a folder.
-    /// Shows the photos in the order they are given in, the first as the cover, instead of by file name.
-    private let keepsPhotoOrder: Bool
+    /// The date Media is sorted by, taken or last modified: the photos and the cover follow it.
+    private let dateSort: NCMediaNetwork.DateSort
     private let header: AnyView?
 
     @State private var photoToRemove: AlbumPhoto?
@@ -35,7 +35,6 @@ struct PhotosGridView: View {
         albumTitle: String,
         onRemovePhoto: ((AlbumPhoto) -> Void)?,
         showsMapInViewer: Bool = false,
-        keepsPhotoOrder: Bool = false,
         header: AnyView? = nil
     ) {
         self.controller = controller
@@ -43,7 +42,7 @@ struct PhotosGridView: View {
         self.albumTitle = albumTitle
         self.onRemovePhoto = onRemovePhoto
         self.showsMapInViewer = showsMapInViewer
-        self.keepsPhotoOrder = keepsPhotoOrder
+        self.dateSort = NCMediaNetwork.DateSort.chosen(account: controller.account)
         self.header = header
     }
 
@@ -52,21 +51,17 @@ struct PhotosGridView: View {
         return Array(repeating: GridItem(.flexible(), spacing: 1), count: count)
     }
 
+    /// The newest first, as the Media timeline.
     private var sortedPhotos: [AlbumPhoto] {
-        guard !keepsPhotoOrder else { return photos }
-        return photos.sorted { lhs, rhs in
-            lhs.metadata.fileNameView.localizedCaseInsensitiveCompare(rhs.metadata.fileNameView) == .orderedAscending
+        photos.sorted { lhs, rhs in
+            let lhsDate = dateSort.date(for: lhs.metadata)
+            let rhsDate = dateSort.date(for: rhs.metadata)
+            return lhsDate != rhsDate ? lhsDate > rhsDate : lhs.id > rhs.id
         }
     }
 
     private var coverPhoto: AlbumPhoto? {
-        guard !keepsPhotoOrder else { return photos.first(where: \.metadata.hasPreview) }
-        return photos.filter(\.metadata.hasPreview).max {
-            if $0.metadata.date != $1.metadata.date {
-                return $0.metadata.date.compare($1.metadata.date as Date) == .orderedAscending
-            }
-            return $0.id < $1.id
-        }
+        sortedPhotos.first(where: \.metadata.hasPreview)
     }
 
     var body: some View {
