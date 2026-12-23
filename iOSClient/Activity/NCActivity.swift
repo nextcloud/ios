@@ -414,24 +414,28 @@ extension NCActivity {
     }
 
     func loadDataSource() {
-        var newItems = [DateCompareable]()
+        // A reload reuses the cells, so an avatar menu the user has open would jump to another user.
+        NCMenuPresentationMonitor.shared.performWhenNoMenuVisible(for: self) { [weak self] in
+            guard let self else { return }
+            var newItems = [DateCompareable]()
 
-        if showComments, let metadata {
-            let comments = database.getComments(account: metadata.account, objectId: metadata.fileId)
-            newItems += comments
+            if showComments, let metadata {
+                let comments = database.getComments(account: metadata.account, objectId: metadata.fileId)
+                newItems += comments
+            }
+
+            let activities = database.getActivity(
+                predicate: NSPredicate(format: "account == %@", session.account),
+                filterFileId: metadata?.fileId)
+            newItems += activities.filter
+
+            self.allItems = newItems.sorted(by: { $0.dateKey > $1.dateKey })
+            self.sectionDates = self.allItems.reduce(into: Set<Date>()) { partialResult, next in
+                let newDay = Calendar.current.startOfDay(for: next.dateKey)
+                partialResult.insert(newDay)
+            }.sorted(by: >)
+            self.tableView.reloadData()
         }
-
-        let activities = database.getActivity(
-            predicate: NSPredicate(format: "account == %@", session.account),
-            filterFileId: metadata?.fileId)
-        newItems += activities.filter
-
-        self.allItems = newItems.sorted(by: { $0.dateKey > $1.dateKey })
-        self.sectionDates = self.allItems.reduce(into: Set<Date>()) { partialResult, next in
-            let newDay = Calendar.current.startOfDay(for: next.dateKey)
-            partialResult.insert(newDay)
-        }.sorted(by: >)
-        self.tableView.reloadData()
     }
 
     func loadComments(disptachGroup: DispatchGroup? = nil) {

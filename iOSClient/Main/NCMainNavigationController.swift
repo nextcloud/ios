@@ -345,6 +345,15 @@ class NCMainNavigationController: UINavigationController, UINavigationController
     }
 
     func configureSidebarButton() {
+        // Replacing the leading items rebuilds their views, which closes an open menu (for example
+        // the account switcher when the loading spinner starts or stops), so wait until it is closed.
+        NCMenuPresentationMonitor.shared.performWhenNoMenuVisible(for: self) { [weak self] in
+            self?.updateLeadingItems()
+        }
+    }
+
+    /// Rebuilds the leading items from the current state. Call `configureSidebarButton()`, which waits for open menus.
+    func updateLeadingItems() {
         guard let navigationItem = topViewController?.navigationItem else { return }
         var items = leadingItems
         items.removeAll { $0 === sidebarButtonItem }
