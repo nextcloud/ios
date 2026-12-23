@@ -355,7 +355,7 @@ class NCNotification: UITableViewController, NCNotificationCellDelegate {
             newNotifications.append(notification)
         }
 
-        // A reload replaces the menu of the "…" button, which closes it if the user has it open.
+        // A reload reuses the cells, so a "…" menu the user has open would jump to another notification.
         NCMenuPresentationMonitor.shared.performWhenNoMenuVisible(for: self) { [weak self] in
             self?.notifications = newNotifications
             self?.refreshControl?.endRefreshing()

@@ -414,7 +414,7 @@ extension NCActivity {
     }
 
     func loadDataSource() {
-        // A reload replaces the menu of the avatar button, which closes it if the user has it open.
+        // A reload reuses the cells, so an avatar menu the user has open would jump to another user.
         NCMenuPresentationMonitor.shared.performWhenNoMenuVisible(for: self) { [weak self] in
             guard let self else { return }
             var newItems = [DateCompareable]()

@@ -108,13 +108,9 @@ extension NCMedia {
                     return
                 }
 
-                // A reload closes the long-press menu of a photo, so wait until it is closed.
-                NCMenuPresentationMonitor.shared.performWhenNoMenuVisible(for: self) { [weak self] in
-                    guard let self, self.session.account == account else { return }
-                    self.dataSource = dataSource
-                    self.lastVisibleDateRange = nil
-                    self.collectionViewReloadData()
-                }
+                self.dataSource = dataSource
+                self.lastVisibleDateRange = nil
+                self.collectionViewReloadData()
             }
         }
 
