@@ -16,12 +16,12 @@ class NCMediaNavigationController: NCMainNavigationController {
         NotificationCenter.default.addObserver(self, selector: #selector(handlePhotosAddedToAlbumNotification(_:)), name: Self.photosAddedToAlbumNotification, object: nil)
     }
 
-    override func configureSidebarButton() {
+    override func updateLeadingItems() {
         guard let media = topViewController as? NCMedia else {
-            super.configureSidebarButton()
+            super.updateLeadingItems()
             return
         }
-        super.configureSidebarButton()
+        super.updateLeadingItems()
 
         // Rebuild from Media's state, not UIKit's derived leftBarButtonItems.
         // Moving items into groups can change that getter during Select/Cancel.
