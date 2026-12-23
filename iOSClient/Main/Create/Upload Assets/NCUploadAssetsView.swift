@@ -223,6 +223,9 @@ struct NCUploadAssetsView: View {
                         .hiddenConditionally(isHidden: model.hiddenSave)
                     }
                 }
+                NCHUDView(showHUD: $model.showHUD, textLabel: NSLocalizedString("_wait_", comment: ""), image: "doc.badge.arrow.up", color: NCBrandColor.shared.getElement(account: model.session.account))
+                    .offset(y: model.showHUD ? 5 : -200)
+                    .animation(.easeOut, value: model.showHUD)
             }
             .navigationTitle(NSLocalizedString("_upload_photos_videos_", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
@@ -233,9 +236,6 @@ struct NCUploadAssetsView: View {
                     .font(Font.system(.body).weight(.light))
                     .foregroundStyle(Color(NCBrandColor.shared.iconImageColor))
             })
-            NCHUDView(showHUD: $model.showHUD, textLabel: NSLocalizedString("_wait_", comment: ""), image: "doc.badge.arrow.up", color: NCBrandColor.shared.getElement(account: model.session.account))
-                .offset(y: model.showHUD ? 5 : -200)
-                .animation(.easeOut, value: model.showHUD)
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .sheet(isPresented: $showSelect) {
