@@ -227,34 +227,40 @@ class NCCreateFormUploadConflict: UIViewController {
         }
     }
 
+    /// Gives a conflicting upload a free name in its folder, so that it is stored next to the existing file.
+    static func renameToKeepBoth(_ metadata: tableMetadata) {
+        let utilityFileSystem = NCUtilityFileSystem()
+        var fileName = metadata.fileNameView
+        let fileNameExtension = (fileName as NSString).pathExtension.lowercased()
+        let fileNameNoExtension = (fileName as NSString).deletingPathExtension
+        if fileNameExtension == "heic" && !metadata.nativeFormat {
+            fileName = fileNameNoExtension + ".jpg"
+        }
+        let oldPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId,
+                                                                        fileName: metadata.fileNameView,
+                                                                        userId: metadata.userId,
+                                                                        urlBase: metadata.urlBase)
+        let newFileName = utilityFileSystem.createFileName(fileName, serverUrl: metadata.serverUrl, account: metadata.account)
+
+        metadata.fileName = newFileName
+        metadata.fileNameView = newFileName
+        metadata.serverUrlFileName = utilityFileSystem.createServerUrl(serverUrl: metadata.serverUrl, fileName: newFileName)
+
+        // This is not an asset - [file]
+        if metadata.assetLocalIdentifier.isEmpty || metadata.isExtractFile {
+            let newPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId,
+                                                                            fileName: newFileName,
+                                                                            userId: metadata.userId,
+                                                                            urlBase: metadata.urlBase)
+            utilityFileSystem.moveFile(atPath: oldPath, toPath: newPath)
+        }
+    }
+
     @IBAction func buttonContinueTouch(_ sender: Any) {
         for metadata in metadatasUploadInConflict {
             // keep both
             if metadatasConflictNewFiles.contains(metadata.ocId) && metadatasConflictAlreadyExistingFiles.contains(metadata.ocId) {
-                var fileName = metadata.fileNameView
-                let fileNameExtension = (fileName as NSString).pathExtension.lowercased()
-                let fileNameNoExtension = (fileName as NSString).deletingPathExtension
-                if fileNameExtension == "heic" && !metadata.nativeFormat {
-                    fileName = fileNameNoExtension + ".jpg"
-                }
-                let oldPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId,
-                                                                                fileName: metadata.fileNameView,
-                                                                                userId: metadata.userId,
-                                                                                urlBase: metadata.urlBase)
-                let newFileName = utilityFileSystem.createFileName(fileName, serverUrl: metadata.serverUrl, account: metadata.account)
-
-                metadata.fileName = newFileName
-                metadata.fileNameView = newFileName
-                metadata.serverUrlFileName = utilityFileSystem.createServerUrl(serverUrl: metadata.serverUrl, fileName: newFileName)
-
-                // This is not an asset - [file]
-                if metadata.assetLocalIdentifier.isEmpty || metadata.isExtractFile {
-                    let newPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId,
-                                                                                    fileName: newFileName,
-                                                                                    userId: metadata.userId,
-                                                                                    urlBase: metadata.urlBase)
-                    utilityFileSystem.moveFile(atPath: oldPath, toPath: newPath)
-                }
+                Self.renameToKeepBoth(metadata)
 
                 metadatasNOConflict.append(metadata)
 
