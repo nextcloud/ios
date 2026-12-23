@@ -32,6 +32,10 @@ struct PhotosGridView: View {
     /// as the screen that gave the photos reads them again only when it is opened.
     @State private var deletedOcIds: Set<String> = []
     @State private var transferDelegate: NCMediaViewerTransferDelegate?
+    /// Called when the last photo was deleted, as in an album, which stays open to get new photos.
+    /// nil closes the screen instead: a label, a tag or a place without photos no longer exists.
+    private let onEmptied: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
 
     init(
         controller: NCMainTabBarController,
@@ -39,6 +43,7 @@ struct PhotosGridView: View {
         albumTitle: String,
         onRemovePhoto: ((AlbumPhoto) -> Void)?,
         showsMapInViewer: Bool = false,
+        onEmptied: (() -> Void)? = nil,
         header: AnyView? = nil
     ) {
         self.controller = controller
@@ -46,6 +51,7 @@ struct PhotosGridView: View {
         self.albumTitle = albumTitle
         self.onRemovePhoto = onRemovePhoto
         self.showsMapInViewer = showsMapInViewer
+        self.onEmptied = onEmptied
         self.dateSort = NCMediaNetwork.DateSort.chosen(account: controller.account)
         self.header = header
     }
@@ -154,6 +160,15 @@ struct PhotosGridView: View {
             let delegate = NCMediaViewerTransferDelegate(onDeletedOcId: { deletedOcIds.insert($0) }, onReloadDataSource: { })
             transferDelegate = delegate
             await NCNetworking.shared.transferDispatcher.addDelegate(delegate)
+        }
+        .onChange(of: deletedOcIds) {
+            // A folder left with subfolders alone still has something to show.
+            guard sortedPhotos.isEmpty, header == nil else { return }
+            if let onEmptied {
+                onEmptied()
+            } else {
+                dismiss()
+            }
         }
         .task(id: openingPhoto?.id) {
             guard let photo = openingPhoto else { return }
