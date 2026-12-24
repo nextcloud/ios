@@ -20,6 +20,14 @@ final class NCManageDatabase: @unchecked Sendable {
     internal let core: NCManageDatabaseCore
     internal let utilityFileSystem = NCUtilityFileSystem()
 
+    /// Never used to read or write. While one Realm instance exists the database stays open,
+    /// so each operation does not open and close the file again, which takes its file lock.
+    /// Touch it only on `keepAliveQueue`.
+    private var keepAliveRealm: Realm?
+    /// Realm hands out the same instance to every caller on a thread. A queue of its own keeps
+    /// this instance away from the other operations, which would read old data through it.
+    private let keepAliveQueue = DispatchQueue(label: "com.nextcloud.realmKeepAliveQueue")
+
     init() {
         let dirGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
         let bundleUrl: URL = Bundle.main.bundleURL
@@ -61,6 +69,7 @@ final class NCManageDatabase: @unchecked Sendable {
             if let url = realm.configuration.fileURL {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
             }
+            keepRealmOpen()
         } catch let error {
             nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm open failed: \(error)")
             if let realmURL = databaseFileUrl {
@@ -83,6 +92,7 @@ final class NCManageDatabase: @unchecked Sendable {
                 if let url = realm.configuration.fileURL {
                     nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
                 }
+                keepRealmOpen()
             } catch {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm error: \(error)")
             }
@@ -105,6 +115,7 @@ final class NCManageDatabase: @unchecked Sendable {
             if let url = realm.configuration.fileURL {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
             }
+            keepRealmOpen()
             return true
         } catch {
             nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm error: \(error)")
@@ -146,6 +157,7 @@ final class NCManageDatabase: @unchecked Sendable {
             if let url = realm.configuration.fileURL {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
             }
+            keepRealmOpen()
         } catch let error {
             nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm error: \(error)")
             isSuspendingDatabaseOperation = true
@@ -153,6 +165,24 @@ final class NCManageDatabase: @unchecked Sendable {
     }
 
     // MARK: -
+
+    /// Creates the instance that keeps the database open, once per process.
+    private func keepRealmOpen() {
+        keepAliveQueue.sync {
+            guard keepAliveRealm == nil else {
+                return
+            }
+            do {
+                let realm = try Realm(queue: keepAliveQueue)
+                // No refresh and no open read transaction, so no old version of the data is retained.
+                realm.autorefresh = false
+                realm.invalidate()
+                keepAliveRealm = realm
+            } catch {
+                nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm keep open error: \(error)")
+            }
+        }
+    }
 
     /// Forces a Realm flush by refreshing the latest state from disk.
     /// This ensures that the current thread has the most recent version
@@ -480,6 +510,11 @@ final class NCManageDatabase: @unchecked Sendable {
     /// Must be called when no Realm instances are open.
     func compactRealm() throws {
         nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Start Compact Realm")
+
+        // The file is replaced below: the next open creates the instance again.
+        keepAliveQueue.sync {
+            keepAliveRealm = nil
+        }
 
         guard let dirGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup) else {
             throw NSError(domain: "RealmMaintenance", code: 1, userInfo: [NSLocalizedDescriptionKey: "App Group container URL not found"])
