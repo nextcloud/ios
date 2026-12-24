@@ -225,6 +225,7 @@ class NCFiles: NCCollectionViewCommon {
     }
 
     private func downloadMetadata(_ metadata: tableMetadata) async -> Bool {
+        guard NCPDFEditStore.pending(metadata) == nil else { return false }
         let fileSize = utilityFileSystem.fileProviderStorageSize(metadata.ocId,
                                                                  fileName: metadata.fileNameView,
                                                                  userId: metadata.userId,

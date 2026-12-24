@@ -40,6 +40,9 @@ class NCContextMenuMain: NSObject {
 
     func viewMenu(showViewInFolder: Bool = false) -> UIMenu {
         guard let capabilities = NCNetworking.shared.capabilities[metadata.account] else {
+            if metadata.isPDF, metadata.isModifiableWithQuickLook, utilityFileSystem.fileProviderStorageExists(metadata) {
+                return UIMenu(children: [makeModifyWithQuickLookAction(metadata: metadata)])
+            }
             return UIMenu()
         }
 
@@ -148,8 +151,8 @@ class NCContextMenuMain: NSObject {
             editingActions.append(NCContextMenuActions.moveOrCopy(metadatas: [metadata], account: metadata.account, controller: controller))
         }
 
-        if NCNetworking.shared.isOnline,
-           metadata.isModifiableWithQuickLook {
+        if metadata.isModifiableWithQuickLook,
+           NCNetworking.shared.isOnline || (metadata.isPDF && utilityFileSystem.fileProviderStorageExists(metadata)) {
             editingActions.append(makeModifyWithQuickLookAction(metadata: metadata))
         }
 

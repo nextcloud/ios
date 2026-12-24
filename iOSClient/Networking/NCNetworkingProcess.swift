@@ -256,6 +256,9 @@ actor NCNetworkingProcess {
                 return
             }
 
+            // The cache owns PDF edits, independently of the disposable upload files.
+            await NCPDFEditSync.shared.schedule(account: currentAccount)
+
             // UPDATE SCHEDULED + IN PROGRESS & BADGE
             //
             let count = await scheduledAndInProgressCount()

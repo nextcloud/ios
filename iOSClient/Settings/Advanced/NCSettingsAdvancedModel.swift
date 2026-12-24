@@ -133,6 +133,11 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
     /// and offline files, and asks the open screens to load their content again from the server.
     func clearCache() {
         Task { @MainActor in
+            let provider = NCUtilityFileSystem().getDirectoryProviderStorage()
+            guard !provider.isEmpty, !NCPDFEditStore.hasPendingEdits(in: URL(fileURLWithPath: provider)) else {
+                await showInfoBanner(windowScene: controller?.view.window?.windowScene, text: "_pdf_edit_clear_blocked_")
+                return
+            }
             // Without a background view the indicator covers the whole window, Settings included, and blocks
             // every tap until the cache is cleared: a file opened meanwhile could be downloaded and then removed.
             NCActivityIndicator.shared.startActivity(style: .large, blurEffect: true)

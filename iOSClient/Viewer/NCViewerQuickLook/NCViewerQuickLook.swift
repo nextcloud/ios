@@ -22,6 +22,9 @@ public extension NCViewerQuickLookDelegate {
 @objc class NCViewerQuickLook: QLPreviewController {
     /// Flag indicating If the document has any changes
     private var hasChangesQuickLook: Bool = false
+    private var pdfDraft: NCPDFEditStore.Edit?
+    private var openedRevision: UUID?
+    private var openedETag = ""
     private let url: URL
     private let fileNameSource: String
     private var previewItems: [PreviewItem] = []
@@ -49,7 +52,14 @@ public extension NCViewerQuickLookDelegate {
         self.fileNameSource = fileNameSource
         self.allowsEditing = isEditingEnabled
         if let metadata = metadata {
-            self.metadata = tableMetadata.init(value: metadata)
+            self.metadata = tableMetadata(value: metadata)
+            if isEditingEnabled, metadata.isPDF {
+                let current = try? NCPDFEditStore(metadata)?.current(metadata.ocId)
+                self.openedRevision = current?.id
+                let predicate = NSPredicate(format: "account == %@ AND ocId == %@", metadata.account, metadata.ocId)
+                let local = NCManageDatabase.shared.getTableLocalFile(predicate: predicate)
+                self.openedETag = current?.etag ?? local?.etag ?? metadata.etag
+            }
         }
         let previewItem = PreviewItem()
         previewItem.previewItemURL = url
@@ -146,6 +156,10 @@ public extension NCViewerQuickLookDelegate {
         alertController.addAction(UIAlertAction(title: NSLocalizedString("_cancel_", comment: ""), style: .cancel) { _ in
         })
         alertController.addAction(UIAlertAction(title: NSLocalizedString("_discard_changes_", comment: ""), style: .destructive) { _ in
+            if let draft = self.pdfDraft, let store = NCPDFEditStore(metadata) {
+                try? store.remove(draft)
+                self.pdfDraft = nil
+            }
             self.dismiss(animated: true)
         })
 
@@ -215,6 +229,20 @@ extension NCViewerQuickLook: QLPreviewControllerDataSource, QLPreviewControllerD
         }
         if !uploadMetadata {
             return self.dismiss(animated: true)
+        }
+
+        if metadata.isPDF {
+            guard let draft = pdfDraft else { return }
+            let copy = override ? nil : utilityFileSystem.createFileName(metadata.fileNameView, serverUrl: metadata.serverUrl, account: metadata.account)
+            let scene = viewController?.view.window?.windowScene
+            do {
+                try NCPDFEditSync.shared.save(draft, metadata: metadata, replacing: openedRevision, copyName: copy)
+                pdfDraft = nil
+                Task { await showInfoBanner(windowScene: scene, text: "_pdf_edit_saved_") }
+            } catch {
+                Task { await showErrorBanner(windowScene: scene, error: NKError(error: error)) }
+            }
+            return
         }
 
         Task { @MainActor in
@@ -291,8 +319,24 @@ extension NCViewerQuickLook: QLPreviewControllerDataSource, QLPreviewControllerD
     }
 
     func previewController(_ controller: QLPreviewController, didSaveEditedCopyOf previewItem: QLPreviewItem, at modifiedContentsURL: URL) {
-        guard isEditingEnabled,
-              utilityFileSystem.copyFile(atPath: modifiedContentsURL.path, toPath: url.path) else { return }
+        guard isEditingEnabled else { return }
+        if uploadMetadata, let metadata, metadata.isPDF {
+            do {
+                guard let store = NCPDFEditStore(metadata) else { throw CocoaError(.fileNoSuchFile) }
+                let draft = try store.capture(from: modifiedContentsURL, ocId: metadata.ocId,
+                                              fileName: metadata.fileNameView, serverUrl: metadata.serverUrl, etag: openedETag)
+                if let previous = pdfDraft { try? store.remove(previous) }
+                pdfDraft = draft
+                hasChangesQuickLook = true
+            } catch {
+                // Never offer to commit the previous snapshot as if this edit succeeded.
+                hasChangesQuickLook = false
+                let scene = viewController?.view.window?.windowScene
+                Task { await showErrorBanner(windowScene: scene, error: NKError(error: error)) }
+            }
+            return
+        }
+        guard utilityFileSystem.copyFile(atPath: modifiedContentsURL.path, toPath: url.path) else { return }
         hasChangesQuickLook = true
     }
 }
