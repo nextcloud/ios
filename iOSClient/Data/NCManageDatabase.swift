@@ -22,8 +22,11 @@ final class NCManageDatabase: @unchecked Sendable {
 
     /// Never used to read or write. While one Realm instance exists the database stays open,
     /// so each operation does not open and close the file again, which takes its file lock.
-    /// Touch it only on `core.realmQueue`.
+    /// Touch it only on `keepAliveQueue`.
     private var keepAliveRealm: Realm?
+    /// Realm hands out the same instance to every caller on a thread. A queue of its own keeps
+    /// this instance away from the other operations, which would read old data through it.
+    private let keepAliveQueue = DispatchQueue(label: "com.nextcloud.realmKeepAliveQueue")
 
     init() {
         let dirGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
@@ -165,13 +168,14 @@ final class NCManageDatabase: @unchecked Sendable {
 
     /// Creates the instance that keeps the database open, once per process.
     private func keepRealmOpen() {
-        core.realmQueue.sync {
+        keepAliveQueue.sync {
             guard keepAliveRealm == nil else {
                 return
             }
             do {
-                let realm = try Realm()
-                // No read transaction stays open, so no old version of the data is retained.
+                let realm = try Realm(queue: keepAliveQueue)
+                // No refresh and no open read transaction, so no old version of the data is retained.
+                realm.autorefresh = false
                 realm.invalidate()
                 keepAliveRealm = realm
             } catch {
@@ -508,7 +512,7 @@ final class NCManageDatabase: @unchecked Sendable {
         nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Start Compact Realm")
 
         // The file is replaced below: the next open creates the instance again.
-        core.realmQueue.sync {
+        keepAliveQueue.sync {
             keepAliveRealm = nil
         }
 
