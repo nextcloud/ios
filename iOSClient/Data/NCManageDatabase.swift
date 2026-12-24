@@ -91,6 +91,9 @@ final class NCManageDatabase: @unchecked Sendable {
 
     @discardableResult
     func openRealmBackground() -> Bool {
+        // A background wake-up does not pass through "will enter foreground": allow Realm again here.
+        isSuspendingDatabaseOperation = false
+
         let dirGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
         let databaseFileUrl = dirGroup?.appendingPathComponent(NCGlobal.shared.appDatabaseNextcloud + "/" + databaseName)
         let configuration = Realm.Configuration(fileURL: databaseFileUrl,

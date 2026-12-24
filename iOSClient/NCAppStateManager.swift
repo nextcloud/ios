@@ -19,7 +19,7 @@ var maintenanceMode: Bool = false
 /// This class observes system notifications related to app lifecycle events and updates global flags accordingly:
 ///
 /// - `hasBecomeActiveOnce`: set to `true` the first time the app enters foreground.
-/// - `isSuspendingDatabaseOperation`: set to `true` (useful to safely close Realm reads writes).
+/// - `isSuspendingDatabaseOperation`: set to `true` by `SceneDelegate` before the app is suspended in background, and back to `false` here and on every background wake-up.
 /// - `isAppInBackground`: indicates whether the app is currently running in background.
 ///
 /// Additionally, it logs lifecycle transitions using `nkLog(debug:)`.
