@@ -308,7 +308,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                     try? await Task.sleep(for: .seconds(25))
                     return false
                 }
-                return await group.next() ?? false
+                let first = await group.next() ?? false
+                // A task group returns only when all its children are done: cancel the
+                // other one, or the 25 s sleep keeps the background task alive after the flush.
+                group.cancelAll()
+                return first
             }
 
             if !didFinish {
