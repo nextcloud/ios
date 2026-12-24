@@ -16,7 +16,7 @@ struct NCFileProviderCacheTests {
     private func makeRealm() throws -> Realm {
         try Realm(configuration: Realm.Configuration(
             inMemoryIdentifier: UUID().uuidString,
-            objectTypes: [tableDirectory.self, tableLocalFile.self, tableMetadata.self, tableMetadataTag.self, NCKeyValue.self]))
+            objectTypes: [tableAccount.self, tableDirectory.self, tableLocalFile.self, tableMetadata.self, tableMetadataTag.self, NCKeyValue.self]))
     }
 
     private func row(_ id: String, _ name: String, under parent: String = "", directory: Bool = false) -> tableMetadata {
@@ -45,6 +45,15 @@ struct NCFileProviderCacheTests {
 
     private var root: tableMetadata {
         row("rootID", NextcloudKit.shared.nkCommonInstance.rootFileName, directory: true)
+    }
+
+    private func refresh(_ children: [tableMetadata], folder: tableMetadata? = nil, baseline: Realm? = nil, in realm: Realm) throws {
+        let before = baseline ?? realm.freeze()
+        var listing = NCFileProviderListing(account: cache.session.account, url: folder?.serverUrlFileName ?? cache.home)
+        let accepted = listing.append(folder: folder ?? root, children: children, paginated: false, token: nil, total: nil)
+        try #require(accepted)
+        let applied = try realm.write { cache.apply(listing, baseline: before, in: realm) }
+        try #require(applied)
     }
 
     @Test("An individual pin keeps the whole path navigable without parent records")
@@ -122,19 +131,19 @@ struct NCFileProviderCacheTests {
     func emptyResponse() throws {
         let realm = try makeRealm()
         try realm.write { realm.add(row("stale", "Stale.pdf")) }
-        let previous = NCFileProviderCache.snapshot(cache.children(at: cache.home, in: realm.freeze()))
+        let baseline = realm.freeze()
         for folder in [tableMetadata(), row("wrong", "Other", directory: true)] {
             var invalid = NCFileProviderListing(account: cache.session.account, url: cache.home)
             let accepted = invalid.append(folder: folder, children: [], paginated: false, token: nil, total: nil)
             #expect(!accepted)
-            let applied = try realm.write { cache.apply(invalid, replacing: previous, in: realm) }
+            let applied = try realm.write { cache.apply(invalid, baseline: baseline, in: realm) }
             #expect(!applied)
             #expect(cache.children(at: cache.home, in: realm).count == 1)
         }
         var empty = NCFileProviderListing(account: cache.session.account, url: cache.home)
         let accepted = empty.append(folder: root, children: [], paginated: false, token: nil, total: nil)
         #expect(accepted)
-        let applied = try realm.write { cache.apply(empty, replacing: previous, in: realm) }
+        let applied = try realm.write { cache.apply(empty, baseline: baseline, in: realm) }
         #expect(applied)
         #expect(cache.children(at: cache.home, in: realm).isEmpty)
     }
@@ -143,14 +152,14 @@ struct NCFileProviderCacheTests {
     func paginatedRefresh() throws {
         let realm = try makeRealm()
         try realm.write { realm.add(row("old", "Old", directory: true)) }
-        let previous = NCFileProviderCache.snapshot(cache.children(at: cache.home, in: realm))
+        let baseline = realm.freeze()
         var listing = NCFileProviderListing(account: cache.session.account, url: cache.home)
         let hidden = row("hidden", ".private")
         let first = listing.append(folder: root, children: [hidden], paginated: true, token: "stable", total: "3")
         #expect(first)
         #expect(listing.offset == 2)
         #expect(!listing.complete)
-        let partial = try realm.write { cache.apply(listing, replacing: previous, in: realm) }
+        let partial = try realm.write { cache.apply(listing, baseline: baseline, in: realm) }
         #expect(!partial)
         #expect(cache.children(at: cache.home, in: realm).map(\.ocId) == ["old"])
         let last = listing.append(folder: tableMetadata(), children: [row("new", "New", directory: true)],
@@ -158,7 +167,7 @@ struct NCFileProviderCacheTests {
         #expect(last)
         #expect(listing.complete)
         #expect(listing.token == "stable")
-        let result = try realm.write { cache.apply(listing, replacing: previous, in: realm) }
+        let result = try realm.write { cache.apply(listing, baseline: baseline, in: realm) }
         #expect(result)
         #expect(cache.children(at: cache.home, in: realm).map(\.ocId) == ["new"])
         #expect(realm.object(ofType: tableDirectory.self, forPrimaryKey: "new")?.serverUrl == cache.home + "/New")
@@ -177,12 +186,127 @@ struct NCFileProviderCacheTests {
         }
     }
 
+    @Test("Refreshing a renamed folder brings its cached children to the new path")
+    func renamedFolder() throws {
+        let realm = try makeRealm()
+        let old = row("folder", "Old", directory: true)
+        try realm.write { NCManageDatabase.writeDirectory(metadata: old, withEtag: true, in: realm) }
+        try pin(row("paper", "Exam.pdf", under: "/Old"), in: realm)
+
+        let renamed = row("folder", "New", directory: true)
+        try refresh([renamed], in: realm)
+        let child = row("paper", "Exam.pdf", under: "/New")
+        let baseline = realm.freeze()
+        let parent = try #require(realm.object(ofType: tableMetadata.self, forPrimaryKey: "folder"))
+        try realm.write { parent.etag = "newer parent listing" }
+        try refresh([child], folder: renamed, baseline: baseline, in: realm)
+
+        #expect(parent.etag == "newer parent listing")
+        #expect(cache.children(at: cache.home + "/Old", in: realm).isEmpty)
+        #expect(cache.children(at: renamed.serverUrlFileName, in: realm).map(\.ocId) == ["paper"])
+        #expect(cache.children(at: cache.home, in: realm).map(\.ocId) == ["folder"])
+        #expect(cache.parent(of: child, in: realm) == "folder")
+        #expect(realm.object(ofType: tableLocalFile.self, forPrimaryKey: "paper")?.offline == true)
+    }
+
+    @Test("A destination refresh can see a server move before the source refresh")
+    func movedFile() throws {
+        let realm = try makeRealm()
+        let destination = row("destination", "B", directory: true)
+        try realm.write {
+            realm.add(destination.detachedCopy())
+            realm.add(row("file", "Exam.pdf", under: "/A"))
+        }
+        let moved = row("file", "Exam.pdf", under: "/B")
+        try refresh([moved], folder: destination, in: realm)
+        try refresh([moved], folder: destination, in: realm)
+        #expect(cache.children(at: cache.home + "/A", in: realm).isEmpty)
+        #expect(cache.children(at: cache.home + "/B", in: realm).map(\.ocId) == ["file"])
+    }
+
+    @Test("A stale destination listing cannot move a local edit, a pending transfer or another account's item")
+    func conflictingMoves() throws {
+        let realm = try makeRealm()
+        let local = row("local", "First.pdf", under: "/A")
+        let pending = row("pending", "Second.pdf", under: "/A")
+        pending.status = NCGlobal.shared.metadataStatusWaitUpload
+        pending.session = "upload"
+        let foreign = row("foreign", "Third.pdf", under: "/A")
+        foreign.account = "other"
+        let removed = row("removed", "Fourth.pdf", under: "/A")
+        try realm.write { realm.add([local, pending, foreign, removed]) }
+        let baseline = realm.freeze()
+        try realm.write {
+            local.serverUrl = cache.home + "/Local"
+            local.serverUrlFileName = local.serverUrl + "/" + local.fileName
+            realm.delete(removed)
+        }
+        try refresh([row("local", "First.pdf"), row("pending", "Second.pdf"),
+                     row("foreign", "Third.pdf"), row("removed", "Fourth.pdf")], baseline: baseline, in: realm)
+        #expect(local.serverUrl == cache.home + "/Local")
+        #expect(pending.serverUrl == cache.home + "/A")
+        #expect(pending.session == "upload")
+        #expect(foreign.account == "other")
+        #expect(realm.object(ofType: tableMetadata.self, forPrimaryKey: "removed") == nil)
+    }
+
+    @Test("An excluded item can become visible without discarding concurrent edits")
+    func hiddenRename() throws {
+        let realm = try makeRealm()
+        let hidden = row("hidden", "Flagged.pdf")
+        hidden.hidden = true
+        let changed = row("changed", ".Pending.pdf")
+        try realm.write { realm.add([row("dot", ".Exam.pdf"), hidden, changed]) }
+        let baseline = realm.freeze()
+        #expect(cache.children(at: cache.home, in: baseline).isEmpty)
+        try realm.write { changed.etag = "new local revision" }
+        try refresh([row("dot", "Exam.pdf"), row("hidden", "Flagged.pdf"), row("changed", "Pending.pdf")],
+                    baseline: baseline, in: realm)
+        let visible = cache.children(at: cache.home, in: realm)
+        #expect(visible.map(\.fileName).sorted() == ["Exam.pdf", "Flagged.pdf"])
+        #expect(changed.etag == "new local revision")
+        #expect(changed.fileName == ".Pending.pdf")
+    }
+
+    @Test("An open Files location keeps resolving its own items when another account becomes active")
+    func domainLookup() throws {
+        let realm = try makeRealm()
+        let first = tableAccount()
+        first.account = cache.session.account
+        first.userId = cache.session.userId
+        first.urlBase = cache.session.urlBase
+        first.active = true
+        let second = tableAccount()
+        second.account = "other"
+        second.userId = "second"
+        second.urlBase = first.urlBase
+        try realm.write {
+            realm.add([first, second])
+            realm.add(row("paper", "Exam.pdf"))
+        }
+        let location = "user (example.com)"
+        #expect(NCFileProviderCache.resolveSession(for: location, in: realm)?.account == first.account)
+        try realm.write {
+            first.active = false
+            second.active = true
+        }
+        let other = try #require(NCFileProviderCache.resolveSession(for: "second (example.com)", in: realm))
+        let original = try #require(NCFileProviderCache.resolveSession(for: location, in: realm))
+        #expect(other.account == second.account)
+        #expect(NCFileProviderCache(session: other, showHidden: false).metadata(for: "paper", in: realm) == nil)
+        #expect(NCFileProviderCache(session: original, showHidden: false).metadata(for: "paper", in: realm)?.ocId == "paper")
+        #expect(NCFileProviderCache.resolveSession(for: nil, in: realm)?.account == second.account)
+        #expect(NCFileProviderCache.resolveSession(for: "user (different.example.com)", in: realm) == nil)
+        try realm.write { realm.delete(first) }
+        #expect(NCFileProviderCache.resolveSession(for: location, in: realm) == nil)
+    }
+
     @Test("A user edit and a new local file survive an in-flight refresh")
     func concurrentEdits() throws {
         let realm = try makeRealm()
         let pdf = row("paper", "Exam.pdf")
         try pin(pdf, in: realm)
-        let previous = NCFileProviderCache.snapshot(cache.children(at: cache.home, in: realm))
+        let baseline = realm.freeze()
         var listing = NCFileProviderListing(account: cache.session.account, url: cache.home)
         let stale = pdf.detachedCopy()
         stale.etag = "server"
@@ -193,7 +317,7 @@ struct NCFileProviderCacheTests {
             pdf.session = "upload"
             realm.add(row("local", "Other.pdf"))
         }
-        let saved = try realm.write { cache.apply(listing, replacing: previous, in: realm) }
+        let saved = try realm.write { cache.apply(listing, baseline: baseline, in: realm) }
         #expect(saved)
         #expect(pdf.etag == "old")
         #expect(pdf.session == "upload")

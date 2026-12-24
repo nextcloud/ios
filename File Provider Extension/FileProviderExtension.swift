@@ -10,8 +10,15 @@ import Alamofire
 import RealmSwift
 
 final class FileProviderExtension: NSFileProviderExtension {
+    // A different extension instance can enumerate another account between any two callbacks.
+    var providerSession: NCSession.Session? {
+        let identifier = domain?.identifier.rawValue
+        return NCManageDatabase.shared.core.performRealmRead { realm in
+            NCFileProviderCache.resolveSession(for: identifier, in: realm)
+        }
+    }
+
     override func enumerator(for containerItemIdentifier: NSFileProviderItemIdentifier) throws -> NSFileProviderEnumerator {
-        var session = FileProviderData.shared.session
         // Skip authentication checks for the working set container
         if containerItemIdentifier != .workingSet {
             let versionApp = fileProviderUtility().getVersionMaintenance()
@@ -32,14 +39,6 @@ final class FileProviderExtension: NSFileProviderExtension {
                 }
             }
 
-            // Ensure a valid account is configured for the extension
-            guard let account = FileProviderData.shared.setupAccount(domain: self.domain, providerExtension: self) else {
-                throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: [:])
-            }
-
-            // Bind the enumerator to this domain even if another account is opened during a refresh.
-            session = NCSession.Session(account: account.account, urlBase: account.urlBase, user: account.user, userId: account.userId)
-
             // Check if passcode protection is enabled and required
             if NCPreferences().passcode != nil, NCPreferences().requestPasscodeAtStart {
                 throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: ["code": NSNumber(value: NCGlobal.shared.errorUnauthorizedFilesPasscode)])
@@ -49,10 +48,14 @@ final class FileProviderExtension: NSFileProviderExtension {
             if NCPreferences().disableFilesApp || NCBrandOptions.shared.disable_openin_file {
                 throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: ["code": NSNumber(value: NCGlobal.shared.errorDisableFilesApp)])
             }
+        }
 
-            // The extension runs only while an app uses it: take the chance to send saves that are still waiting.
+        guard let session = providerSession else { throw NSFileProviderError(.notAuthenticated) }
+        if containerItemIdentifier != .workingSet {
+            FileProviderData.shared.setupAccount(domain: domain, session: session)
+            // The extension runs only while an app uses it. Retry saves for this account.
             Task {
-                await FileProviderData.shared.retryPendingUploads()
+                await FileProviderData.shared.retryPendingUploads(account: session.account)
             }
         }
 
@@ -63,7 +66,12 @@ final class FileProviderExtension: NSFileProviderExtension {
     // MARK: - Item
 
     override func item(for identifier: NSFileProviderItemIdentifier) throws -> NSFileProviderItem {
-        if identifier == .rootContainer, let session = FileProviderData.shared.session {
+        guard let session = providerSession else { throw NSFileProviderError(.notAuthenticated) }
+        return try item(for: identifier, session: session)
+    }
+
+    private func item(for identifier: NSFileProviderItemIdentifier, session: NCSession.Session) throws -> NSFileProviderItem {
+        if identifier == .rootContainer {
             let metadata = NCManageDatabaseCreateMetadata().createMetadataDirectory(
                 fileName: NextcloudKit.shared.nkCommonInstance.rootFileName,
                 ocId: NSFileProviderItemIdentifier.rootContainer.rawValue,
@@ -72,7 +80,6 @@ final class FileProviderExtension: NSFileProviderExtension {
 
             return FileProviderItem(metadata: metadata, parentItemIdentifier: NSFileProviderItemIdentifier(NSFileProviderItemIdentifier.rootContainer.rawValue))
         }
-        guard let session = FileProviderData.shared.session else { throw NSFileProviderError(.notAuthenticated) }
         let cache = NCFileProviderCache(session: session, showHidden: NCPreferences().getShowHiddenFiles(account: session.account))
         let item: FileProviderItem? = NCManageDatabase.shared.core.performRealmRead { realm in
             guard let metadata = cache.metadata(for: identifier.rawValue, in: realm) else { return nil }
@@ -87,8 +94,8 @@ final class FileProviderExtension: NSFileProviderExtension {
     }
 
     override func urlForItem(withPersistentIdentifier identifier: NSFileProviderItemIdentifier) -> URL? {
-        guard let session = FileProviderData.shared.session,
-              let item = try? item(for: identifier),
+        guard let session = providerSession,
+              let item = try? item(for: identifier, session: session),
               let rootURL = fileProviderUtility().getDocumentStorageURL(for: domain, userId: session.userId, urlBase: session.urlBase) else {
             return nil
         }
@@ -143,7 +150,9 @@ final class FileProviderExtension: NSFileProviderExtension {
         Task {
             let fileProviderData = FileProviderData.shared
             let utilityFileSystem = NCUtilityFileSystem()
-            guard let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue) else {
+            guard let session = self.providerSession,
+                  let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAndocIdTransferAsync(itemIdentifier.rawValue),
+                  metadata.account == session.account else {
                 completionHandler(NSFileProviderError(.noSuchItem))
                 return
             }
@@ -219,7 +228,7 @@ final class FileProviderExtension: NSFileProviderExtension {
                 selector: "",
                 status: NCGlobal.shared.metadataStatusDownloading)
 
-            await fileProviderData.register(task: task, itemIdentifier: itemIdentifier)
+            await fileProviderData.register(task: task, itemIdentifier: itemIdentifier, account: metadata.account)
             await fileProviderData.signalEnumerator(ocId: ocId, type: .update)
 
             fileProviderData.addDownloadCompletionHandler(completionHandler, taskIdentifier: task.taskIdentifier)
@@ -269,7 +278,7 @@ final class FileProviderExtension: NSFileProviderExtension {
             autoreleasepool {
                 Task {
                     let utilityFileSystem = NCUtilityFileSystem()
-                    guard let session = FileProviderData.shared.session,
+                    guard let session = self.providerSession,
                         let tableDirectory = await fileProviderUtility().getTableDirectoryFromParentItemIdentifierAsync(
                         parentItemIdentifier,
                         account: session.account,

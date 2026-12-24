@@ -97,19 +97,22 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
 
         let cache = NCFileProviderCache(session: session, showHidden: NCPreferences().getShowHiddenFiles(account: session.account))
         let identifier = enumeratedItemIdentifier
-        let url: String? = await NCManageDatabase.shared.core.performRealmReadAsync { realm in
-            if identifier == .rootContainer { return cache.home }
-            guard let item = cache.metadata(for: identifier.rawValue, in: realm), item.directory else { return nil }
-            return NCUtilityFileSystem().createServerUrl(serverUrl: item.serverUrl, fileName: item.fileName)
-        }
-        guard let url else {
-            observer.finishEnumeratingWithError(NSFileProviderError(.noSuchItem))
-            return
-        }
-        guard let cached = await read(cache, at: url), !cancelled else {
+        // Use the same read version for item resolution, the initial display and the
+        // later conflict check. Never keep a Realm write open during the DAV request.
+        guard let baseline = await NCManageDatabase.shared.core.performRealmReadAsync({ $0.freeze() }), !cancelled else {
             observer.finishEnumeratingWithError(NSFileProviderError(.serverUnreachable))
             return
         }
+        let url: String
+        if identifier == .rootContainer {
+            url = cache.home
+        } else if let item = cache.metadata(for: identifier.rawValue, in: baseline), item.directory {
+            url = NCUtilityFileSystem().createServerUrl(serverUrl: item.serverUrl, fileName: item.fileName)
+        } else {
+            observer.finishEnumeratingWithError(NSFileProviderError(.noSuchItem))
+            return
+        }
+        let cached = cache.children(at: url, in: baseline)
         let previous = NCFileProviderCache.snapshot(cached)
         let warm = !cached.isEmpty
         if warm {
@@ -120,7 +123,7 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
 
         guard !identifier.rawValue.hasPrefix(NCFileProviderCache.pathPrefix),
               let listing = await fetch(session: session, url: url), !cancelled,
-              await save(listing, cache: cache, replacing: previous, generation: generation),
+              await save(listing, cache: cache, baseline: baseline, generation: generation),
               let current = await read(cache, at: url), !cancelled else {
             if !warm { observer.finishEnumeratingWithError(NSFileProviderError(.serverUnreachable)) }
             return
@@ -218,12 +221,12 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
         completionHandler(lock.withLock { anchor })
     }
 
-    private func save(_ listing: NCFileProviderListing, cache: NCFileProviderCache, replacing previous: NCFileProviderCache.Snapshot, generation: UUID) async -> Bool {
+    private func save(_ listing: NCFileProviderListing, cache: NCFileProviderCache, baseline: Realm, generation: UUID) async -> Bool {
         let account = cache.session.account
         return await NCManageDatabase.shared.core.performRealmWriteWithResultAsync { realm in
             guard self.lock.withLock({ !self.invalidated && self.generation == generation }),
                   realm.objects(tableAccount.self).filter("account == %@", account).first != nil else { return false }
-            return cache.apply(listing, replacing: previous, in: realm)
+            return cache.apply(listing, baseline: baseline, in: realm)
         } ?? false
     }
 

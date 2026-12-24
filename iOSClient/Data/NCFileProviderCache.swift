@@ -14,6 +14,19 @@ struct NCFileProviderCache {
 
     var home: String { NCUtilityFileSystem().getHomeServer(session: session) }
 
+    /// File Provider can keep several domains open at once. Only the default location
+    /// without a domain identifier follows the active account in the main app.
+    static func resolveSession(for domainIdentifier: String?, in realm: Realm) -> NCSession.Session? {
+        let accounts = realm.objects(tableAccount.self)
+        let match = accounts.first { account in
+            guard let domainIdentifier else { return account.active }
+            guard let host = NSURL(string: account.urlBase)?.host else { return false }
+            return domainIdentifier == "\(account.userId) (\(host))"
+        }
+        guard let match else { return nil }
+        return NCSession.Session(account: match.account, urlBase: match.urlBase, user: match.user, userId: match.userId)
+    }
+
     private func visible(_ metadata: tableMetadata) -> Bool {
         metadata.account == session.account && !metadata.e2eEncrypted &&
             metadata.fileName != NextcloudKit.shared.nkCommonInstance.rootFileName &&
@@ -129,7 +142,7 @@ struct NCFileProviderCache {
 }
 
 extension NCFileProviderCache {
-    /// Compare only fields that affect the item Files displays or protect a local change.
+    /// Fields used to notify Files of changes to a visible item.
     struct Version: Equatable, Sendable {
         let name: String
         let etag: String
@@ -158,50 +171,66 @@ extension NCFileProviderCache {
         Dictionary(uniqueKeysWithValues: items.map { ($0.ocId, Version($0)) })
     }
 
-    /// Called inside one Realm write, only once all pages have arrived. Recheck local state
-    /// here because an upload, another enumerator or the app may have changed it during DAV.
-    func apply(_ listing: NCFileProviderListing, replacing previous: Snapshot, in realm: Realm) -> Bool {
-        guard listing.complete, listing.account == session.account, let folder = listing.folder else { return false }
+    /// Compare by ID against the frozen Realm from before the request. The visible
+    /// listing omits hidden rows and cannot include items moving in from other folders.
+    /// Look up only the IDs involved in this refresh, even for large accounts.
+    func apply(_ listing: NCFileProviderListing, baseline: Realm, in realm: Realm) -> Bool {
+        guard baseline.isFrozen, listing.complete, listing.account == session.account, let folder = listing.folder else { return false }
         let url = listing.url
+        let home = self.home
+
+        func unchanged(_ current: tableMetadata) -> Bool {
+            guard current.account == session.account, current.status == NCGlobal.shared.metadataStatusNormal,
+                  !current.edited, current.session.isEmpty,
+                  let before = baseline.object(ofType: tableMetadata.self, forPrimaryKey: current.ocId) else { return false }
+            return before.account == current.account && before.serverUrl == current.serverUrl &&
+                before.serverUrlFileName == current.serverUrlFileName && before.fileName == current.fileName &&
+                before.directory == current.directory && before.favorite == current.favorite &&
+                before.hidden == current.hidden && before.e2eEncrypted == current.e2eEncrypted &&
+                before.livePhotoFile == current.livePhotoFile && Version(before) == Version(current)
+        }
+
+        func canWrite(_ incoming: tableMetadata) -> Bool {
+            guard let current = realm.object(ofType: tableMetadata.self, forPrimaryKey: incoming.ocId) else {
+                // A concurrent deletion must not be undone by this response.
+                return baseline.object(ofType: tableMetadata.self, forPrimaryKey: incoming.ocId) == nil
+            }
+            // A different DAV parent is a remote move only if the local parent has not changed.
+            return (current.serverUrl == home || current.serverUrl.hasPrefix(home + "/")) && unchanged(current)
+        }
+
+        guard url == home || url.hasPrefix(home + "/") else { return false }
+        // A parent refresh may have updated this folder's ETag during the request.
+        // Only require an unchanged folder record if we actually have to write it.
+        let needsDirectory = realm.object(ofType: tableDirectory.self, forPrimaryKey: folder.ocId) == nil
+        guard !needsDirectory || canWrite(folder) else { return false }
+        if url != home {
+            guard let current = realm.object(ofType: tableMetadata.self, forPrimaryKey: folder.ocId),
+                  current.serverUrl == folder.serverUrl, current.fileName == folder.fileName,
+                  current.directory, visible(current), current.status == NCGlobal.shared.metadataStatusNormal,
+                  !current.edited, current.session.isEmpty else { return false }
+        } else if let current = realm.object(ofType: tableMetadata.self, forPrimaryKey: folder.ocId) {
+            guard current.account == session.account, current.serverUrl == home, current.fileName == folder.fileName else { return false }
+        }
         let rows = realm.objects(tableMetadata.self).filter("account == %@ AND serverUrl == %@", session.account, url)
         var protectedNames = Set<String>()
-        var protectedIDs = Set<String>()
         var obsolete: [tableMetadata] = []
         let incoming = Set(listing.children.map(\.ocId))
 
         for row in rows where row.ocId != folder.ocId {
-            if row.status != NCGlobal.shared.metadataStatusNormal || !row.session.isEmpty || row.edited ||
-                previous[row.ocId] != Version(row) {
+            if !unchanged(row) {
                 protectedNames.insert(row.fileName)
-                protectedIDs.insert(row.ocId)
-            } else if !incoming.contains(row.ocId) {
+            } else if visible(row) && !incoming.contains(row.ocId) {
                 obsolete.append(row)
             }
         }
-
-        func canWrite(_ row: tableMetadata) -> Bool {
-            if let current = realm.object(ofType: tableMetadata.self, forPrimaryKey: row.ocId) {
-                guard current.account == session.account, current.serverUrl == row.serverUrl,
-                      current.status == NCGlobal.shared.metadataStatusNormal,
-                      !current.edited, current.session.isEmpty else { return false }
-            } else if previous[row.ocId] != nil {
-                return false
-            }
-            return true
-        }
-
-        guard canWrite(folder), url == home || url.hasPrefix(home + "/") else { return false }
-        if url != home {
-            guard let current = realm.object(ofType: tableMetadata.self, forPrimaryKey: folder.ocId),
-                  current.fileName == folder.fileName, current.directory, visible(current) else { return false }
-        }
         realm.delete(obsolete)
         // Browsing a child must not undo changes made to its entry by a concurrent parent refresh.
-        if realm.object(ofType: tableDirectory.self, forPrimaryKey: folder.ocId) == nil {
+        if needsDirectory {
             NCManageDatabase.writeDirectory(metadata: folder.detachedCopy(), withEtag: true, in: realm)
         }
         for item in listing.children {
-            guard !protectedNames.contains(item.fileName), !protectedIDs.contains(item.ocId), canWrite(item) else { continue }
+            guard !protectedNames.contains(item.fileName), canWrite(item) else { continue }
             if !visible(item) {
                 // Preserve the main app's metadata for excluded files. If a folder just became
                 // encrypted or hidden, keep its exclusion in the cache on subsequent reads.

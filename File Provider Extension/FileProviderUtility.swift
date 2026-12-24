@@ -103,7 +103,7 @@ class fileProviderUtility: NSObject {
             predicate = NSPredicate(format: "account == %@ AND serverUrl == %@", account, homeServerUrl)
         } else {
             guard let metadata = getTableMetadataFromItemIdentifier(parentItemIdentifier) else { return nil }
-            predicate = NSPredicate(format: "ocId == %@", metadata.ocId)
+            predicate = NSPredicate(format: "account == %@ AND ocId == %@", account, metadata.ocId)
         }
         guard let directory = NCManageDatabase.shared.getTableDirectory(predicate: predicate) else { return nil }
         return directory
@@ -117,7 +117,7 @@ class fileProviderUtility: NSObject {
             guard let metadata = await getTableMetadataFromItemIdentifierAsync(parentItemIdentifier) else {
                 return nil
             }
-            predicate = NSPredicate(format: "ocId == %@", metadata.ocId)
+            predicate = NSPredicate(format: "account == %@ AND ocId == %@", account, metadata.ocId)
         }
         guard let directory = await NCManageDatabase.shared.getTableDirectoryAsync(predicate: predicate) else {
             return nil
