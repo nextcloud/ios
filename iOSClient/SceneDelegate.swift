@@ -219,7 +219,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneWillEnterForeground(_ scene: UIScene) {
         isAppInBackground = false
-        isSuspendingDatabaseOperation = false
         hidePrivacyProtectionWindow()
 
         guard let controller = window?.rootViewController as? NCMainTabBarController else {
@@ -314,20 +313,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
             if !didFinish {
                 nkLog(debug: "Flush timed out, will continue next launch")
-            }
-
-            // iOS kills the app (0xdead10cc) when it is suspended while Realm holds a file lock
-            // in the App Group container: refuse new operations, then wait for the queued ones
-            // while the background task still keeps the app running.
-            let isSuspending = await MainActor.run {
-                guard isAppInBackground else {
-                    return false
-                }
-                isSuspendingDatabaseOperation = true
-                return true
-            }
-            if isSuspending {
-                await NCManageDatabase.shared.flushRealmAsync()
             }
         }
     }

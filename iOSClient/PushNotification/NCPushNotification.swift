@@ -100,9 +100,6 @@ class NCPushNotification {
     }
 
     func applicationdidReceiveRemoteNotification(userInfo: [AnyHashable: Any], completion: @escaping (_ result: UIBackgroundFetchResult) -> Void) {
-        // A push can wake the app in background, where Realm was stopped before the suspension.
-        isSuspendingDatabaseOperation = false
-
         if let message = userInfo["subject"] as? String {
             for tblAccount in NCManageDatabase.shared.getAllTableAccount() {
                 if let privateKey = NCPreferences().getPushNotificationPrivateKey(account: tblAccount.account),
