@@ -190,15 +190,26 @@ struct NCUploadAssetsView: View {
                     }
 
                     Section {
-                        Button(NSLocalizedString("_save_", comment: "")) {
-                            if model.useAutoUploadFolder, model.useAutoUploadSubFolder {
-                                model.showHUD = true
+                        Picker(NSLocalizedString("_upload_existing_files_", comment: ""), selection: $model.existingFilePolicy) {
+                            ForEach(NCUploadExistingFilePolicy.allCases) { policy in
+                                Text(NSLocalizedString(policy.titleKey, comment: ""))
+                                    .tag(policy)
                             }
+                        }
+                        .cappedFont(.body, maxDynamicType: .accessibility2)
+                        .tint(Color(NCBrandColor.shared.getElement(account: model.session.account)))
+                        .onChange(of: model.existingFilePolicy) {
+                            model.updateExistingFilePolicy()
+                        }
+                    }
+
+                    Section {
+                        Button(NSLocalizedString("_save_", comment: "")) {
+                            // Saving reads the destination folder from the server first, which can take a moment.
+                            model.showHUD = true
                             model.uploadInProgress.toggle()
                             model.save { metadatasNOConflict, metadatasUploadInConflict in
-                                if metadatasUploadInConflict.isEmpty {
-                                    model.dismissCreateFormUploadConflict(metadatas: metadatasNOConflict)
-                                } else {
+                                if !model.resolveConflicts(metadatasNOConflict: metadatasNOConflict, metadatasUploadInConflict: metadatasUploadInConflict) {
                                     model.metadatasNOConflict = metadatasNOConflict
                                     model.metadatasUploadInConflict = metadatasUploadInConflict
                                     showUploadConflict = true
@@ -212,6 +223,9 @@ struct NCUploadAssetsView: View {
                         .hiddenConditionally(isHidden: model.hiddenSave)
                     }
                 }
+                NCHUDView(showHUD: $model.showHUD, textLabel: NSLocalizedString("_wait_", comment: ""), image: "doc.badge.arrow.up", color: NCBrandColor.shared.getElement(account: model.session.account))
+                    .offset(y: model.showHUD ? 5 : -200)
+                    .animation(.easeOut, value: model.showHUD)
             }
             .navigationTitle(NSLocalizedString("_upload_photos_videos_", comment: ""))
             .navigationBarTitleDisplayMode(.inline)
@@ -222,9 +236,6 @@ struct NCUploadAssetsView: View {
                     .font(Font.system(.body).weight(.light))
                     .foregroundStyle(Color(NCBrandColor.shared.iconImageColor))
             })
-            NCHUDView(showHUD: $model.showHUD, textLabel: NSLocalizedString("_wait_", comment: ""), image: "doc.badge.arrow.up", color: NCBrandColor.shared.getElement(account: model.session.account))
-                .offset(y: model.showHUD ? 5 : -200)
-                .animation(.easeOut, value: model.showHUD)
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .sheet(isPresented: $showSelect) {

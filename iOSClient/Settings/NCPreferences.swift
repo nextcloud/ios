@@ -847,6 +847,17 @@ final class NCPreferences: NSObject {
         return getBoolPreference(key: "UploadUseAutoUploadSubFolder", account: account, defaultValue: false)
     }
 
+    /// What a manual photo or video upload does with files that already exist in the destination.
+    /// Stores the raw value of `NCUploadExistingFilePolicy`; 0 asks, as the app always did.
+    func setUploadExistingFilePolicy(account: String, value: Int) {
+        let userDefaultsKey = "UploadExistingFilePolicy" + "_\(account)"
+        setUserDefaults(value, forKey: userDefaultsKey)
+    }
+
+    func getUploadExistingFilePolicy(account: String) -> Int {
+        return getIntPreference(key: "UploadExistingFilePolicy", account: account, defaultValue: 0)
+    }
+
     func cleaningWeek() -> Bool {
         let date = Date()
         let year = Calendar.current.component(.yearForWeekOfYear, from: date)

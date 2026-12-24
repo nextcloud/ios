@@ -404,6 +404,10 @@
 "_upload_photos_videos_"            = "Upload photos or videos";
 "_create_nextcloudtext_document_"   = "Create text document";
 "_use_folder_auto_upload_"          = "Use the \"Auto upload\" folder as destination";
+"_upload_existing_files_"           = "If a file already exists";
+"_upload_existing_files_ask_"       = "Ask";
+"_upload_existing_files_skip_"      = "Skip";
+"_upload_existing_files_skipped_"   = "In the upload queue: %1$d. Already in the folder and skipped: %2$d.";
 "_filename_"                        = "Filename";
 "_enter_filename_"                  = "Enter filename …";
 "_default_preview_filename_footer_" = "Example preview of filename: IMG_0001.JPG";
