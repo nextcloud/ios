@@ -117,6 +117,31 @@ struct NCPDFEditStore: Sendable {
         return false
     }
 
+    /// Settings can suspend after its initial check while a second window saves.
+    /// Never remove a domain or its journal, even if it appeared empty on entry.
+    /// Full application reset still removes the entire provider separately.
+    static func clearProviderCache(in provider: URL) throws {
+        let manager = FileManager.default
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
+        let domains = try manager.contentsOfDirectory(at: provider, includingPropertiesForKeys: Array(keys))
+        for domain in domains {
+            let values = try domain.resourceValues(forKeys: keys)
+            // Only descend into known domain directories. Do not follow links or
+            // recursively delete an unrecognized entry at the provider root.
+            guard values.isDirectory == true, values.isSymbolicLink == false else { continue }
+            let items = try manager.contentsOfDirectory(at: domain, includingPropertiesForKeys: nil)
+            for item in items where item.lastPathComponent != folder {
+                guard !protects(item.lastPathComponent, in: domain) else { continue }
+                do {
+                    try manager.removeItem(at: item)
+                } catch let error as CocoaError where error.code == .fileNoSuchFile {
+                    // A concurrent transfer already removed this cache entry.
+                    continue
+                }
+            }
+        }
+    }
+
     private func write(_ edit: Edit) throws {
         try JSONEncoder().encode(edit).write(to: record(edit), options: .atomic)
     }
@@ -214,6 +239,27 @@ struct NCPDFEditStore: Sendable {
     func update(_ edit: Edit) throws {
         guard try read(record(edit)).id == edit.id else { return }
         try write(edit)
+    }
+
+    /// The Transfers list can lag a completed upload. Use the row only to identify
+    /// the revision; the journal may already contain a newer server precondition.
+    func queuedRevision(matching edit: Edit) throws -> Edit? {
+        guard edit.intent != .draft else { return nil }
+        do {
+            let latest = try read(record(edit))
+            guard latest.id == edit.id, latest.intent == edit.intent else { return nil }
+            return latest
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // The user discarded it or the server acknowledged it during the scan.
+            return nil
+        }
+    }
+
+    func retry(_ edit: Edit) throws {
+        guard var latest = try queuedRevision(matching: edit) else { return }
+        latest.failure = nil
+        latest.retryAfter = nil
+        try write(latest)
     }
 
     /// An older successful upload advances the precondition of a newer save.

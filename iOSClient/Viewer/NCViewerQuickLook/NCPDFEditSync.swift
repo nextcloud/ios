@@ -32,6 +32,8 @@ extension NCPDFEditStore {
 final class NCPDFEditSync {
     static let shared = NCPDFEditSync()
     private(set) var uploading: UUID?
+    private var isScheduling = false
+    private var lastAccount: String?
     private var confirmed: [UUID: String] = [:]
 
     func save(_ captured: NCPDFEditStore.Edit, metadata: tableMetadata, replacing opened: UUID?, copyName: String?) throws {
@@ -57,18 +59,15 @@ final class NCPDFEditSync {
         }
         Task {
             await reload(edit.serverUrl, remote: false)
-            schedule(account: metadata.account)
+            schedule()
         }
     }
 
     func retry(_ edit: NCPDFEditStore.Edit, account: String) {
         guard edit.intent != .draft, uploading != edit.id, let store = store(for: account) else { return }
-        var pending = edit
-        pending.failure = nil
-        pending.retryAfter = nil
         do {
-            try store.update(pending)
-            schedule(account: account)
+            try store.retry(edit)
+            schedule()
         } catch {
             nkLog(error: "Could not retry the PDF upload: \(error)")
         }
@@ -80,14 +79,48 @@ final class NCPDFEditSync {
         return NCPDFEditStore(account: account, userId: session.userId, urlBase: session.urlBase)
     }
 
-    func schedule(account: String) {
-        guard uploading == nil, NCNetworking.shared.isOnline,
-              let store = store(for: account),
-              let edit = store.all().first(where: { $0.isReady(at: Date()) }) else { return }
-        uploading = edit.id
+    /// Rotate between accounts, preserving the order of ready revisions within each.
+    nonisolated static func nextUpload(in stores: [(account: String, store: NCPDFEditStore)],
+                                       after lastAccount: String?,
+                                       at date: Date) -> (account: String, edit: NCPDFEditStore.Edit)? {
+        let start = stores.firstIndex { $0.account == lastAccount }.map { $0 + 1 } ?? 0
+        for offset in stores.indices {
+            let (account, store) = stores[(start + offset) % stores.count]
+            if let edit = store.all().first(where: { $0.isReady(at: date) }) {
+                return (account, edit)
+            }
+        }
+        return nil
+    }
+
+    func schedule() {
+        let networking = NCNetworking.shared
+        guard !isScheduling, networking.isOnline else { return }
+        isScheduling = true
         Task {
-            defer { uploading = nil }
-            await send(edit, store: store, account: account)
+            defer {
+                uploading = nil
+                isScheduling = false
+            }
+            guard let accounts = await NCManageDatabase.shared.getAccountsAsync() else { return }
+            let stores = accounts.compactMap { account -> (account: String, store: NCPDFEditStore)? in
+                guard networking.noServerErrorAccount(account), let store = self.store(for: account) else { return nil }
+                return (account, store)
+            }
+            guard !stores.isEmpty else { return }
+            let previous = lastAccount
+            let candidate = await Task.detached(priority: .utility) {
+                Self.nextUpload(in: stores, after: previous, at: Date())
+            }.value
+
+            // A new save, discard or logout can race the off-main journal scan.
+            guard let candidate, networking.isOnline, networking.noServerErrorAccount(candidate.account),
+                  let store = store(for: candidate.account),
+                  let edit = try? store.queuedRevision(matching: candidate.edit),
+                  edit.isReady(at: Date()) else { return }
+            lastAccount = candidate.account
+            uploading = edit.id
+            await send(edit, store: store, account: candidate.account)
         }
     }
 
@@ -113,6 +146,8 @@ final class NCPDFEditSync {
                 return
             }
         }
+        guard NCNetworking.shared.isOnline, NCNetworking.shared.noServerErrorAccount(account),
+              NCSession.shared.getSession(account: account).account == account else { return }
         let result = await NextcloudKit.shared.uploadAsync(
             serverUrlFileName: target,
             fileNameLocalPath: store.payload(edit).path,

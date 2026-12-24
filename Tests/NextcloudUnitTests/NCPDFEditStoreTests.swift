@@ -45,6 +45,30 @@ struct NCPDFEditStoreTests {
         #expect(try Data(contentsOf: cache) == Data("red ink".utf8))
     }
 
+    @Test func cacheClearPreservesEditsMadeAfterTheInitialCheck() throws {
+        defer { clean() }
+        let disposable = domain.appendingPathComponent("other/download.pdf")
+        try FileManager.default.createDirectory(at: disposable.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("cached download".utf8).write(to: disposable)
+        #expect(!NCPDFEditStore.hasPendingEdits(in: provider))
+
+        // While Settings awaits cancellation, a second scene saves and starts another draft.
+        let edit = try store.publish(capture("ink"), copyName: nil, replacing: nil, uploading: nil)
+        try store.install(edit)
+        let draft = try capture("more ink")
+        let copy = try store.publish(capture("copy"), copyName: "Exam 1.pdf", replacing: nil, uploading: nil)
+        try NCPDFEditStore.clearProviderCache(in: provider)
+
+        let reopened = NCPDFEditStore(domain: domain, account: "user")
+        #expect(!FileManager.default.fileExists(atPath: disposable.path))
+        #expect(try reopened.current("42") == edit)
+        #expect(Set(reopened.all().map(\.id)) == Set([edit.id, draft.id, copy.id]))
+        #expect(try Data(contentsOf: reopened.payload(edit)) == Data("ink".utf8))
+        #expect(try Data(contentsOf: reopened.payload(draft)) == Data("more ink".utf8))
+        #expect(try Data(contentsOf: reopened.payload(copy)) == Data("copy".utf8))
+        #expect(try Data(contentsOf: cache) == Data("ink".utf8))
+    }
+
     @Test func crashAfterPublicationKeepsNewestRevisionBeforeInstallation() throws {
         defer { clean() }
         let first = try store.publish(capture("A"), copyName: nil, replacing: nil, uploading: nil)
@@ -90,6 +114,50 @@ struct NCPDFEditStoreTests {
         #expect(store.all().count == 1)
     }
 
+    @Test func retryFromStaleTransfersRowKeepsAcknowledgedETag() throws {
+        defer { clean() }
+        let first = try store.publish(capture("A"), copyName: nil, replacing: nil, uploading: nil)
+        var row = try store.publish(capture("AB"), copyName: nil, replacing: first.id, uploading: first.id)
+        row.failure = "timeout"
+        row.retryAfter = .distantFuture
+        try store.update(row)
+        try store.finish(first, etag: "v2")
+        #expect(row.etag == "v1")
+
+        try store.retry(row)
+        let latest = try #require(try store.current("42"))
+        #expect(latest.id == row.id)
+        #expect(latest.headers == ["If-Match": "\"v2\""])
+        #expect(latest.failure == nil)
+        #expect(latest.retryAfter == nil)
+        #expect(try Data(contentsOf: store.payload(latest)) == Data("AB".utf8))
+    }
+
+    @Test func retryIgnoresSupersededRowsAndDrafts() throws {
+        defer { clean() }
+        let first = try store.publish(capture("A"), copyName: nil, replacing: nil, uploading: nil)
+        var second = try store.publish(capture("AB"), copyName: nil, replacing: first.id, uploading: nil)
+        second.failure = "conflict"
+        try store.update(second)
+        try store.retry(first)
+        #expect(try store.current("42") == second)
+
+        let draft = try capture("copy")
+        try store.retry(draft)
+        #expect(store.all().contains(draft))
+        var copy = try store.publish(draft, copyName: "Exam 1.pdf", replacing: nil, uploading: nil)
+        copy.failure = "timeout"
+        try store.update(copy)
+        try store.retry(copy)
+        let queued = try #require(try store.queuedRevision(matching: copy))
+        #expect(queued.headers == ["If-None-Match": "*"])
+        #expect(queued.failure == nil)
+        try store.discard(queued)
+        try store.retry(copy)
+        #expect(try store.queuedRevision(matching: copy) == nil)
+        #expect(try store.current("42") == second)
+    }
+
     @Test func lateFailureAndStaleDiscardDoNotTouchANewerRevision() throws {
         defer { clean() }
         var first = try store.publish(capture("A"), copyName: nil, replacing: nil, uploading: nil)
@@ -123,6 +191,32 @@ struct NCPDFEditStoreTests {
         #expect(try other.current("42") == nil)
         #expect(try store.current("42") == a)
         #expect(try store.current("43") == b)
+    }
+
+    @Test func schedulingFindsInactiveAccountsAndRotatesBetweenReadyStores() throws {
+        defer { clean() }
+        let other = NCPDFEditStore(domain: domain, account: "other")
+        let stores = [(account: "other", store: other), (account: "user", store: store)]
+        let now = Date()
+        let edit = try store.publish(capture("offline"), copyName: nil, replacing: nil, uploading: nil)
+        let pending = try #require(NCPDFEditSync.nextUpload(in: stores, after: nil, at: now))
+        #expect(pending.account == "user")
+        #expect(pending.edit == edit)
+
+        // Both accounts have the same document ID. A busy account cannot monopolize the queue.
+        let draft = try other.capture(from: store.payload(edit), ocId: "42", fileName: "Exam.pdf",
+                                      serverUrl: "https://other.invalid/files/", etag: "v3")
+        #expect(NCPDFEditSync.nextUpload(in: stores, after: "user", at: now)?.edit == edit)
+        var next = try other.publish(draft, copyName: nil, replacing: nil, uploading: nil)
+        #expect(NCPDFEditSync.nextUpload(in: stores, after: "user", at: now)?.edit == next)
+        #expect(NCPDFEditSync.nextUpload(in: stores, after: "other", at: now)?.edit == edit)
+
+        next.failure = "timeout"
+        next.retryAfter = now.addingTimeInterval(60)
+        try other.update(next)
+        #expect(NCPDFEditSync.nextUpload(in: stores, after: "user", at: now)?.edit == edit)
+        #expect(NCPDFEditSync.nextUpload(in: stores, after: "user", at: now.addingTimeInterval(60))?.edit == next)
+        #expect(NCPDFEditSync.nextUpload(in: [], after: "user", at: now) == nil)
     }
 
     @Test func retryDelayAndConflictSurviveRelaunch() throws {

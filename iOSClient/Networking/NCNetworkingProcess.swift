@@ -250,14 +250,14 @@ actor NCNetworkingProcess {
                 return
             }
 
+            // A server error on the visible account must not stall other accounts' PDFs.
+            await NCPDFEditSync.shared.schedule()
+
             guard !currentAccount.isEmpty,
                   networking.noServerErrorAccount(currentAccount)
             else {
                 return
             }
-
-            // The cache owns PDF edits, independently of the disposable upload files.
-            await NCPDFEditSync.shared.schedule(account: currentAccount)
 
             // UPDATE SCHEDULED + IN PROGRESS & BADGE
             //

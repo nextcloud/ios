@@ -138,8 +138,7 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
                 await showInfoBanner(windowScene: controller?.view.window?.windowScene, text: "_pdf_edit_clear_blocked_")
                 return
             }
-            // Without a background view the indicator covers the whole window, Settings included, and blocks
-            // every tap until the cache is cleared: a file opened meanwhile could be downloaded and then removed.
+            // This indicator covers only the current window. Other scenes can still save.
             NCActivityIndicator.shared.startActivity(style: .large, blurEffect: true)
             let account = self.session.account
 
@@ -153,7 +152,11 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
             // Removing many downloaded files can take seconds: do it off the main thread so the indicator keeps spinning.
             await Task.detached(priority: .userInitiated) {
                 let ufs = NCUtilityFileSystem()
-                ufs.removeGroupDirectoryProviderStorage()
+                do {
+                    try NCPDFEditStore.clearProviderCache(in: URL(fileURLWithPath: provider, isDirectory: true))
+                } catch {
+                    nkLog(error: "Could not clear provider cache: \(error)")
+                }
                 ufs.removeGroupLibraryDirectory()
                 ufs.removeDocumentsDirectory()
                 ufs.removeTemporaryDirectory()
