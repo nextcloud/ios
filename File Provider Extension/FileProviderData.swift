@@ -11,13 +11,39 @@ class FileProviderData: NSObject {
 
     var domain: NSFileProviderDomain?
     var session: NCSession.Session?
-    private var isPaginated: Bool?
+    private let signalLock = NSLock()
+    private var paginatedAccounts = Set<String>()
 
     var listFavoriteIdentifierRank: [String: NSNumber] = [:]
-    var fileProviderSignalDeleteContainerItemIdentifier: [NSFileProviderItemIdentifier: NSFileProviderItemIdentifier] = [:]
-    var fileProviderSignalUpdateContainerItem: [NSFileProviderItemIdentifier: FileProviderItem] = [:]
-    var fileProviderSignalDeleteWorkingSetItemIdentifier: [NSFileProviderItemIdentifier: NSFileProviderItemIdentifier] = [:]
-    var fileProviderSignalUpdateWorkingSetItem: [NSFileProviderItemIdentifier: FileProviderItem] = [:]
+
+    // A background refresh of one folder must not consume a transfer signal for another.
+    private struct Container: Hashable {
+        let account: String
+        let identifier: NSFileProviderItemIdentifier
+    }
+
+    struct Changes {
+        var deleted = Set<NSFileProviderItemIdentifier>()
+        var updated: [NSFileProviderItemIdentifier: FileProviderItem] = [:]
+
+        mutating func record(_ item: FileProviderItem, type: TypeSignal) {
+            if type == .delete {
+                updated.removeValue(forKey: item.itemIdentifier)
+                deleted.insert(item.itemIdentifier)
+            } else {
+                deleted.remove(item.itemIdentifier)
+                updated[item.itemIdentifier] = item
+            }
+        }
+    }
+
+    private var signals: [Container: Changes] = [:]
+
+    func takeChanges(account: String, container: NSFileProviderItemIdentifier) -> Changes {
+        signalLock.withLock {
+            signals.removeValue(forKey: Container(account: account, identifier: container)) ?? Changes()
+        }
+    }
 
     /// `startProvidingItem` completion handlers waiting for a download, by task identifier.
     /// More than one can wait for the same task when the system asks for the file again while it downloads.
@@ -107,12 +133,12 @@ class FileProviderData: NSObject {
 
     // Get capabilities -> Paginate is availible from NC server 32.0.2
     func isPaginatedAvailabile(serverUrl: String, session: NCSession.Session) async -> Bool {
-        if let isPaginated {
-            return isPaginated
+        if signalLock.withLock({ paginatedAccounts.contains(session.account) }) {
+            return true
         } else if serverUrl == NCUtilityFileSystem().getHomeServer(session: session),
                   let capabilities = await NextcloudKit.shared.getCapabilitiesAsync(account: session.account).capabilities,
                   NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v32_0_2) {
-            isPaginated = true
+            _ = signalLock.withLock { paginatedAccounts.insert(session.account) }
             return true
         }
         return false
@@ -128,16 +154,13 @@ class FileProviderData: NSObject {
         }
         let item = FileProviderItem(metadata: metadata, parentItemIdentifier: parentItemIdentifier)
 
-        if type == .delete {
-            fileProviderSignalDeleteContainerItemIdentifier[item.itemIdentifier] = item.itemIdentifier
-            fileProviderSignalDeleteWorkingSetItemIdentifier[item.itemIdentifier] = item.itemIdentifier
-        }
-        if type == .update {
-            fileProviderSignalUpdateContainerItem[item.itemIdentifier] = item
-            fileProviderSignalUpdateWorkingSetItem[item.itemIdentifier] = item
-        }
-        if type == .workingSet {
-            fileProviderSignalUpdateWorkingSetItem[item.itemIdentifier] = item
+        signalLock.withLock {
+            let workingSet = Container(account: metadata.account, identifier: .workingSet)
+            signals[workingSet, default: Changes()].record(item, type: type)
+            if type != .workingSet {
+                let parent = Container(account: metadata.account, identifier: parentItemIdentifier)
+                signals[parent, default: Changes()].record(item, type: type)
+            }
         }
         if type == .delete || type == .update {
             do {

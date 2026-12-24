@@ -11,6 +11,7 @@ import RealmSwift
 
 final class FileProviderExtension: NSFileProviderExtension {
     override func enumerator(for containerItemIdentifier: NSFileProviderItemIdentifier) throws -> NSFileProviderEnumerator {
+        var session = FileProviderData.shared.session
         // Skip authentication checks for the working set container
         if containerItemIdentifier != .workingSet {
             let versionApp = fileProviderUtility().getVersionMaintenance()
@@ -32,9 +33,12 @@ final class FileProviderExtension: NSFileProviderExtension {
             }
 
             // Ensure a valid account is configured for the extension
-            guard FileProviderData.shared.setupAccount(domain: self.domain, providerExtension: self) != nil else {
+            guard let account = FileProviderData.shared.setupAccount(domain: self.domain, providerExtension: self) else {
                 throw NSError(domain: NSFileProviderErrorDomain, code: NSFileProviderError.notAuthenticated.rawValue, userInfo: [:])
             }
+
+            // Bind the enumerator to this domain even if another account is opened during a refresh.
+            session = NCSession.Session(account: account.account, urlBase: account.urlBase, user: account.user, userId: account.userId)
 
             // Check if passcode protection is enabled and required
             if NCPreferences().passcode != nil, NCPreferences().requestPasscodeAtStart {
@@ -53,7 +57,7 @@ final class FileProviderExtension: NSFileProviderExtension {
         }
 
         // Return the enumerator for the requested container
-        return FileProviderEnumerator(enumeratedItemIdentifier: containerItemIdentifier)
+        return FileProviderEnumerator(enumeratedItemIdentifier: containerItemIdentifier, domain: domain, session: session)
     }
 
     // MARK: - Item
@@ -67,15 +71,19 @@ final class FileProviderExtension: NSFileProviderExtension {
                 session: session)
 
             return FileProviderItem(metadata: metadata, parentItemIdentifier: NSFileProviderItemIdentifier(NSFileProviderItemIdentifier.rootContainer.rawValue))
-        } else {
-            let fileProviderUtility = fileProviderUtility()
-            guard let metadata = fileProviderUtility.getTableMetadataFromItemIdentifier(identifier),
-                  let parentItemIdentifier = fileProviderUtility.getParentItemIdentifier(metadata: metadata) else {
-                throw NSFileProviderError(.noSuchItem)
-            }
-            let item = FileProviderItem(metadata: metadata, parentItemIdentifier: parentItemIdentifier)
-            return item
         }
+        guard let session = FileProviderData.shared.session else { throw NSFileProviderError(.notAuthenticated) }
+        let cache = NCFileProviderCache(session: session, showHidden: NCPreferences().getShowHiddenFiles(account: session.account))
+        let item: FileProviderItem? = NCManageDatabase.shared.core.performRealmRead { realm in
+            guard let metadata = cache.metadata(for: identifier.rawValue, in: realm) else { return nil }
+            if metadata.serverUrl == cache.home {
+                return FileProviderItem(metadata: metadata, parentItemIdentifier: .rootContainer)
+            }
+            guard let parent = cache.parent(of: metadata, in: realm) else { return nil }
+            return FileProviderItem(metadata: metadata, parentItemIdentifier: NSFileProviderItemIdentifier(parent))
+        }
+        guard let item else { throw NSFileProviderError(.noSuchItem) }
+        return item
     }
 
     override func urlForItem(withPersistentIdentifier identifier: NSFileProviderItemIdentifier) -> URL? {
@@ -121,6 +129,16 @@ final class FileProviderExtension: NSFileProviderExtension {
     override func startProvidingItem(at url: URL, completionHandler: @escaping ((_ error: Error?) -> Void)) {
         let pathComponents = url.pathComponents
         let itemIdentifier = NSFileProviderItemIdentifier(pathComponents[pathComponents.count - 2])
+
+        if itemIdentifier.rawValue.hasPrefix(NCFileProviderCache.pathPrefix) {
+            do {
+                _ = try item(for: itemIdentifier)
+                completionHandler(nil)
+            } catch {
+                completionHandler(error)
+            }
+            return
+        }
 
         Task {
             let fileProviderData = FileProviderData.shared
