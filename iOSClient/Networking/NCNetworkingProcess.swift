@@ -250,6 +250,9 @@ actor NCNetworkingProcess {
                 return
             }
 
+            // A server error on the visible account must not stall other accounts' PDFs.
+            await NCPDFEditSync.shared.schedule()
+
             guard !currentAccount.isEmpty,
                   networking.noServerErrorAccount(currentAccount)
             else {

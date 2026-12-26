@@ -258,6 +258,7 @@ class NCService: NSObject {
         for file in files {
             guard let metadata = await self.database.getMetadataFromOcIdAsync(file.ocId),
                   metadata.status == self.global.metadataStatusNormal,
+                  NCPDFEditStore.pending(metadata) == nil,
                   await NCNetworking.shared.isFileDifferent(ocId: metadata.ocId,
                                                             fileName: metadata.fileName,
                                                             etag: metadata.etag,

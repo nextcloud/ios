@@ -79,6 +79,9 @@ extension NCNetworking {
                 if serverUrl.hasSuffix("/") { serverUrl = String(serverUrl.dropLast()) }
                 metadata = NCManageDatabase.shared.getMetadata(predicate: NSPredicate(format: "serverUrl == %@ AND fileName == %@", serverUrl, fileName))
                 if let metadata {
+#if NC
+                    if NCPDFEditStore.pending(metadata) != nil { return }
+#endif
                     let destinationFilePath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId, fileName: metadata.fileName, userId: metadata.userId, urlBase: metadata.urlBase)
                     do {
                         if FileManager.default.fileExists(atPath: destinationFilePath) {

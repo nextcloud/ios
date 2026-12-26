@@ -221,6 +221,10 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
     }
 
     func fileProviderStorageExists(_ metadata: tableMetadata) -> Bool {
+#if NC
+        // The size in server metadata predates an unsynced local save.
+        if NCPDFEditStore.pending(metadata) != nil { return true }
+#endif
         let fileNamePath = getDirectoryProviderStorageOcId(metadata.ocId, fileName: metadata.fileName, userId: metadata.userId, urlBase: metadata.urlBase)
         let fileNameViewPath = getDirectoryProviderStorageOcId(metadata.ocId, fileName: metadata.fileNameView, userId: metadata.userId, urlBase: metadata.urlBase)
         do {
@@ -413,6 +417,9 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
         let total = fileNamesByOcId.count
         let progressStep = max(1, (total + 99) / 100)
         for (index, entry) in fileNamesByOcId.enumerated() {
+#if NC
+            if NCPDFEditStore.protects(entry.key, in: storageURL) { continue }
+#endif
             let directory = storageURL.appendingPathComponent(entry.key, isDirectory: true)
             do {
                 try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -944,6 +951,9 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
                 continue
             }
 
+#if NC
+            if NCPDFEditStore.protects(ocId, in: directoryURL.deletingLastPathComponent()) { continue }
+#endif
             processedOcIds.insert(ocId)
 
             guard let directoryContents = try? manager.contentsOfDirectory(

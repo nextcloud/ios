@@ -484,6 +484,12 @@
 "_certificate_view_"        = "Certificate Server";
 "_certificate_pn_view_"     = "Certificate Push Notification";
 "_save_as_scan_"            = "Save as scan";
+"_pdf_edit_saved_" = "Saved on this device. Check Transfers for sync status.";
+"_pdf_edit_review_" = "The upload could not be verified. Your edits are still on this device.";
+"_pdf_edit_conflict_" = "The server copy changed. Export your edits before resolving the conflict.";
+"_pdf_edit_clear_blocked_" = "Check Transfers for unsynced PDFs. Sync them or discard them after exporting a copy.";
+"_pdf_edit_draft_" = "Local PDF draft. Export or discard it.";
+"_pdf_edit_discard_" = "Discard this local PDF revision? Changes that have not synced will be lost.";
 "_save_changes_"            = "Save changes?";
 "_modify_"                  = "Modify";
 "_overwrite_original_"      = "Overwrite original";

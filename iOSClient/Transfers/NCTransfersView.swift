@@ -63,7 +63,7 @@ struct TransfersView: View {
                 model.inErrorCount == 0
             ) {
                 EmptyTransfersView(model: model)
-            } else if model.metadatas.isEmpty {
+            } else if model.metadatas.isEmpty && model.pdfTransfers.isEmpty {
                 VStack(spacing: 0) {
                     TransfersSummaryHeader(
                         selectedFilter: model.selectedFilter,
@@ -103,6 +103,9 @@ struct TransfersView: View {
                             }
                         }
                     ).font(.headline)) {
+                        ForEach(model.pdfTransfers, id: \.id) { edit in
+                            PDFTransferRow(model: model, edit: edit)
+                        }
                         ForEach(model.metadatas, id: \.ocId) { item in
                             TransferRowView(
                                 model: model,
@@ -119,11 +122,11 @@ struct TransfersView: View {
                         }
 
                         if model.selectedFilter == .waiting,
-                           model.inWaitingCount > model.metadatas.count {
+                           model.inWaitingCount > model.metadatas.count + model.pdfTransfers.count {
                             Text(
                                 String(
                                     format: NSLocalizedString("_transfers_waiting_shown_", comment: ""),
-                                    model.metadatas.count,
+                                    model.metadatas.count + model.pdfTransfers.count,
                                     model.inWaitingCount
                                 )
                             )
@@ -141,6 +144,48 @@ struct TransfersView: View {
         .task {
             await model.observeTransfers()
         }
+    }
+}
+
+private struct PDFTransferRow: View {
+    @ObservedObject var model: TransfersViewModel
+    let edit: NCPDFEditStore.Edit
+    @State private var confirmDiscard = false
+
+    private var status: String {
+        if edit.intent == .draft { return NSLocalizedString("_pdf_edit_draft_", comment: "") }
+        if let failure = edit.failure { return failure }
+        return NSLocalizedString(model.selectedFilter == .progress ? "_status_uploading_" : "_status_wait_upload_", comment: "")
+    }
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(edit.destination).font(.headline)
+                Text(status).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let url = model.exportURL(edit) {
+                ShareLink(item: url) {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .accessibilityLabel(NSLocalizedString("_share_", comment: ""))
+            }
+            if model.selectedFilter != .progress {
+                if edit.intent != .draft {
+                    Button { model.retryPDF(edit) } label: { Image(systemName: "arrow.clockwise") }
+                        .accessibilityLabel(NSLocalizedString("_retry_", comment: ""))
+                }
+                Button(role: .destructive) { confirmDiscard = true } label: { Image(systemName: "trash") }
+                    .accessibilityLabel(NSLocalizedString("_discard_changes_", comment: ""))
+                    .confirmationDialog(NSLocalizedString("_pdf_edit_discard_", comment: ""), isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button(NSLocalizedString("_discard_changes_", comment: ""), role: .destructive) {
+                            Task { await model.discardPDF(edit) }
+                        }
+                    }
+            }
+        }
+        .buttonStyle(.borderless)
     }
 }
 
