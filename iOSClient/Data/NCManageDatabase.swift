@@ -157,7 +157,8 @@ final class NCManageDatabase: @unchecked Sendable {
             if let url = realm.configuration.fileURL {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
             }
-            keepRealmOpen()
+            // No keepRealmOpen() here: an extension that keeps the database open while the app
+            // replaces the file in compactRealm() makes the next open in the app crash.
         } catch let error {
             nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm error: \(error)")
             isSuspendingDatabaseOperation = true
