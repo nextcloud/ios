@@ -60,6 +60,57 @@ extension NCManageDatabase {
         }
     }
 
+    /// Stores one page of a folder listing in a single Realm write transaction.
+    ///
+    /// See `writeFolderListing(folder:children:account:serverUrl:listedOcIds:in:)`.
+    func writeFolderListingAsync(folder: tableMetadata?, children: [tableMetadata], account: String, serverUrl: String, listedOcIds: Set<String>?) async {
+        let detachedFolder = folder?.detachedCopy()
+        let detachedChildren = children.map { $0.detachedCopy() }
+
+        await core.performRealmWriteAsync { realm in
+            Self.writeFolderListing(folder: detachedFolder,
+                                    children: detachedChildren,
+                                    account: account,
+                                    serverUrl: serverUrl,
+                                    listedOcIds: listedOcIds,
+                                    in: realm)
+        }
+    }
+
+    /// Stores one page of a folder listing and, on the last page, removes the items that are no longer listed.
+    ///
+    /// The Files app refreshes a folder and its subfolders at the same time, and each subfolder is looked up by the
+    /// metadata that the listing of its parent stores. Items that are still on the server must therefore never be
+    /// missing from the database, not even between two transactions or two pages.
+    ///
+    /// - Parameters:
+    ///   - folder: The metadata of the listed folder itself. Only the first page contains it.
+    ///   - children: The items of this page. They must not be managed by another Realm.
+    ///   - account: The account of the listed folder.
+    ///   - serverUrl: The server URL of the listed folder.
+    ///   - listedOcIds: The `ocId`s of all pages, including the folder itself, or `nil` if more pages follow.
+    ///   - realm: The Realm to write to. The caller must be inside a write transaction.
+    static func writeFolderListing(folder: tableMetadata?, children: [tableMetadata], account: String, serverUrl: String, listedOcIds: Set<String>?, in realm: Realm) {
+        if let folder {
+            writeDirectory(metadata: folder, withEtag: true, in: realm)
+        }
+
+        for child in children {
+            if child.directory {
+                writeDirectory(metadata: child, withEtag: true, in: realm)
+            } else {
+                realm.add(child, update: .all)
+            }
+        }
+
+        if let listedOcIds {
+            let unlisted = realm.objects(tableMetadata.self)
+                .filter("account == %@ AND serverUrl == %@ AND status == %d", account, serverUrl, NCGlobal.shared.metadataStatusNormal)
+                .filter { !listedOcIds.contains($0.ocId) }
+            realm.delete(Array(unlisted))
+        }
+    }
+
     /// Creates or updates the directory record for `metadata` and stores the metadata itself.
     ///
     /// Directory records are keyed by `ocId` but looked up by `serverUrl`. When a folder is replaced on the
