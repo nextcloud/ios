@@ -9,15 +9,40 @@ import FileProvider
 class FileProviderData: NSObject {
     static let shared = FileProviderData()
 
-    var domain: NSFileProviderDomain?
-    var session: NCSession.Session?
-    private var isPaginated: Bool?
+    private var domains: [String: NSFileProviderDomain] = [:]
+    private let signalLock = NSLock()
+    private var paginatedAccounts = Set<String>()
 
     var listFavoriteIdentifierRank: [String: NSNumber] = [:]
-    var fileProviderSignalDeleteContainerItemIdentifier: [NSFileProviderItemIdentifier: NSFileProviderItemIdentifier] = [:]
-    var fileProviderSignalUpdateContainerItem: [NSFileProviderItemIdentifier: FileProviderItem] = [:]
-    var fileProviderSignalDeleteWorkingSetItemIdentifier: [NSFileProviderItemIdentifier: NSFileProviderItemIdentifier] = [:]
-    var fileProviderSignalUpdateWorkingSetItem: [NSFileProviderItemIdentifier: FileProviderItem] = [:]
+
+    // A background refresh of one folder must not consume a transfer signal for another.
+    private struct Container: Hashable {
+        let account: String
+        let identifier: NSFileProviderItemIdentifier
+    }
+
+    struct Changes {
+        var deleted = Set<NSFileProviderItemIdentifier>()
+        var updated: [NSFileProviderItemIdentifier: FileProviderItem] = [:]
+
+        mutating func record(_ item: FileProviderItem, type: TypeSignal) {
+            if type == .delete {
+                updated.removeValue(forKey: item.itemIdentifier)
+                deleted.insert(item.itemIdentifier)
+            } else {
+                deleted.remove(item.itemIdentifier)
+                updated[item.itemIdentifier] = item
+            }
+        }
+    }
+
+    private var signals: [Container: Changes] = [:]
+
+    func takeChanges(account: String, container: NSFileProviderItemIdentifier) -> Changes {
+        signalLock.withLock {
+            signals.removeValue(forKey: Container(account: account, identifier: container)) ?? Changes()
+        }
+    }
 
     /// `startProvidingItem` completion handlers waiting for a download, by task identifier.
     /// More than one can wait for the same task when the system asks for the file again while it downloads.
@@ -29,7 +54,7 @@ class FileProviderData: NSObject {
     /// "is an upload already running?" check and the switch to `uploading` happen as one step.
     private var changedItemsStarting: Set<String> = []
     private let changedItemsLock = NSLock()
-    private var lastPendingUploadsRetry: Date?
+    private var lastPendingUploadsRetry: [String: Date] = [:]
 
     enum FileProviderError: Error {
         case downloadError
@@ -44,50 +69,24 @@ class FileProviderData: NSObject {
 
     // MARK: - 
 
-    @discardableResult
-    func setupAccount(domain: NSFileProviderDomain? = nil,
-                      tblAccount: tableAccount? = nil,
-                      providerExtension: NSFileProviderExtension) -> tableAccount? {
+    func setupAccount(domain: NSFileProviderDomain?, session: NCSession.Session) {
+        signalLock.withLock { domains[session.account] = domain }
         let version = NSString(format: NCBrandOptions.shared.textCopyrightNextcloudiOS as NSString, fileProviderUtility().getVersionBuild()) as String
-        let tblAccounts = NCManageDatabase.shared.getAllTableAccount()
-        var matchAccount: tableAccount?
 
         NextcloudKit.configureLogger(
             logLevel: NCBrandOptions.shared.disable_log ? .disabled : NCPreferences().log,
             logDirectory: NCPreferences.sharedLogDirectory
         )
 
-        if let domain {
-            self.domain = domain
-            // Match the domain identifier with one of the stored accounts
-            matchAccount = tblAccounts.first(where: {
-                guard let urlBase = NSURL(string: $0.urlBase), let host = urlBase.host else {
-                    return false
-                }
-                let accountDomain = "\($0.userId) (\(host))"
-                return accountDomain == domain.identifier.rawValue
-            }) ?? NCManageDatabase.shared.getActiveTableAccount()
-        } else {
-            matchAccount = NCManageDatabase.shared.getActiveTableAccount()
-        }
-
-        guard let matchAccount else {
-            return nil
-        }
-        self.session = NCSession.Session(account: matchAccount.account,
-                                         urlBase: matchAccount.urlBase,
-                                         user: matchAccount.user,
-                                         userId: matchAccount.userId)
-
-        nkLog(start: "Start File Provider session " + version + " (File Provider Extension) with account: \(matchAccount.account)")
+        nkLog(start: "Start File Provider session " + version + " (File Provider Extension) with account: \(session.account)")
 
         // NextcloudKit Session
         NextcloudKit.shared.setup(groupIdentifier: NCBrandOptions.shared.capabilitiesGroup, delegate: NCNetworking.shared)
-        NextcloudKit.shared.appendSession(account: matchAccount.account,
-                                          urlBase: matchAccount.urlBase,
-                                          user: matchAccount.user,
-                                          userId: matchAccount.userId,
-                                          password: NCPreferences().getPassword(account: matchAccount.account),
+        NextcloudKit.shared.appendSession(account: session.account,
+                                          urlBase: session.urlBase,
+                                          user: session.user,
+                                          userId: session.userId,
+                                          password: NCPreferences().getPassword(account: session.account),
                                           userAgent: userAgent,
                                           httpMaximumConnectionsPerHost: NCBrandOptions.shared.httpMaximumConnectionsPerHost,
                                           httpMaximumConnectionsPerHostInDownload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInDownload,
@@ -97,22 +96,20 @@ class FileProviderData: NSObject {
         // Create the extension's background sessions now. iOS delivers the results of transfers that
         // finished while the extension was not running only once a session with their identifier exists,
         // and otherwise that would happen only at the next upload or download.
-        if let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: matchAccount.account) {
+        if let nkSession = NextcloudKit.shared.nkCommonInstance.nksessions.session(forAccount: session.account) {
             _ = nkSession.sessionUploadBackgroundExt
             _ = nkSession.sessionDownloadBackgroundExt
         }
-
-        return matchAccount
     }
 
     // Get capabilities -> Paginate is availible from NC server 32.0.2
     func isPaginatedAvailabile(serverUrl: String, session: NCSession.Session) async -> Bool {
-        if let isPaginated {
-            return isPaginated
+        if signalLock.withLock({ paginatedAccounts.contains(session.account) }) {
+            return true
         } else if serverUrl == NCUtilityFileSystem().getHomeServer(session: session),
                   let capabilities = await NextcloudKit.shared.getCapabilitiesAsync(account: session.account).capabilities,
                   NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v32_0_2) {
-            isPaginated = true
+            _ = signalLock.withLock { paginatedAccounts.insert(session.account) }
             return true
         }
         return false
@@ -128,20 +125,18 @@ class FileProviderData: NSObject {
         }
         let item = FileProviderItem(metadata: metadata, parentItemIdentifier: parentItemIdentifier)
 
-        if type == .delete {
-            fileProviderSignalDeleteContainerItemIdentifier[item.itemIdentifier] = item.itemIdentifier
-            fileProviderSignalDeleteWorkingSetItemIdentifier[item.itemIdentifier] = item.itemIdentifier
+        signalLock.withLock {
+            let workingSet = Container(account: metadata.account, identifier: .workingSet)
+            signals[workingSet, default: Changes()].record(item, type: type)
+            if type != .workingSet {
+                let parent = Container(account: metadata.account, identifier: parentItemIdentifier)
+                signals[parent, default: Changes()].record(item, type: type)
+            }
         }
-        if type == .update {
-            fileProviderSignalUpdateContainerItem[item.itemIdentifier] = item
-            fileProviderSignalUpdateWorkingSetItem[item.itemIdentifier] = item
-        }
-        if type == .workingSet {
-            fileProviderSignalUpdateWorkingSetItem[item.itemIdentifier] = item
-        }
+        let domain = signalLock.withLock { domains[metadata.account] }
         if type == .delete || type == .update {
             do {
-                if let domain = self.domain {
+                if let domain {
                     try await NSFileProviderManager(for: domain)?.signalEnumerator(for: parentItemIdentifier)
                 } else {
                     try await NSFileProviderManager.default.signalEnumerator(for: parentItemIdentifier)
@@ -355,7 +350,7 @@ class FileProviderData: NSObject {
             sessionTaskIdentifier: task.taskIdentifier,
             status: NCGlobal.shared.metadataStatusUploading)
 
-        await register(task: task, itemIdentifier: NSFileProviderItemIdentifier(ocId))
+        await register(task: task, itemIdentifier: NSFileProviderItemIdentifier(ocId), account: metadata.account)
         await signalEnumerator(ocId: ocId, type: .update)
 
         task.resume()
@@ -397,7 +392,8 @@ class FileProviderData: NSObject {
         return tasks.contains { $0.taskIdentifier == taskIdentifier && $0.state != .completed }
     }
 
-    func register(task: URLSessionTask, itemIdentifier: NSFileProviderItemIdentifier) async {
+    func register(task: URLSessionTask, itemIdentifier: NSFileProviderItemIdentifier, account: String) async {
+        let domain = signalLock.withLock { domains[account] }
         do {
             if let domain,
                let manager = NSFileProviderManager(for: domain) {
@@ -529,16 +525,16 @@ class FileProviderData: NSObject {
     /// Sends the saves still waiting in the upload queue, for example after an upload failed while the user
     /// had already left the editing app. Runs at most every 5 minutes, so a file that keeps failing (a lock,
     /// a full quota) is not retried in a loop.
-    func retryPendingUploads() async {
+    func retryPendingUploads(account: String) async {
         let now = Date()
         let shouldRun = changedItemsLock.withLock {
-            if let lastPendingUploadsRetry, now.timeIntervalSince(lastPendingUploadsRetry) < 5 * 60 {
+            if let last = lastPendingUploadsRetry[account], now.timeIntervalSince(last) < 5 * 60 {
                 return false
             }
-            lastPendingUploadsRetry = now
+            lastPendingUploadsRetry[account] = now
             return true
         }
-        guard shouldRun, let account = session?.account else {
+        guard shouldRun else {
             return
         }
 

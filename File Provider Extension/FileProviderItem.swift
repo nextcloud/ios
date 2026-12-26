@@ -21,6 +21,9 @@ class FileProviderItem: NSObject, NSFileProviderItem {
         return metadata.typeIdentifier
     }
     var capabilities: NSFileProviderItemCapabilities {
+        if metadata.directory && metadata.ocId.hasPrefix(NCFileProviderCache.pathPrefix) {
+            return [.allowsContentEnumerating, .allowsReading]
+        }
         if metadata.directory {
             return [ .allowsAddingSubItems, .allowsContentEnumerating, .allowsReading, .allowsDeleting, .allowsRenaming ]
         } else if metadata.lock {
