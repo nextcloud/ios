@@ -221,11 +221,7 @@ class NCMainNavigationController: UINavigationController, UINavigationController
         guard self.topViewController === topViewController, !isEditingContent else { return }
         let navigationItem = topViewController.navigationItem
         if let menu, let plusItem = menuPlus?.plusItem(for: topViewController) {
-            // UIKit always draws its overflow button last in the vertical bar, so the option menu
-            // gets its own (…) button with the (+) after it. Each group is drawn as its own button,
-            // and the pinned group sits on the trailing edge and never moves to the overflow menu.
-            let optionItem = optionMenuItem(menu, for: navigationItem)
-            layoutTrailingItems(optionItem: optionItem, plusItem: plusItem, in: navigationItem)
+            layoutTrailingItems(menu: menu, plusItem: plusItem, in: navigationItem)
         } else {
             setOptionMenu(menu, for: navigationItem)
             navigationItem.trailingItemGroups = []
@@ -245,11 +241,11 @@ class NCMainNavigationController: UINavigationController, UINavigationController
 
     private func layoutTrailingItems() {
         guard let topViewController, !isEditingContent,
-              let optionItem = optionItems.object(forKey: topViewController.navigationItem),
+              let menu = optionMenus.object(forKey: topViewController.navigationItem),
               let plusItem = menuPlus?.plusItem(for: topViewController) else {
             return
         }
-        layoutTrailingItems(optionItem: optionItem, plusItem: plusItem, in: topViewController.navigationItem)
+        layoutTrailingItems(menu: menu, plusItem: plusItem, in: topViewController.navigationItem)
     }
 
     /// Places the (…) and the (+) as two separate buttons, the (+) after the (…).
@@ -258,19 +254,36 @@ class NCMainNavigationController: UINavigationController, UINavigationController
     /// horizontal bar the trailing edge is on the right, so the (+) is pinned; in the vertical bar
     /// it is the top, so the (…) is pinned there instead. In landscape both buttons stay in the
     /// top bar, on the right: in the vertical bar they would squeeze the tabs into one button.
-    private func layoutTrailingItems(optionItem: UIBarButtonItem, plusItem: UIBarButtonItem, in navigationItem: UINavigationItem) {
-        let size = view.window?.bounds.size ?? view.bounds.size
-        let isLandscape = size.width > size.height
+    private func layoutTrailingItems(menu: UIMenu, plusItem: UIBarButtonItem, in navigationItem: UINavigationItem) {
         var hasVerticalBar = false
         if #available(iOS 27.1, *) {
             hasVerticalBar = traitCollection.verticalBarEdge != .unspecified
-            let behavior: UIBarButtonItem.AxisBehavior = hasVerticalBar && isLandscape ? .horizontalOnly : .automatic
+        }
+        guard hasVerticalBar else {
+            // Without a vertical bar the (…) is UIKit's own overflow button: the bar removes a
+            // trailing group when a long title needs the room, but never its overflow button.
+            setOptionMenu(menu, for: navigationItem)
+            if !navigationItem.trailingItemGroups.isEmpty {
+                navigationItem.trailingItemGroups = []
+            }
+            if navigationItem.pinnedTrailingGroup?.barButtonItems != [plusItem] {
+                navigationItem.pinnedTrailingGroup = UIBarButtonItemGroup(barButtonItems: [plusItem], representativeItem: nil)
+            }
+            return
+        }
+
+        // UIKit always draws its overflow button last in the vertical bar, so there the option menu
+        // gets its own (…) button with the (+) after it. Each group is drawn as its own button.
+        let optionItem = optionMenuItem(menu, for: navigationItem)
+        let size = view.window?.bounds.size ?? view.bounds.size
+        let isLandscape = size.width > size.height
+        if #available(iOS 27.1, *) {
+            let behavior: UIBarButtonItem.AxisBehavior = isLandscape ? .horizontalOnly : .automatic
             optionItem.axisBehavior = behavior
             plusItem.axisBehavior = behavior
         }
-        let usesVerticalBar = hasVerticalBar && !isLandscape
-        let trailingItem = usesVerticalBar ? plusItem : optionItem
-        let pinnedItem = usesVerticalBar ? optionItem : plusItem
+        let trailingItem = isLandscape ? optionItem : plusItem
+        let pinnedItem = isLandscape ? plusItem : optionItem
         if navigationItem.trailingItemGroups.first?.barButtonItems != [trailingItem] {
             navigationItem.trailingItemGroups = [UIBarButtonItemGroup(barButtonItems: [trailingItem], representativeItem: nil)]
         }
