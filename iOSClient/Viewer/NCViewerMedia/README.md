@@ -231,6 +231,9 @@ The progress row uses `NCAdaptiveControlSlider`, because the system slider canno
 raised thumb; it takes the arguments of `Slider` and VoiceOver gets a real `Slider`.
 In the thumbnail lane the current thumbnail is raised and the others sit in a well with a carved rim, like the
 slider thumb on its track; the rim is taken inside the cell, so the inner shadows never cover a picture.
+While the strip is dragged, in both layouts, the items keep one width so the offset stays stable, and the centered
+thumbnail is drawn larger over its neighbours; in the flat strip of the normal layout it is drawn a little smaller
+than on release, so it keeps a gap to them.
 A container that clips its controls uses `ncAdaptiveControlReliefClipped(_:)` instead of
 `clipped()`, which leaves room for the relief. Do not write radii, opacities or relief
 paddings in a control: every such value lives in `NCMediaViewerAppearance.swift`
