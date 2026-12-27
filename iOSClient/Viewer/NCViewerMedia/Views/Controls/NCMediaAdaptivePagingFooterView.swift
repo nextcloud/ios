@@ -17,7 +17,7 @@ struct NCMediaAdaptivePagingFooterView: View {
             pageNavigation
                 .frame(height: navigationHeight)
 
-            NCMediaViewerThumbnailStrip(model: model, onSelectPage: onSelectPage)
+            NCMediaViewerThumbnailStrip(model: model, onSelectPage: onSelectPage, usesAdaptiveRelief: true)
                 .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular))
                 .ncAdaptiveThumbnailIsland()
         }

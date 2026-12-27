@@ -42,7 +42,7 @@ struct NCMediaAdaptiveControlsView: View {
                 .simultaneousGesture(pageSwipe, including: isPageSwipeEnabled ? .all : .subviews)
 
             if showsPaging {
-                NCMediaViewerThumbnailStrip(model: model)
+                NCMediaViewerThumbnailStrip(model: model, usesAdaptiveRelief: true)
                     .frame(maxWidth: .infinity)
                     .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular))
                     .ncAdaptiveThumbnailIsland()

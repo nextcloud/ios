@@ -179,6 +179,11 @@ extension UIColor {
     static var ncViewerAdaptiveControlInsetDepth: CGFloat { 3 }
     /// How far the icon or text of a control moves towards its shadow while it is pressed in.
     static var ncViewerAdaptiveControlPressedShift: CGFloat { 1.5 }
+    /// Thumbnail lane: share of the control relief the current thumbnail casts; the others sit in a
+    /// well, with a rim of this width around the picture and inner shadows of this depth on the rim.
+    static var ncViewerAdaptiveThumbnailRelief: CGFloat { 0.5 }
+    static var ncViewerAdaptiveThumbnailRim: CGFloat { 3 }
+    static var ncViewerAdaptiveThumbnailInsetDepth: CGFloat { 2 }
     /// How long a control takes to go down and to come back up.
     static var ncViewerAdaptiveControlPressDuration: TimeInterval { 0.12 }
 }
@@ -243,7 +248,8 @@ extension UIView {
     /// The relief of `ncAdaptiveControlSurface(shape:)` for a UIKit control with its own fill.
     /// A layer has a single shadow, so the highlight is cast by a sublayer. Call it from
     /// `layoutSubviews`: it follows the bounds and resolves the dynamic colors.
-    func ncApplyAdaptiveControlRelief(cornerRadius: CGFloat = UIColor.ncViewerAdaptiveButtonCornerRadius) {
+    /// `scale` reduces the relief of a small control, such as a thumbnail.
+    func ncApplyAdaptiveControlRelief(cornerRadius: CGFloat = UIColor.ncViewerAdaptiveButtonCornerRadius, scale: CGFloat = 1) {
         let name = "ncAdaptiveControlHighlight"
         let highlight: CALayer
         if let existing = layer.sublayers?.first(where: { $0.name == name }) {
@@ -261,7 +267,7 @@ extension UIView {
         // A pressed button loses its relief, like the SwiftUI surface.
         // A selected button (an enabled option) stays pressed in.
         let button = self as? UIButton
-        let relief = button?.isSelected == true ? UIColor.ncViewerAdaptiveControlSelectedRelief : button?.isHighlighted == true ? UIColor.ncViewerAdaptiveControlPressedRelief : 1
+        let relief = button?.isSelected == true ? UIColor.ncViewerAdaptiveControlSelectedRelief : button?.isHighlighted == true ? UIColor.ncViewerAdaptiveControlPressedRelief : scale
         let casts: [(CALayer, UIColor, CGFloat, CGFloat)] = [
             (layer, .ncViewerAdaptiveControlShadow, UIColor.ncViewerAdaptiveControlReliefRadius, UIColor.ncViewerAdaptiveControlReliefOffset),
             (highlight, .ncViewerAdaptiveControlHighlight, UIColor.ncViewerAdaptiveControlHighlightRadius, -UIColor.ncViewerAdaptiveControlHighlightOffset)
@@ -278,9 +284,8 @@ extension UIView {
 
     /// Inner shadows, mirrored from the relief, for a control that stays pressed in. A layer has no
     /// inner shadow: each one is cast inwards by a frame around the control and clipped to its shape.
-    private func ncApplyAdaptiveControlInset(isVisible: Bool, cornerRadius: CGFloat) {
+    func ncApplyAdaptiveControlInset(isVisible: Bool, cornerRadius: CGFloat, depth: CGFloat = UIColor.ncViewerAdaptiveControlInsetDepth) {
         let name = "ncAdaptiveControlInset"
-        let depth = UIColor.ncViewerAdaptiveControlInsetDepth
         let inset: CALayer
         if let existing = layer.sublayers?.first(where: { $0.name == name }) {
             inset = existing

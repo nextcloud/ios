@@ -200,6 +200,7 @@ default, but has its own customization entry.
 | Press feedback | `UIColor.ncViewerAdaptiveControlPressedRelief` / `ncViewerAdaptiveControlPressedShift` / `ncViewerAdaptiveControlPressDuration` | Every adaptive button: `.buttonStyle(.ncAdaptiveControl)` in SwiftUI, `ncApplyAdaptiveControlPressFeedback()` in UIKit. |
 | Enabled option (Repeat, Auto-advance) | `UIColor.ncViewerAdaptiveControlSelectedRelief` / `ncViewerAdaptiveControlInsetDepth`; the icon takes `playbackProgressTint` | `ncAdaptiveControlSurface(shape:isSelected:)` in SwiftUI, `isSelected` on the UIKit button. |
 | Progress slider | `UIColor.ncViewerAdaptiveSliderThumb` / `ncViewerAdaptiveSliderThumbSize` / `ncViewerAdaptiveSliderTrackHeight` | `NCAdaptiveControlSlider` in the adaptive audio and video controls. |
+| Thumbnail lane | `UIColor.ncViewerAdaptiveThumbnailRelief` / `ncViewerAdaptiveThumbnailRim` / `ncViewerAdaptiveThumbnailInsetDepth` | `NCMediaViewerThumbnailStrip(usesAdaptiveRelief: true)` in the common lower panel and the presented video footer; the normal strip is unchanged. |
 | Previous/Next and thumbnails with a single file | `NCMediaAdaptiveControlsLayout.showsPaging(numberOfPages:)` | The common lower panel, the image/audio controls and the presented video footer. |
 | Disabled control opacity | `UIColor.ncViewerAdaptiveControlDisabledOpacity` | `ncAdaptiveControlOpacity(isEnabled:)` on every adaptive control. |
 | Gap between controls | `NCMediaAdaptiveControlsLayout.spacing` | All adaptive rows and the outer margin. |
@@ -228,6 +229,8 @@ symbol and takes the played-track tint, so its state does not depend on the reli
 the `isSelected` accessibility trait themselves; a UIKit button has it through `isSelected`.
 The progress row uses `NCAdaptiveControlSlider`, because the system slider cannot draw a sunken track or a
 raised thumb; it takes the arguments of `Slider` and VoiceOver gets a real `Slider`.
+In the thumbnail lane the current thumbnail is raised and the others sit in a well with a carved rim, like the
+slider thumb on its track; the rim is taken inside the cell, so the inner shadows never cover a picture.
 A container that clips its controls uses `ncAdaptiveControlReliefClipped(_:)` instead of
 `clipped()`, which leaves room for the relief. Do not write radii, opacities or relief
 paddings in a control: every such value lives in `NCMediaViewerAppearance.swift`

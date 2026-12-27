@@ -12,6 +12,8 @@ struct NCMediaViewerThumbnailStrip: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject var model: NCMediaViewerModel
     var onSelectPage: ((_ index: Int) -> Void)?
+    /// The adaptive lower panel: thumbnails are sunken into their island and the current one is raised.
+    var usesAdaptiveRelief = false
 
     var body: some View {
         let isRegularWidth = horizontalSizeClass == .regular
@@ -21,6 +23,7 @@ struct NCMediaViewerThumbnailStrip: View {
             numberOfPages: model.numberOfPages,
             reloadRevision: model.thumbnailReloadRevision,
             isRegularWidth: isRegularWidth,
+            usesAdaptiveRelief: usesAdaptiveRelief,
             metadataProvider: { index in
                 model.metadataForThumbnail(at: index)
             },
@@ -121,6 +124,7 @@ struct NCMediaViewerThumbnail: UIViewRepresentable, Equatable {
     let numberOfPages: Int
     let reloadRevision: Int
     let isRegularWidth: Bool
+    var usesAdaptiveRelief = false
     let metadataProvider: (_ index: Int) -> NCMediaViewerItem?
     let metadataResolver: (_ index: Int) async -> NCMediaViewerItem?
     let previewURLProvider: (_ metadata: NCMediaViewerItem) async -> URL?
@@ -162,6 +166,7 @@ struct NCMediaViewerThumbnail: UIViewRepresentable, Equatable {
 
         context.coordinator.collectionView = collectionView
         context.coordinator.isRegularWidth = isRegularWidth
+        context.coordinator.usesAdaptiveRelief = usesAdaptiveRelief
         collectionView.onBoundsSizeChanged = { [weak coordinator = context.coordinator] size in
             coordinator?.collectionViewBoundsDidChange(size)
         }
@@ -219,6 +224,7 @@ extension NCMediaViewerThumbnail {
         var numberOfPages: Int
         var reloadRevision: Int
         var isRegularWidth = false
+        var usesAdaptiveRelief = false
         var metadataProvider: (_ index: Int) -> NCMediaViewerItem?
         var metadataResolver: (_ index: Int) async -> NCMediaViewerItem?
         var previewURLProvider: (_ metadata: NCMediaViewerItem) async -> URL?
@@ -693,7 +699,8 @@ extension NCMediaViewerThumbnail {
                 isAudio: isAudio,
                 isMetadataResolved: isMetadataResolved,
                 shouldShowPlaceholder: shouldShowPlaceholder,
-                isDeleted: isDeleted
+                isDeleted: isDeleted,
+                usesAdaptiveRelief: usesAdaptiveRelief
             )
         }
 
@@ -848,13 +855,23 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
     private let placeholderIconView = UIImageView(image: UIImage(systemName: "photo"))
     private let playIconView = UIImageView(image: UIImage(systemName: "play.fill"))
 
+    // Adaptive lower panel only: the current thumbnail casts the relief of a control from behind,
+    // the others sit in a well with inner shadows, like the slider thumb on its track.
+    private let raisedView = UIView()
+    private let insetView = UIView()
+
     private var isCurrentThumbnail = false
     private var isRegularWidth = false
+    private var usesAdaptiveRelief = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
 
         setupViews()
+        // The relief resolves its dynamic colors when it is laid out.
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (cell: Self, _: UITraitCollection) in
+            cell.setNeedsLayout()
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -900,16 +917,31 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
             height: thumbnailSize
         )
 
-        imageView.frame = thumbnailFrame
-        placeholderView.frame = thumbnailFrame
+        // A sunken thumbnail sits inside its well, so the carved rim shows around any picture.
+        let isSunken = usesAdaptiveRelief && !isCurrentThumbnail
+        let rim = isSunken ? UIColor.ncViewerAdaptiveThumbnailRim : 0
+        let pictureFrame = thumbnailFrame.insetBy(dx: rim, dy: rim)
+        imageView.frame = pictureFrame
+        placeholderView.frame = pictureFrame
+        imageView.layer.cornerRadius = NCMediaViewerThumbnailLayout.cornerRadius - rim
+        placeholderView.layer.cornerRadius = NCMediaViewerThumbnailLayout.cornerRadius - rim
 
         placeholderIconView.center = CGPoint(x: placeholderView.bounds.midX, y: placeholderView.bounds.midY)
 
         playIconView.center = CGPoint(x: thumbnailFrame.midX, y: thumbnailFrame.midY)
+
+        raisedView.isHidden = !(usesAdaptiveRelief && isCurrentThumbnail)
+        insetView.isHidden = !isSunken
+        guard usesAdaptiveRelief else { return }
+        raisedView.frame = thumbnailFrame
+        insetView.frame = thumbnailFrame
+        raisedView.ncApplyAdaptiveControlRelief(cornerRadius: NCMediaViewerThumbnailLayout.cornerRadius, scale: UIColor.ncViewerAdaptiveThumbnailRelief)
+        insetView.ncApplyAdaptiveControlInset(isVisible: true, cornerRadius: NCMediaViewerThumbnailLayout.cornerRadius, depth: UIColor.ncViewerAdaptiveThumbnailInsetDepth)
     }
 
-    func configure(image: UIImage?, isCurrent: Bool, isRegularWidth: Bool, isVideo: Bool, isAudio: Bool, isMetadataResolved: Bool, shouldShowPlaceholder: Bool, isDeleted: Bool) {
+    func configure(image: UIImage?, isCurrent: Bool, isRegularWidth: Bool, isVideo: Bool, isAudio: Bool, isMetadataResolved: Bool, shouldShowPlaceholder: Bool, isDeleted: Bool, usesAdaptiveRelief: Bool = false) {
         isCurrentThumbnail = isCurrent
+        self.usesAdaptiveRelief = usesAdaptiveRelief
         self.isRegularWidth = isRegularWidth
         imageView.image = isDeleted ? nil : image
         placeholderView.isHidden = !shouldShowPlaceholder
@@ -971,6 +1003,12 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
         playIconView.layer.shadowRadius = 4
         playIconView.layer.shadowOffset = CGSize(width: 0, height: 2)
 
+        raisedView.isHidden = true
+        insetView.isHidden = true
+        insetView.isUserInteractionEnabled = false
+
+        contentView.addSubview(raisedView)
+        contentView.addSubview(insetView)
         contentView.addSubview(imageView)
         contentView.addSubview(placeholderView)
         placeholderView.addSubview(placeholderIconView)
