@@ -10,7 +10,7 @@ import UIKit
 @MainActor
 enum NCMediaAdaptiveControlsLayout {
     /// Gap between controls and outer margin; wide enough for the relief of the controls.
-    static let spacing: CGFloat = 12
+    static let spacing: CGFloat = 14
     /// Shared height for Close/Info/More and Previous/Next across all adaptive media.
     static let actionsHeight: CGFloat = 60
     /// Extra clearance above the Home indicator, in addition to the outer margin (`spacing`).

@@ -311,7 +311,7 @@ pager's `ignoresSafeArea()`. This lets the media cover the area behind the
 transparent navigation bar when no fold is active.
 The controls hosts retain their own safe-area handling. The adaptive lower panel
 extends through the bottom container safe area so its thumbnail lane stays near
-the lower edge with the current 37-point bottom margin (12-point outer spacing
+the lower edge with the current 39-point bottom margin (14-point outer spacing
 plus `thumbnailBottomInset`, currently 25 points); top and side safe areas remain
 in effect for actions. The lower host is created
 only for a suitable active fold, retained across subsequent transitions and
@@ -427,7 +427,7 @@ configured by `NCMediaAdaptiveControlsLayout.thumbnailBottomInset` (currently 25
 rounded preview island, with the adaptive button background and a small horizontal
 inset. Both adaptive containers use it; normal thumbnails keep their existing
 appearance. The island adds no vertical height or new tap action. Adaptive sections and
-buttons use 12-point gaps, which leave room for their relief; standalone actions are separate equally sized buttons
+buttons use 14-point gaps, which leave room for their relief; standalone actions are separate equally sized buttons
 with 60-point height, configured by `NCMediaAdaptiveControlsLayout.actionsHeight`. The middle content is clipped and scrolls independently. This shared
 area covers paged images, audio and video covers. Presented adaptive video uses
 `NCMediaAdaptivePagingFooterView` for the same fixed thumbnail lane and previous/next
