@@ -705,7 +705,9 @@ extension NCMediaViewerThumbnail {
                 isMetadataResolved: isMetadataResolved,
                 shouldShowPlaceholder: shouldShowPlaceholder,
                 isDeleted: isDeleted,
-                usesAdaptiveRelief: usesAdaptiveRelief
+                usesAdaptiveRelief: usesAdaptiveRelief,
+                // Flat thumbnails have no relief to set the larger one apart, so it leaves a gap to its neighbours.
+                keepsGapWhenCurrent: isUserScrollingThumbnails && !usesAdaptiveRelief
             )
         }
 
@@ -868,6 +870,7 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
     private var isCurrentThumbnail = false
     private var isRegularWidth = false
     private var usesAdaptiveRelief = false
+    private var keepsGapWhenCurrent = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -911,9 +914,11 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
     override func layoutSubviews() {
         super.layoutSubviews()
 
-        let thumbnailSize = isCurrentThumbnail
-            ? NCMediaViewerThumbnailLayout.selectedThumbnailSize(isRegularWidth: isRegularWidth)
-            : NCMediaViewerThumbnailLayout.thumbnailSize(isRegularWidth: isRegularWidth)
+        let baseSize = NCMediaViewerThumbnailLayout.thumbnailSize(isRegularWidth: isRegularWidth)
+        let currentSize = keepsGapWhenCurrent
+            ? baseSize + NCMediaViewerThumbnailLayout.itemSpacing(isRegularWidth: isRegularWidth)
+            : NCMediaViewerThumbnailLayout.selectedThumbnailSize(isRegularWidth: isRegularWidth)
+        let thumbnailSize = isCurrentThumbnail ? currentSize : baseSize
 
         let thumbnailFrame = CGRect(
             x: (contentView.bounds.width - thumbnailSize) / 2,
@@ -944,8 +949,9 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
         insetView.ncApplyAdaptiveControlInset(isVisible: true, cornerRadius: NCMediaViewerThumbnailLayout.cornerRadius, depth: UIColor.ncViewerAdaptiveThumbnailInsetDepth)
     }
 
-    func configure(image: UIImage?, isCurrent: Bool, isRegularWidth: Bool, isVideo: Bool, isAudio: Bool, isMetadataResolved: Bool, shouldShowPlaceholder: Bool, isDeleted: Bool, usesAdaptiveRelief: Bool = false) {
+    func configure(image: UIImage?, isCurrent: Bool, isRegularWidth: Bool, isVideo: Bool, isAudio: Bool, isMetadataResolved: Bool, shouldShowPlaceholder: Bool, isDeleted: Bool, usesAdaptiveRelief: Bool = false, keepsGapWhenCurrent: Bool = false) {
         isCurrentThumbnail = isCurrent
+        self.keepsGapWhenCurrent = keepsGapWhenCurrent
         self.usesAdaptiveRelief = usesAdaptiveRelief
         self.isRegularWidth = isRegularWidth
         imageView.image = isDeleted ? nil : image
