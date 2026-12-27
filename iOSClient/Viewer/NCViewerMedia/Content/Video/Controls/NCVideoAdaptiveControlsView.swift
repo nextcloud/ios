@@ -223,7 +223,13 @@ final class NCVideoAdaptiveControlsView: UIView, NCVideoPlaybackControls {
 
     private func updatePagingFooterLayout() {
         var footerHeight: CGFloat = 0
-        if let model = pagingModel, let onSelectPage, let controller = pagingFooterController {
+        // The hosted footer draws outside a zero frame, so it is hidden when it has no room.
+        pagingFooterView.isHidden = pagingModel.map { !NCMediaAdaptiveControlsLayout.showsPaging(numberOfPages: $0.numberOfPages) } ?? true
+        if let model = pagingModel, !NCMediaAdaptiveControlsLayout.showsPaging(numberOfPages: model.numberOfPages) {
+            // A single file has no footer: keep only the margin of the lower panel under the progress row.
+            footerHeight = NCMediaAdaptiveControlsLayout.spacing + NCMediaAdaptiveControlsLayout.thumbnailBottomInset
+            pagingFooterView.frame = .zero
+        } else if let model = pagingModel, let onSelectPage, let controller = pagingFooterController {
             // Same middle-area budget and navigation height as paged image/audio controls.
             let isRegularWidth = traitCollection.horizontalSizeClass == .regular
             let middleHeight = NCMediaAdaptiveControlsLayout.middleHeight(panelHeight: bounds.height, isRegularWidth: isRegularWidth)
@@ -243,9 +249,12 @@ final class NCVideoAdaptiveControlsView: UIView, NCVideoPlaybackControls {
     // MARK: - Configuration
 
     private func configureLayout() {
-        // Presented adaptive video always uses black, including when controls are visible.
+        // Presented adaptive video is always dark, including when controls are visible. The lower
+        // region gets the color of its controls, as their relief does not show on black.
         overrideUserInterfaceStyle = .dark
-        backgroundColor = .clear
+        backgroundColor = .ncViewerAdaptiveControlBackground
+        layer.cornerRadius = UIColor.ncViewerAdaptivePanelCornerRadius
+        layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         translatesAutoresizingMaskIntoConstraints = false
 
         configureHostingView()
@@ -413,7 +422,7 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
                 .frame(height: contentHeight)
                 .padding(.horizontal, spacing)
                 .padding(.top, contentTop)
-                .clipped()
+                .ncAdaptiveControlReliefClipped(.bottom)
             }
         }
     }
@@ -428,7 +437,7 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
 
     private var bottomControls: some View {
         HStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
-            Slider(
+            NCAdaptiveControlSlider(
                 value: Binding(
                     get: {
                         currentScrubProgress ?? Double(state.progress)
@@ -452,31 +461,33 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
             )
             .disabled(!state.isSeekingEnabled)
             .tint(layoutState.playbackProgressTint)
-            .opacity(state.isSeekingEnabled ? 1 : 0.45)
+            .ncAdaptiveControlOpacity(isEnabled: state.isSeekingEnabled)
 
             timeLabel(state.remainingText.trimmingCharacters(in: CharacterSet(charactersIn: "−-")))
                 .fixedSize()
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
-        .contentShape(RoundedRectangle(cornerRadius: 16))
+        .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
+        .contentShape(.ncAdaptiveIsland)
     }
 
     private var topActions: some View {
         HStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
             if showsPlaybackOptions {
                 Button(action: onToggleRepeat) {
-                    topActionIcon(systemName: state.isRepeatEnabled ? "repeat.1.circle.fill" : "repeat.1", pointSize: 17)
+                    topActionIcon(systemName: "repeat.1", pointSize: 17, isSelected: state.isRepeatEnabled)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.ncAdaptiveControl)
                 .accessibilityLabel(NSLocalizedString("_repeat_current_media_", comment: ""))
+                .accessibilityAddTraits(state.isRepeatEnabled ? .isSelected : [])
 
                 Button(action: onToggleAutoAdvance) {
-                    topActionIcon(systemName: state.isAutoAdvanceEnabled ? "forward.end.fill" : "forward.end", pointSize: 17)
+                    topActionIcon(systemName: "forward.end", pointSize: 17, isSelected: state.isAutoAdvanceEnabled)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.ncAdaptiveControl)
                 .accessibilityLabel(NSLocalizedString("_play_next_media_automatically_", comment: ""))
+                .accessibilityAddTraits(state.isAutoAdvanceEnabled ? .isSelected : [])
 
             } else {
                 switch state.topActionsMode {
@@ -487,12 +498,12 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
                     Button(action: onPictureInPicture) {
                         topActionIcon(systemName: "pip.enter", pointSize: 18)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.ncAdaptiveControl)
 
                     if !NCBrandOptions.shared.disable_external_playback {
                         NCAirPlayRoutePickerView()
                             .frame(width: NCMediaAdaptiveControlsLayout.actionsHeight, height: NCMediaAdaptiveControlsLayout.actionsHeight)
-                            .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 12))
+                            .ncAdaptiveControlSurface(shape: .ncAdaptiveButton)
                     }
 
                 case .vlcTracks:
@@ -585,12 +596,12 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
         .buttonStyle(.plain)
     }
 
-    private func topActionIcon(systemName: String, pointSize: CGFloat) -> some View {
+    private func topActionIcon(systemName: String, pointSize: CGFloat, isSelected: Bool = false) -> some View {
         Image(systemName: systemName)
             .font(.system(size: pointSize, weight: .bold))
-            .foregroundStyle(Color.ncViewerAdaptiveControlForeground)
+            .foregroundStyle(isSelected ? layoutState.playbackProgressTint : Color.ncViewerAdaptiveControlForeground)
             .frame(width: NCMediaAdaptiveControlsLayout.actionsHeight, height: NCMediaAdaptiveControlsLayout.actionsHeight)
-            .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 12))
+            .ncAdaptiveControlSurface(shape: .ncAdaptiveButton, isSelected: isSelected)
     }
 
     private func controlButton(systemName: String, title: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
@@ -600,11 +611,11 @@ private struct NCVideoAdaptiveControlsSwiftUIView: View {
                 .fontWeight(.regular)
                 .foregroundStyle(Color.ncViewerAdaptiveControlForeground)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+                .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ncAdaptiveControl)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.45)
+        .ncAdaptiveControlOpacity(isEnabled: isEnabled)
         .accessibilityLabel(NSLocalizedString(title, comment: ""))
         .transaction { $0.animation = nil }
     }

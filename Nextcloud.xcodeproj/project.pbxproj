@@ -547,6 +547,9 @@
 		F7517604307F52E60057C9B0 /* NCMediaViewerAppAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175DD307F52E60057C9B0 /* NCMediaViewerAppAdapter.swift */; };
 		F7517605307F52E60057C9B0 /* NCMediaViewerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175C9307F52E60057C9B0 /* NCMediaViewerModel.swift */; };
 		F7517606307F52E60057C9B0 /* NCVideoAVPlayerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175B3307F52E60057C9B0 /* NCVideoAVPlayerViewController.swift */; };
+		AC27AD5F2026122700001001 /* NCAdaptiveControlSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC27AD5F2026122700000001 /* NCAdaptiveControlSlider.swift */; };
+		AC27AD5F2026122700001002 /* NCAdaptiveControlSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC27AD5F2026122700000002 /* NCAdaptiveControlSurface.swift */; };
+		AC27AD5F2026122700001003 /* NCAdaptiveControlButtonStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC27AD5F2026122700000003 /* NCAdaptiveControlButtonStyle.swift */; };
 		F7517608307F52E60057C9B0 /* NCMediaViewerAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175CD307F52E60057C9B0 /* NCMediaViewerAppearance.swift */; };
 		F7517609307F52E60057C9B0 /* NCMediaAdaptiveLayoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175D4307F52E60057C9B0 /* NCMediaAdaptiveLayoutView.swift */; };
 		F751760A307F52E60057C9B0 /* NCImageViewerContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F75175AE307F52E60057C9B0 /* NCImageViewerContentView.swift */; };
@@ -1747,6 +1750,9 @@
 		F75175C9307F52E60057C9B0 /* NCMediaViewerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaViewerModel.swift; sourceTree = "<group>"; };
 		F75175CA307F52E60057C9B0 /* NCMediaViewerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaViewerView.swift; sourceTree = "<group>"; };
 		F75175CB307F52E60057C9B0 /* NCVideoPlaybackPresentationContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCVideoPlaybackPresentationContext.swift; sourceTree = "<group>"; };
+		AC27AD5F2026122700000001 /* NCAdaptiveControlSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAdaptiveControlSlider.swift; sourceTree = "<group>"; };
+		AC27AD5F2026122700000002 /* NCAdaptiveControlSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAdaptiveControlSurface.swift; sourceTree = "<group>"; };
+		AC27AD5F2026122700000003 /* NCAdaptiveControlButtonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAdaptiveControlButtonStyle.swift; sourceTree = "<group>"; };
 		F75175CD307F52E60057C9B0 /* NCMediaViewerAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaViewerAppearance.swift; sourceTree = "<group>"; };
 		F75175CE307F52E60057C9B0 /* NCMediaViewerTransitionSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaViewerTransitionSource.swift; sourceTree = "<group>"; };
 		F75175CF307F52E60057C9B0 /* Notification+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Notification+Extension.swift"; sourceTree = "<group>"; };
@@ -3075,6 +3081,9 @@
 			isa = PBXGroup;
 			children = (
 				F75175CD307F52E60057C9B0 /* NCMediaViewerAppearance.swift */,
+				AC27AD5F2026122700000003 /* NCAdaptiveControlButtonStyle.swift */,
+				AC27AD5F2026122700000002 /* NCAdaptiveControlSurface.swift */,
+				AC27AD5F2026122700000001 /* NCAdaptiveControlSlider.swift */,
 				AC14ADAF2026101400000001 /* NCMediaAdaptiveControlsLayout.swift */,
 				AC14ADAF2026101400000011 /* NCMediaViewerPreviewLoader.swift */,
 				F75175CE307F52E60057C9B0 /* NCMediaViewerTransitionSource.swift */,
@@ -5436,6 +5445,9 @@
 				AC20261125EB000000000000 /* NCExifData.swift in Sources */,
 				F7517606307F52E60057C9B0 /* NCVideoAVPlayerViewController.swift in Sources */,
 				F7517608307F52E60057C9B0 /* NCMediaViewerAppearance.swift in Sources */,
+				AC27AD5F2026122700001003 /* NCAdaptiveControlButtonStyle.swift in Sources */,
+				AC27AD5F2026122700001002 /* NCAdaptiveControlSurface.swift in Sources */,
+				AC27AD5F2026122700001001 /* NCAdaptiveControlSlider.swift in Sources */,
 				AC14ADAF2026101400000002 /* NCMediaAdaptiveControlsLayout.swift in Sources */,
 				AC14ADAF2026101400000012 /* NCMediaViewerPreviewLoader.swift in Sources */,
 				F7517609307F52E60057C9B0 /* NCMediaAdaptiveLayoutView.swift in Sources */,
