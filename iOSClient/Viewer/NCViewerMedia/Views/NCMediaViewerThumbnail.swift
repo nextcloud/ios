@@ -564,6 +564,9 @@ extension NCMediaViewerThumbnail {
             lastSentSelectedIndex = centeredIndex
             selectionFeedbackGenerator.selectionChanged()
             selectionFeedbackGenerator.prepare()
+            UIView.animate(withDuration: 0.15, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+                self.refreshVisibleCells()
+            }
 
             prefetchThumbnailsAround(centeredIndex)
             onSelect(centeredIndex)
@@ -675,7 +678,9 @@ extension NCMediaViewerThumbnail {
             let isDeleted = isDeletedProvider(index)
             let metadata = isDeleted ? nil : metadataProvider(index)
             let ocId = metadata?.ocId
-            let isCurrent = shouldEmphasizeSelectedThumbnail && isDisplayedCurrentThumbnail(at: index)
+            // While the strip is dragged the items keep one width, so the offset stays stable; the centered
+            // thumbnail is still drawn larger, over its neighbours, so the current one is visible before release.
+            let isCurrent = (shouldEmphasizeSelectedThumbnail || isUserScrollingThumbnails) && isDisplayedCurrentThumbnail(at: index)
             let isVideo = !isDeleted && metadata?.classFile == NKTypeClassFile.video.rawValue
             let isAudio = !isDeleted && metadata?.classFile == NKTypeClassFile.audio.rawValue
             let isMetadataResolved = metadata != nil
