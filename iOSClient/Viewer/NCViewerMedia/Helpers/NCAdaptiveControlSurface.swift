@@ -17,12 +17,11 @@ struct NCAdaptiveControlSurface<Surface: InsettableShape>: ViewModifier {
         let relief = isSelected ? UIColor.ncViewerAdaptiveControlSelectedRelief : isPressed ? UIColor.ncViewerAdaptiveControlPressedRelief : 1
         let inset = UIColor.ncViewerAdaptiveControlInsetDepth
         let shift = isPressed || isSelected ? UIColor.ncViewerAdaptiveControlPressedShift : 0
-        // An inner shadow without blur fills the whole shape, so a control that is not selected gets none.
-        let fill = isSelected ? AnyShapeStyle(
-            Color.ncViewerAdaptiveControlBackground
-                .shadow(.inner(color: .ncViewerAdaptiveControlShadow, radius: inset, x: inset, y: inset))
-                .shadow(.inner(color: .ncViewerAdaptiveControlHighlight, radius: inset, x: -inset, y: -inset))
-        ) : AnyShapeStyle(Color.ncViewerAdaptiveControlBackground)
+        // The inner shadows are always there and only fade in: switching the fill style when the control
+        // is selected drew a wrong first frame, and an inner shadow without blur fills the whole shape.
+        let insetFill = Color.ncViewerAdaptiveControlBackground
+            .shadow(.inner(color: .ncViewerAdaptiveControlShadow, radius: inset, x: inset, y: inset))
+            .shadow(.inner(color: .ncViewerAdaptiveControlHighlight, radius: inset, x: -inset, y: -inset))
         let radius = UIColor.ncViewerAdaptiveControlReliefRadius * relief
         let offset = UIColor.ncViewerAdaptiveControlReliefOffset * relief
         let highlightRadius = UIColor.ncViewerAdaptiveControlHighlightRadius * relief
@@ -31,9 +30,10 @@ struct NCAdaptiveControlSurface<Surface: InsettableShape>: ViewModifier {
         content.offset(x: shift, y: shift)
             .clipShape(shape)
             .background(
-                shape.fill(fill)
+                shape.fill(Color.ncViewerAdaptiveControlBackground)
                     .shadow(color: .ncViewerAdaptiveControlShadow.opacity(relief), radius: radius, x: offset, y: offset)
                     .shadow(color: .ncViewerAdaptiveControlHighlight.opacity(relief), radius: highlightRadius, x: -highlightOffset, y: -highlightOffset)
+                    .overlay(shape.fill(insetFill).opacity(isSelected ? 1 : 0))
             )
             .animation(.easeOut(duration: UIColor.ncViewerAdaptiveControlPressDuration), value: isPressed)
             .animation(.easeOut(duration: UIColor.ncViewerAdaptiveControlPressDuration), value: isSelected)
