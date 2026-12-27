@@ -63,7 +63,7 @@ extension View {
     func ncAdaptiveThumbnailIsland() -> some View {
         padding(.horizontal, NCMediaAdaptiveControlsLayout.spacing)
             .frame(maxWidth: .infinity)
-            .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+            .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
     }
 }
 

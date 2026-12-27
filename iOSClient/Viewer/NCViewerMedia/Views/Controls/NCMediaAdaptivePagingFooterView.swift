@@ -17,13 +17,9 @@ struct NCMediaAdaptivePagingFooterView: View {
             pageNavigation
                 .frame(height: navigationHeight)
 
-            ZStack {
-                if model.numberOfPages > 1 {
-                    NCMediaViewerThumbnailStrip(model: model, onSelectPage: onSelectPage)
-                }
-            }
-            .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular))
-            .ncAdaptiveThumbnailIsland()
+            NCMediaViewerThumbnailStrip(model: model, onSelectPage: onSelectPage)
+                .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular))
+                .ncAdaptiveThumbnailIsland()
         }
         .padding(NCMediaAdaptiveControlsLayout.spacing)
         .padding(.bottom, NCMediaAdaptiveControlsLayout.thumbnailBottomInset)
@@ -50,10 +46,10 @@ struct NCMediaAdaptivePagingFooterView: View {
             Label(NSLocalizedString(title, comment: ""), systemImage: systemName)
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+                .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ncAdaptiveControl)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.45)
+        .ncAdaptiveControlOpacity(isEnabled: isEnabled)
     }
 }

@@ -164,7 +164,7 @@ final class NCMediaAdaptiveLayoutView: UIView {
 
         let isFolded = foldedDivision != nil
         // Only a real fold gets the separator, also when the same view later splits without one.
-        foldSeparatorView?.isHidden = !(isFolded && hasFold)
+        foldSeparatorView?.isHidden = !(isFolded && hasFold && ncViewerShowsFoldSeparator)
         guard isFoldedLayout != isFolded else {
             return
         }

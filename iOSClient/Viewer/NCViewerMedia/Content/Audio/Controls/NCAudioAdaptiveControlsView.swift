@@ -11,25 +11,29 @@ struct NCAudioAdaptiveControlsView: View {
     let isSelected: Bool
     let canGoPrevious: Bool
     let canGoNext: Bool
+    /// False with a single file: the row is left out and its room goes to the controls above.
+    var showsPageNavigation = true
     let onPrevious: () -> Void
     let onNext: () -> Void
 
     var body: some View {
         GeometryReader { geometry in
-            let navigationHeight = NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: geometry.size.height)
-            let playbackHeight = max(0, geometry.size.height - navigationHeight - NCMediaAdaptiveControlsLayout.spacing)
+            let navigationHeight = showsPageNavigation ? NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: geometry.size.height) : 0
+            let playbackHeight = showsPageNavigation ? max(0, geometry.size.height - navigationHeight - NCMediaAdaptiveControlsLayout.spacing) : geometry.size.height
             VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
                 playbackControls(progressHeight: min(NCMediaAdaptiveControlsLayout.actionsHeight, max(0, playbackHeight - NCMediaAdaptiveControlsLayout.spacing)))
                     .frame(height: playbackHeight)
                     .background { Color.clear.contentShape(Rectangle()).gesture(pageSwipe) }
-                    .clipped()
+                    .ncAdaptiveControlReliefClipped()
 
-                HStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
-                    pageButton(systemName: "chevron.left", title: "_previous_media_", isEnabled: canGoPrevious, action: onPrevious)
-                    pageButton(systemName: "chevron.right", title: "_next_media_", isEnabled: canGoNext, action: onNext)
+                if showsPageNavigation {
+                    HStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
+                        pageButton(systemName: "chevron.left", title: "_previous_media_", isEnabled: canGoPrevious, action: onPrevious)
+                        pageButton(systemName: "chevron.right", title: "_next_media_", isEnabled: canGoNext, action: onNext)
+                    }
+                    .frame(height: navigationHeight)
+                    .simultaneousGesture(pageSwipe)
                 }
-                .frame(height: navigationHeight)
-                .simultaneousGesture(pageSwipe)
             }
         }
         .foregroundStyle(Color.ncViewerAdaptiveControlForeground)
@@ -57,7 +61,7 @@ struct NCAudioAdaptiveControlsView: View {
 
             // No page gesture on this row: horizontal drags seek within the current audio.
             HStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
-                Slider(value: Binding(get: { playbackModel.currentTime }, set: { playbackModel.seek(to: $0) }), in: 0...max(playbackModel.duration, 1))
+                NCAdaptiveControlSlider(value: Binding(get: { playbackModel.currentTime }, set: { playbackModel.seek(to: $0) }), in: 0...max(playbackModel.duration, 1))
                     .tint(playbackProgressTint)
                     .disabled(!isSelected || playbackModel.duration <= 0)
                 Text(playbackModel.remainingTimeText)
@@ -68,7 +72,7 @@ struct NCAudioAdaptiveControlsView: View {
             .padding(.horizontal, 12)
             .frame(height: progressHeight)
             .layoutPriority(1)
-            .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+            .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
         }
     }
 
@@ -91,11 +95,11 @@ struct NCAudioAdaptiveControlsView: View {
                 .font(.system(size: 44))
                 .fontWeight(.regular)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+                .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ncAdaptiveControl)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.45)
+        .ncAdaptiveControlOpacity(isEnabled: isEnabled)
         .accessibilityLabel(NSLocalizedString(title, comment: ""))
     }
 
@@ -104,11 +108,11 @@ struct NCAudioAdaptiveControlsView: View {
             Label(NSLocalizedString(title, comment: ""), systemImage: systemName)
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+                .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ncAdaptiveControl)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.45)
+        .ncAdaptiveControlOpacity(isEnabled: isEnabled)
     }
 
 }

@@ -13,6 +13,8 @@ struct NCImageAdaptiveControlsView: View {
     let detailView: NCMediaViewerDetailView?
     let canGoPrevious: Bool
     let canGoNext: Bool
+    /// False with a single file: the row is left out and its room goes to the controls above.
+    var showsPageNavigation = true
     let onPrevious: () -> Void
     let onNext: () -> Void
     /// Where photos were taken: the viewer's pages or, from the photo map, all its photos.
@@ -23,23 +25,25 @@ struct NCImageAdaptiveControlsView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let navigationHeight = NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: geometry.size.height)
-            let informationHeight = max(0, geometry.size.height - navigationHeight - NCMediaAdaptiveControlsLayout.spacing)
+            let navigationHeight = showsPageNavigation ? NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: geometry.size.height) : 0
+            let informationHeight = showsPageNavigation ? max(0, geometry.size.height - navigationHeight - NCMediaAdaptiveControlsLayout.spacing) : geometry.size.height
             VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
                 if mapPins.isEmpty {
                     NCMediaViewerDetailView(metadata: detailView?.metadata ?? metadata, exif: availableExif, showsOnlyAvailableData: true, backgroundStyle: .custom(.clear))
                         .frame(height: informationHeight)
-                        .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+                        .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
                 } else {
                     photoMap(size: CGSize(width: geometry.size.width, height: informationHeight))
                         .frame(height: informationHeight)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .clipShape(.ncAdaptiveIsland)
                 }
 
                 // Both islands depend only on available space, never on Info visibility or metadata content.
-                pageActions
-                    .frame(height: navigationHeight)
-                    .layoutPriority(1)
+                if showsPageNavigation {
+                    pageActions
+                        .frame(height: navigationHeight)
+                        .layoutPriority(1)
+                }
             }
         }
         .foregroundStyle(Color.ncViewerAdaptiveControlForeground)
@@ -75,12 +79,12 @@ struct NCImageAdaptiveControlsView: View {
                     .font(.subheadline)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+            .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
+            .contentShape(.ncAdaptiveIsland)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ncAdaptiveControl)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.45)
+        .ncAdaptiveControlOpacity(isEnabled: isEnabled)
     }
 
     private var availableExif: NCExifData {
