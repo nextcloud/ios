@@ -37,12 +37,18 @@ struct NCAdaptiveControlSlider: View {
                             .shadow(.inner(color: .ncViewerAdaptiveControlHighlight, radius: 2, x: -2, y: -2))
                     )
                     .frame(height: trackHeight)
-                Capsule()
-                    .fill(.tint)
-                    .frame(width: thumb / 2 + travel * fraction, height: trackHeight)
                 Color(uiColor: .ncViewerAdaptiveSliderThumb)
                     .frame(width: thumb, height: thumb)
                     .ncAdaptiveControlSurface(shape: Circle())
+                    .offset(x: travel * fraction)
+                // The played part is drawn over the relief of the thumb, whose highlight would wash it out,
+                // and the face of the thumb is drawn again over its end.
+                Capsule()
+                    .fill(.tint)
+                    .frame(width: thumb / 2 + travel * fraction, height: trackHeight)
+                Circle()
+                    .fill(Color(uiColor: .ncViewerAdaptiveSliderThumb))
+                    .frame(width: thumb, height: thumb)
                     .offset(x: travel * fraction)
             }
             .frame(maxHeight: .infinity)
