@@ -19,6 +19,8 @@ final class NCClientCertificateBanner {
         var shown: (token: Int, account: String)?
         /// The user is on the certificate page or adding an account; the banner waits until they are done.
         var isFixing = false
+        /// The certificates' generation when the user started, or nil once the server has to be checked afterwards anyway.
+        var generation: Int?
         /// Waits for the scene to become active before it can show the banner.
         var pending: Task<Void, Never>?
     }
@@ -46,8 +48,10 @@ final class NCClientCertificateBanner {
         let account = tblAccount.account
         let sceneID = ObjectIdentifier(windowScene)
 
-        guard scenes[sceneID]?.isFixing != true,
-              blocks(for: error, account: account) != nil else {
+        guard blocks(for: error, account: account) != nil else { return }
+
+        if scenes[sceneID]?.isFixing == true {
+            scenes[sceneID]?.generation = nil
             return
         }
 
@@ -211,17 +215,25 @@ final class NCClientCertificateBanner {
     func beginFix(windowScene: UIWindowScene?) {
         guard let windowScene else { return }
 
-        scenes[ObjectIdentifier(windowScene), default: SceneState()].isFixing = true
+        let sceneID = ObjectIdentifier(windowScene)
+
+        let generation = scenes[sceneID]?.shown == nil ? NCClientIdentity.store.generation : nil
+
+        scenes[sceneID, default: SceneState()].isFixing = true
+        scenes[sceneID]?.generation = generation
         dismiss(windowScene: windowScene)
     }
 
-    /// Checks the server again, so the banner returns if the account is still active and its certificate still fails.
+    /// Checks the server again if there was a certificate error or a certificate changed, so the banner returns if the account is still active and its certificate still fails.
     func endFix(windowScene: UIWindowScene?, account: String) {
         guard let windowScene else { return }
 
-        scenes[ObjectIdentifier(windowScene)]?.isFixing = false
+        let sceneID = ObjectIdentifier(windowScene)
 
-        guard let controller = SceneManager.shared.getController(scene: windowScene),
+        scenes[sceneID]?.isFixing = false
+
+        guard scenes[sceneID]?.generation != NCClientIdentity.store.generation,
+              let controller = SceneManager.shared.getController(scene: windowScene),
               controller.account == account,
               NCManageDatabase.shared.getTableAccount(account: account) != nil else {
             return
