@@ -104,6 +104,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             Self.hasFinishedClientIdentityRemovals = true
 
             NCAccount.finishClientIdentityRemovals(accounts: NCManageDatabase.shared.getAllTableAccount().map(\.account))
+            try? NCClientIdentity.store.removeUnusedIdentities()
         }
 
         // Activation singleton
