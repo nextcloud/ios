@@ -80,6 +80,10 @@ class NCAccount: NSObject {
                                           httpMaximumConnectionsPerHostInDownload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInDownload,
                                           httpMaximumConnectionsPerHostInUpload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInUpload,
                                           groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
+
+        // An account added again presents the certificate of this login instead of the one bound to it before.
+        Self.adoptClientIdentity(clientIdentityFingerprint, account: account, urlBase: urlBase, isAccountStored: await database.getTableAccountAsync(account: account) != nil)
+
         let resultsGetUserProfile = await NextcloudKit.shared.getUserProfileAsync(account: account)
 
         guard resultsGetUserProfile.error == .success, let userProfile = resultsGetUserProfile.userProfile else {
