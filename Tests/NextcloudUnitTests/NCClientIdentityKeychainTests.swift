@@ -14,7 +14,6 @@ struct NCClientIdentityKeychainTests {
 
     /// Deletes the fixture identities with every binding to them, also ones an interrupted run left behind.
     static func removeFixtures() {
-        try? store.remove(fingerprint: ClientCertificateFixtures.fingerprint)
-        try? store.remove(fingerprint: ClientCertificateFixtures.renewedFingerprint)
+        try? store.removeAll()
     }
 }

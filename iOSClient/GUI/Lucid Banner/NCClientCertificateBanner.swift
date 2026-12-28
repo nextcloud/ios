@@ -81,7 +81,7 @@ final class NCClientCertificateBanner {
 
         let accountName = tblAccount.alias.isEmpty ? tblAccount.displayName : tblAccount.alias
         let accountLabel = "\(accountName) · \(serverURL.host ?? tblAccount.urlBase)"
-        let hasCertificate = NCClientIdentity.store.identity(forAccount: account).map { !$0.isMissing } ?? false
+        let hasCertificate = NCClientIdentity.store.identity(forAccount: account) != nil
         let text = Self.text(for: error, hasCertificate: hasCertificate)
         let message = NSLocalizedString(text.message, comment: "")
 

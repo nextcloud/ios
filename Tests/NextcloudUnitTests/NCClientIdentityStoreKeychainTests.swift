@@ -31,7 +31,6 @@ extension NCClientIdentityKeychainTests {
             #expect(identity.notValidAfter == ClientCertificateFixtures.notValidAfter)
             #expect(identity.hasIntermediates)
             #expect(!identity.isExpired)
-            #expect(!identity.isMissing)
             #expect(store.identity(fingerprint: identity.fingerprint) == identity)
         }
 
@@ -51,7 +50,10 @@ extension NCClientIdentityKeychainTests {
 
             #expect(second == first)
 
-            try store.remove(fingerprint: first.fingerprint)
+            let (account, serverURL) = try uniqueAccount()
+
+            try store.bind(first.fingerprint, account: account, serverURL: serverURL)
+            try store.unbind(account: account, deleteIdentity: true)
 
             #expect(store.identity(fingerprint: first.fingerprint) == nil)
         }
@@ -106,7 +108,7 @@ extension NCClientIdentityKeychainTests {
 
             try store.bind(original.fingerprint, account: originalAccount, serverURL: originalURL)
             try store.bind(renewed.fingerprint, account: renewedAccount, serverURL: renewedURL)
-            try store.remove(fingerprint: original.fingerprint)
+            try store.unbind(account: originalAccount, deleteIdentity: true)
 
             #expect(store.identity(forAccount: originalAccount) == nil)
             #expect(store.identity(fingerprint: original.fingerprint) == nil)
