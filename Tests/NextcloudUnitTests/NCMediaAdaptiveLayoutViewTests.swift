@@ -116,6 +116,35 @@ struct NCMediaAdaptiveLayoutViewTests {
         #expect(controls.pagingFooterView.frame == .zero)
     }
 
+    @Test("Chrome hidden by auto-advance comes back on a manual page change, chrome hidden by the person stays")
+    func autoAdvanceChromeIsRestored() {
+        let metadata = tableMetadata()
+        metadata.ocId = "chrome-video"
+        let model = NCMediaViewerModel(
+            currentMetadata: metadata, ocIds: [metadata.ocId, "chrome-next"],
+            account: "", loader: NCMediaViewerLoader()
+        )
+
+        model.hideChromeForAutoAdvance()
+        #expect(model.isChromeHidden)
+        model.restoreChromeAfterAutoAdvanceIfNeeded()
+        #expect(!model.isChromeHidden)
+
+        // Hidden by a tap: auto-advance keeps it hidden and a manual page change does not show it.
+        model.toggleChromeVisibility()
+        model.hideChromeForAutoAdvance()
+        model.restoreChromeAfterAutoAdvanceIfNeeded()
+        #expect(model.isChromeHidden)
+
+        // A tap after auto-advance is the person's choice from then on.
+        model.toggleChromeVisibility()
+        model.hideChromeForAutoAdvance()
+        model.toggleChromeVisibility()
+        model.toggleChromeVisibility()
+        model.restoreChromeAfterAutoAdvanceIfNeeded()
+        #expect(model.isChromeHidden)
+    }
+
     @Test("A single video has no paging footer and its controls take the room")
     func singleVideoHidesPagingFooter() {
         let metadata = tableMetadata()

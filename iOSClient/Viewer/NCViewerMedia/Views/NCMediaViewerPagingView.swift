@@ -519,7 +519,7 @@ final class NCMediaViewerPagingCoordinator: NSObject,
             // Auto-next should remain immersive while the fullscreen player is
             // replaced. Manual paging keeps its existing chrome behavior.
             let wasChromeHidden = self.model.isChromeHidden
-            self.model.setChromeHidden(true)
+            self.model.hideChromeForAutoAdvance()
 
             // Video transitions must wait until the current fullscreen player
             // has fully disappeared. Audio has no fullscreen presenter and can
@@ -634,6 +634,7 @@ final class NCMediaViewerPagingCoordinator: NSObject,
         // A user drag takes ownership of any in-flight transition and clears a
         // pending autoplay request until the settled page is known.
         model.beginPageTransition(to: nil, shouldAutoPlay: false)
+        model.restoreChromeAfterAutoAdvanceIfNeeded()
 
         // Stop the current media playback before manual page navigation.
         // This is intentionally broad because dragging can move across image,
