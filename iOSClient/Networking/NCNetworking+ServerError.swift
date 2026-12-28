@@ -62,7 +62,7 @@ extension NCNetworking {
         // Unavailable (503)
         if unavailableArray.contains(account) {
             let serverUrl = NCSession.shared.getSession(account: account).urlBase
-            let resultsServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl)
+            let resultsServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl, account: account)
 
             switch resultsServerStatus.result {
             case .success(let serverInfo):

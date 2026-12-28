@@ -61,7 +61,7 @@ class NCService: NSObject {
         // A banner left by the previously active account doesn't apply to this one.
         await NCClientCertificateBanner.shared.dismiss(windowScene: windowScene, keepingAccount: account)
 
-        let resultServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl)
+        let resultServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl, account: account)
 
         switch resultServerStatus.result {
         case .success(let serverInfo):
