@@ -12,10 +12,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
-			<key>one</key>
-			<string>Upload %ld file</string>
 			<key>other</key>
-			<string>Upload %ld files</string>
+			<string>上傳 %ld 個檔案</string>
 		</dict>
 	</dict>
 	<key>_share_upload_to_folder_</key>
@@ -28,10 +26,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
-			<key>one</key>
-			<string>Upload %1$ld file to %2$@</string>
 			<key>other</key>
-			<string>Upload %1$ld files to %2$@</string>
+			<string>上傳 %1$ld 個檔案到 %2$@</string>
 		</dict>
 	</dict>
 	<key>_remaining_share_downloads_</key>
@@ -60,10 +56,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d file in queue</string>
 			<key>other</key>
-			<string>%d files in queue</string>
+			<string>%d 個檔案佇列中</string>
 		</dict>
 	</dict>
 	<key>_focused_auto_upload_photos_to_back_up_</key>
