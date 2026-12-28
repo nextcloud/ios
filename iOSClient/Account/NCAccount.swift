@@ -215,8 +215,10 @@ class NCAccount: NSObject {
                 nkLog(error: "Unable to remove background upload history for account \(account): \(error)")
             }
         }
-        // Remove session in NextcloudKit
-        NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+        // Remove session in NextcloudKit, which still presents the client certificate when its removal is deferred
+        if clientIdentity != .deferred {
+            NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+        }
         // Remove session
         NCSession.shared.removeSession(account: account)
         // Remove capabilities
@@ -335,6 +337,7 @@ class NCAccount: NSObject {
             let resultsSetWipe = await NextcloudKit.shared.setRemoteWipeCompletitionAsync(serverUrl: tblAccount.urlBase, token: token, account: tblAccount.account)
             nkLog(debug: "Set Remote Wipe Completition result: \(resultsSetWipe.error.logDescription)")
 
+            NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
             Self.unbindClientIdentity(account: account, deleteIdentity: true)
         }
 
