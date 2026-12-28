@@ -222,8 +222,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/exyte/PopupView.git",
       "state" : {
-        "revision" : "6cd75162259fad358d30532fd7a949587a5c8e67",
-        "version" : "5.0.10"
+        "revision" : "59e78e1a15f9cb00e325e4dd9df654a480d21b44",
+        "version" : "5.0.11"
       }
     },
     {
@@ -258,8 +258,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections.git",
       "state" : {
-        "revision" : "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
-        "version" : "1.7.7"
+        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
+        "version" : "1.7.8"
       }
     },
     {
