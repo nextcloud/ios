@@ -934,7 +934,7 @@ extension NCCollectionViewCommon: NCTransferDelegate {
         Task {
             if error != .success,
                error.errorCode != global.errorResourceNotFound {
-                await showErrorBanner(windowScene: windowScene, error: error, context: NCErrorContext(networkingStatus: networkingStatus, fileName: fileName))
+                await showErrorBanner(windowScene: windowScene, account: account, error: error, context: NCErrorContext(networkingStatus: networkingStatus, fileName: fileName))
             }
 
             guard session.account == account else {

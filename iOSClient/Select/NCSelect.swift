@@ -216,7 +216,7 @@ class NCSelect: UIViewController, UIGestureRecognizerDelegate, UIAdaptivePresent
         if error != .success {
             Task {
                 let windowScene = SceneManager.shared.getWindow(sceneIdentifier: sceneIdentifier)?.windowScene
-                await showErrorBanner(windowScene: windowScene, error: error, context: NCErrorContext(networkingStatus: networkingStatus, fileName: fileName))
+                await showErrorBanner(windowScene: windowScene, account: account, error: error, context: NCErrorContext(networkingStatus: networkingStatus, fileName: fileName))
             }
         }
 

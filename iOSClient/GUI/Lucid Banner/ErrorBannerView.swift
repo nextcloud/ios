@@ -6,8 +6,10 @@ import SwiftUI
 import LucidBanner
 import NextcloudKit
 
+/// - Parameter account: The account whose request failed; nil means the scene's active account.
 @MainActor
 func showErrorBanner(windowScene: UIWindowScene?,
+                     account: String? = nil,
                      error: NKError,
                      context: NCErrorContext = .generic) async {
     guard let text = error.userFriendlyMessage(for: context) else { return }
@@ -17,7 +19,7 @@ func showErrorBanner(windowScene: UIWindowScene?,
 #if !EXTENSION
     // Login offers the import itself; elsewhere the error repeats with every request until a certificate is fixed.
     if error.isClientCertificateError, context != .login {
-        NCClientCertificateBanner.shared.show(windowScene: windowScene, error: error)
+        NCClientCertificateBanner.shared.show(windowScene: windowScene, account: account, error: error)
         return
     }
 #endif
