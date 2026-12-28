@@ -74,6 +74,37 @@ extension NCClientIdentityKeychainTests {
             #expect(preferences.pendingClientIdentityRemovals[account] == nil)
         }
 
+        @MainActor
+        @Test("Another account on the server that used the certificate without a binding keeps it")
+        func keepsCertificateSharedByAnotherAccount() throws {
+            let (account, serverURL) = try boundAccount()
+            let other = (account: "other \(serverURL.absoluteString)", urlBase: serverURL.absoluteString)
+            let elsewhere = (account: "other https://elsewhere.example.com", urlBase: "https://elsewhere.example.com")
+
+            NCAccount.shareClientIdentity(of: account, with: [other, elsewhere], store: store)
+            NCAccount.unbindClientIdentity(account: account, deleteIdentity: true, store: store, preferences: preferences)
+
+            #expect(store.identity(forAccount: other.account)?.fingerprint == ClientCertificateFixtures.fingerprint)
+            #expect(store.identity(forAccount: elsewhere.account) == nil)
+        }
+
+        @MainActor
+        @Test("A removed account's certificate isn't passed on when the server has another account with its own")
+        func passesOnNothingNextToAnotherCertificate() throws {
+            let (account, serverURL) = try boundAccount()
+            let bound = (account: "bound \(serverURL.absoluteString)", urlBase: serverURL.absoluteString)
+            let unbound = (account: "unbound \(serverURL.absoluteString)", urlBase: serverURL.absoluteString)
+            let renewed = try store.importPKCS12(ClientCertificateFixtures.renewed, password: ClientCertificateFixtures.password)
+
+            try store.bind(renewed.fingerprint, account: bound.account, serverURL: serverURL)
+
+            NCAccount.shareClientIdentity(of: account, with: [bound, unbound], store: store)
+            NCAccount.unbindClientIdentity(account: account, deleteIdentity: true, store: store, preferences: preferences)
+
+            #expect(store.identity(forAccount: unbound.account) == nil)
+            #expect(store.identity(for: serverURL, account: unbound.account)?.fingerprint == renewed.fingerprint)
+        }
+
         /// An account on a server of its own, with the fixture certificate bound to it.
         private func boundAccount() throws -> (account: String, serverURL: URL) {
             let urlBase = "https://\(UUID().uuidString.lowercased()).example.com/nextcloud"

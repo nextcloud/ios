@@ -249,8 +249,23 @@ class NCAccount: NSObject {
         _ = await updateAppsShareAccounts()
     }
 
+    /// Binds the client certificate of a removed account to the remaining accounts on its server that would be left without one.
+    static func shareClientIdentity(of account: String, with others: [(account: String, urlBase: String)], store: NKClientIdentityStore = NCClientIdentity.store) {
+        guard let fingerprint = store.identity(forAccount: account)?.fingerprint else { return }
+
+        let serversWithIdentity = Set(others.filter { store.identity(forAccount: $0.account) != nil }.map(\.urlBase))
+
+        for other in others where !serversWithIdentity.contains(other.urlBase) {
+            guard let url = URL(string: other.urlBase), store.identity(for: url, account: other.account)?.fingerprint == fingerprint else { continue }
+
+            adoptClientIdentity(fingerprint, account: other.account, urlBase: other.urlBase, isAccountStored: true, store: store)
+        }
+    }
+
     /// Removes the client certificate binding of a removed account, or keeps the removal for the next launch when it fails.
     static func unbindClientIdentity(account: String, deleteIdentity: Bool, store: NKClientIdentityStore = NCClientIdentity.store, preferences: NCPreferences = NCPreferences()) {
+        shareClientIdentity(of: account, with: NCManageDatabase.shared.getAllTableAccount().map { ($0.account, $0.urlBase) }, store: store)
+
         do {
             try store.unbind(account: account, deleteIdentity: deleteIdentity)
             preferences.setPendingClientIdentityRemoval(account: account, deleteIdentity: nil)
