@@ -52,6 +52,10 @@ extension NCClientIdentityKeychainTests {
         ])
         func failureAfterCertificate(errorCode: Int) throws {
             let failingURL = try presentCertificate()
+
+            // CFNetwork retries a dropped connection, so a server refusing the certificate is challenged again.
+            _ = store.resolve(try challenge(for: failingURL), account: nil)
+
             let error = urlError(errorCode, failingURL: failingURL)
 
             #expect(error.kind == .clientCertificateRejected)
