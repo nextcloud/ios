@@ -68,7 +68,7 @@ final class NCImageCache: @unchecked Sendable {
     /// A cached preview of another size, to show while the one of size `ext` loads,
     /// for example right after the number of columns changes. Bigger sizes come first, as they stay sharp.
     func getImageCacheOfOtherSize(ocId: String, etag: String, ext: String) -> UIImage? {
-        let sizes = [NCGlobal.shared.previewExt256, NCGlobal.shared.previewExt512, NCGlobal.shared.previewExt1024]
+        let sizes = NCGlobal.shared.previewExtAll
         guard let index = sizes.firstIndex(of: ext) else {
             return nil
         }

@@ -93,7 +93,7 @@ extension NCCollectionViewCommon: UICollectionViewDataSource {
 
         // PREVIEW IMAGE
         //
-        let ext = self.global.getSizeExtension(column: self.numberOfColumns, viewWidth: self.collectionView.bounds.width)
+        let ext = self.previewExt
         let userId = metadata.userId
         let urlBase = metadata.urlBase
 

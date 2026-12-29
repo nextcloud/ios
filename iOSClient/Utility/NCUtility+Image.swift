@@ -192,11 +192,60 @@ extension NCUtility {
             }
         }
 
+        for small in global.previewSmallSizes {
+            let fileNamePath = utilityFileSystem.getDirectoryProviderStorageImageOcId(ocId, etag: etag, ext: small.ext, userId: userId, urlBase: urlBase)
+            let exists = utilityFileSystem.fileProviderStorageImageExists(ocId, etag: etag, ext: small.ext, userId: userId, urlBase: urlBase)
+            let imageSmall = exists ? nil : createImageSmall(image: image, shortSide: small.shortSide, fileNamePath: fileNamePath)
+
+            if ext == small.ext {
+                imageExt = imageSmall ?? UIImage(contentsOfFile: fileNamePath)
+            }
+        }
+
         return imageExt
     }
 
+    /// Writes a small preview of `image` to `fileNamePath` and returns it.
+    ///
+    /// The bigger previews fit inside a square, so the short side of a 4:3 photo at 256 px is only 192 px.
+    /// A small preview fills a square cell instead: its short side is `shortSide` pixels, so the cell does not
+    /// have to stretch it. The long side stops at twice that, so a panorama stays a small file.
+    private func createImageSmall(image: UIImage, shortSide: CGFloat, fileNamePath: String) -> UIImage? {
+        let width = image.size.width * image.scale
+        let height = image.size.height * image.scale
+        guard width > 0, height > 0 else {
+            return nil
+        }
+        let ratio = min(shortSide / min(width, height), shortSide * 2 / max(width, height))
+        let size = CGSize(width: (width * ratio).rounded(), height: (height * ratio).rounded())
+
+        guard let imageSmall = image.resizeImage(size: size, isAspectRation: false),
+              let data = imageSmall.jpegData(compressionQuality: 0.7) else {
+            return nil
+        }
+        // Atomic: two cells can ask for the same small preview at once.
+        try? data.write(to: URL(fileURLWithPath: fileNamePath), options: .atomic)
+
+        return imageSmall
+    }
+
+    /// Returns the stored preview of size `ext`, or nil when there is none.
+    ///
+    /// A small preview (`NCGlobal.previewSmallSizes`) that is missing is made from the 256 px one and stored:
+    /// previews downloaded before the small sizes existed get them here, without asking the server again.
     func getImage(ocId: String, etag: String, ext: String, userId: String, urlBase: String) -> UIImage? {
-        return UIImage(contentsOfFile: self.utilityFileSystem.getDirectoryProviderStorageImageOcId(ocId, etag: etag, ext: ext, userId: userId, urlBase: urlBase))
+        let fileNamePath = self.utilityFileSystem.getDirectoryProviderStorageImageOcId(ocId, etag: etag, ext: ext, userId: userId, urlBase: urlBase)
+
+        if let image = UIImage(contentsOfFile: fileNamePath) {
+            return image
+        }
+
+        guard let small = global.previewSmallSizes.first(where: { $0.ext == ext }),
+              let image256 = UIImage(contentsOfFile: self.utilityFileSystem.getDirectoryProviderStorageImageOcId(ocId, etag: etag, ext: global.previewExt256, userId: userId, urlBase: urlBase)) else {
+            return nil
+        }
+
+        return createImageSmall(image: image256, shortSide: small.shortSide, fileNamePath: fileNamePath)
     }
 
     func existsImage(ocId: String, etag: String, ext: String, userId: String, urlBase: String) -> Bool {
