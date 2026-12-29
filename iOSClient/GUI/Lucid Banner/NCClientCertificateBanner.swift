@@ -128,7 +128,13 @@ final class NCClientCertificateBanner {
                 }
             }
             .task {
-                await self.recheck(account: account, windowScene: windowScene)
+                // Checks the account while the banner is up, so it goes away once the server accepts the account again.
+                while (try? await Task.sleep(for: .seconds(15))) != nil {
+                    // Its own task, so dismissing the banner on success doesn't cancel the services NCService runs next.
+                    await Task {
+                        await NCService().startRequestServicesServer(account: account, controller: controller)
+                    }.value
+                }
             }
         }
 
@@ -231,29 +237,6 @@ final class NCClientCertificateBanner {
         dismiss(windowScene: windowScene)
 
         scenes[ObjectIdentifier(windowScene)] = nil
-    }
-
-    /// Checks the account while the banner is up, so it goes away once the server accepts the account again.
-    private func recheck(account: String, windowScene: UIWindowScene) async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(15))
-
-            guard !Task.isCancelled,
-                  isShown(windowScene: windowScene) else {
-                return
-            }
-
-            guard windowScene.activationState == .foregroundActive,
-                  let controller = SceneManager.shared.getController(scene: windowScene),
-                  controller.account == account else {
-                continue
-            }
-
-            // Its own task, so dismissing the banner on success doesn't cancel the services NCService runs next.
-            await Task {
-                await NCService().startRequestServicesServer(account: account, controller: controller)
-            }.value
-        }
     }
 
     /// Switch account, or Add account when there is no other one, and Remove account.
