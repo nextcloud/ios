@@ -48,7 +48,8 @@ class NCPhotoCell: UICollectionViewCell, UIGestureRecognizerDelegate, NCCellMain
     func selected(_ status: Bool, isEditMode: Bool, color: UIColor) {
         imageVisualEffect.alpha = status ? 1 : 0
         imageSelect.alpha = status ? 1 : 0
-        imageSelect.image = NCImageCache.shared.getImageCheckedYes(color: color)
+        // Building the symbol image is costly: only when it shows.
+        imageSelect.image = status ? NCImageCache.shared.getImageCheckedYes(color: color) : nil
     }
 
     func setAccessibility(label: String, value: String) {
@@ -68,15 +69,42 @@ extension NCCollectionViewCommon {
         if let image = imageCache.getImageCache(ocId: metadata.ocId, etag: metadata.etag, ext: ext) {
             cell.previewImg?.image = image
             cell.previewImg?.contentMode = .scaleAspectFill
-        } else if let image = utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: ext, userId: metadata.userId, urlBase: metadata.urlBase) {
-            imageCache.addImageCache(ocId: metadata.ocId, etag: metadata.etag, image: image, ext: ext)
-            cell.previewImg?.image = image
         } else {
-            cell.previewImg?.contentMode = .scaleAspectFit
-            if metadata.iconName.isEmpty {
-                cell.previewImg?.image = imageCache.getImageFile()
-            } else {
-                cell.previewImg?.image = utility.loadImage(named: metadata.iconName, useTypeIconFile: true, account: metadata.account)
+            // Read and decode the preview off the main thread: many cells appear at once when the number
+            // of columns changes. Until it loads, show a cached preview of another size if there is one.
+            let fallbackImage = imageCache.getImageCacheOfOtherSize(ocId: metadata.ocId, etag: metadata.etag, ext: ext)
+            cell.previewImg?.image = fallbackImage
+            cell.previewImg?.contentMode = .scaleAspectFill
+
+            let ocId = metadata.ocId
+            let etag = metadata.etag
+            let userId = metadata.userId
+            let urlBase = metadata.urlBase
+            let iconName = metadata.iconName
+            let account = metadata.account
+
+            Task { [weak self, weak cell] in
+                let image = await Task.detached(priority: .userInitiated) {
+                    let image = NCUtility().getImage(ocId: ocId, etag: etag, ext: ext, userId: userId, urlBase: urlBase)
+                    return image?.preparingForDisplay() ?? image
+                }.value
+
+                guard let self, let cell, cell.metadata?.ocId == ocId else {
+                    return
+                }
+
+                if let image {
+                    self.imageCache.addImageCache(ocId: ocId, etag: etag, image: image, ext: ext)
+                    cell.previewImg?.image = image
+                    cell.previewImg?.contentMode = .scaleAspectFill
+                } else if fallbackImage == nil {
+                    cell.previewImg?.contentMode = .scaleAspectFit
+                    if iconName.isEmpty {
+                        cell.previewImg?.image = self.imageCache.getImageFile()
+                    } else {
+                        cell.previewImg?.image = self.utility.loadImage(named: iconName, useTypeIconFile: true, account: account)
+                    }
+                }
             }
         }
 

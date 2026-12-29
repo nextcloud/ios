@@ -120,6 +120,7 @@ final class NCMediaViewerModel: ObservableObject {
     @Published private(set) var revision: Int = 0
     @Published private(set) var thumbnailReloadRevision: Int = 0
     @Published private(set) var isChromeHidden = false
+    private var restoresChromeOnManualPageChange = false
     @Published private(set) var autoPlayTargetIndex: Int?
 
     let playbackOptions = NCMediaPlaybackOptions()
@@ -384,6 +385,7 @@ final class NCMediaViewerModel: ObservableObject {
         // Even selecting the current page supersedes an older pending request.
         let selectionID = UUID()
         previewSelectionID = selectionID
+        restoreChromeAfterAutoAdvanceIfNeeded()
         guard selectedIndex != index else {
             finishPageTransition(at: index)
             return
@@ -536,8 +538,8 @@ final class NCMediaViewerModel: ObservableObject {
         Task { await loader.cancelAllDownloads() }
     }
 
-    func downloadVideoForPlayback(_ metadata: NCMediaViewerItem) async throws -> URL {
-        try await loader.downloadMedia(for: metadata, onDownloadStarted: nil)
+    func downloadVideoForPlayback(_ metadata: NCMediaViewerItem, onProgress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        try await loader.downloadMedia(for: metadata, onDownloadStarted: nil, onProgress: onProgress)
     }
 
     @discardableResult
@@ -589,7 +591,26 @@ final class NCMediaViewerModel: ObservableObject {
     }
 
     func toggleChromeVisibility() {
+        restoresChromeOnManualPageChange = false
         isChromeHidden.toggle()
+    }
+
+    /// Auto-advance hides the chrome on its own, to stay immersive between two videos.
+    /// The person did not ask for it, so the next manual page change gives the chrome back.
+    func hideChromeForAutoAdvance() {
+        if !isChromeHidden {
+            restoresChromeOnManualPageChange = true
+        }
+        setChromeHidden(true)
+    }
+
+    func restoreChromeAfterAutoAdvanceIfNeeded() {
+        guard restoresChromeOnManualPageChange else {
+            return
+        }
+
+        restoresChromeOnManualPageChange = false
+        setChromeHidden(false)
     }
 
     func setChromeHidden(_ isHidden: Bool) {
@@ -754,7 +775,7 @@ final class NCMediaViewerModel: ObservableObject {
         }
 
         do {
-            let downloadedURL = try await loader.downloadMedia(for: metadata, onDownloadStarted: nil)
+            let downloadedURL = try await loader.downloadMedia(for: metadata, onDownloadStarted: nil, onProgress: nil)
             viewerDownloadedOcIds.insert(ocId)
 
             guard !Task.isCancelled else {

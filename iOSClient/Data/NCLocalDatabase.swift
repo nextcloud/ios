@@ -48,15 +48,6 @@ final class NCLocalDatabase: @unchecked Sendable {
         }
     }
 
-    /// Clears both GRDB tables while preserving their schema and migrations.
-    func clearDBCache() async throws {
-        let databasePool = try databasePool()
-        try await databasePool.write { database in
-            _ = try NCPhotoLibraryAsset.deleteAll(database)
-            _ = try NCAutoUploadResource.deleteAll(database)
-        }
-    }
-
 #if DEBUG
     /// Creates a consistent database snapshot that can be inspected with a desktop SQLite browser.
     func exportDebugDatabase() throws -> URL {

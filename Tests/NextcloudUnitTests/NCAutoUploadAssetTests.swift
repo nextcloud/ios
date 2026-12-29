@@ -307,7 +307,7 @@ struct NCAutoUploadAssetTests {
         let database = try NCLocalDatabase(databaseURL: url)
         #expect(try await database.uploadedPhotoLibraryAssets(account: account) == [photo])
         _ = try await database.recordAutoUploadResources([resource(), resource(video: true)])
-        try await database.clearDBCache()
+        try await database.clearDatabase(account: account)
         #expect(try await history(database).isEmpty)
         #expect(try await database.uploadedPhotoLibraryAssets(account: account).isEmpty)
     }

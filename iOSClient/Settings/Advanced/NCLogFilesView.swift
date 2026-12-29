@@ -59,6 +59,7 @@ struct NCLogFilesView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .disabled(NCBrandOptions.shared.disable_quicklook)
 
                             ShareLink(item: logFile) {
                                 Image(systemName: "square.and.arrow.up")

@@ -26,7 +26,21 @@ class NCMainTabBarController: UITabBarController {
     var documentPickerViewController: NCDocumentPickerViewController?
     let navigationCollectionViewCommon = ThreadSafeArray<NavigationCollectionViewCommon>()
     let sidebarOpeningGesture = UIPanGestureRecognizer()
+    /// More than one finger touched the screen in the current touch sequence, as in a pinch:
+    /// a finger that reaches the leading edge then must not open the sidebar.
+    var sidebarOpeningGestureSawMultitouch = false
     var sidebarHostingController: UIHostingController<NCSidebarView>?
+    /// Reveals the sidebar opened from the narrow column, from the column's width to its own.
+    var sidebarRevealMask: UIView?
+    /// The edge line of the sidebar opened from the narrow column, beside its moving edge.
+    var sidebarRevealEdgeView: UIView?
+    /// Dims the content beside the sidebar opened from the column, right up to its moving edge.
+    var sidebarRevealDimmingView: UIView?
+    /// Narrow column of sidebar icons kept beside the content when there is room for it.
+    var sidebarRailView: UIView?
+    var sidebarRailController: UIHostingController<NCSidebarView>?
+    /// The full sidebar kept open beside the content, when the column is expanded.
+    var sidebarDockedController: UIHostingController<NCSidebarView>?
     private var filesNavigationController: NCFilesNavigationController?
     private var previousIndex: Int?
     private var checkUserDelaultErrorInProgress: Bool = false
@@ -37,6 +51,7 @@ class NCMainTabBarController: UITabBarController {
         didSet {
             NotificationCenter.default.post(name: NCSidebarView.selectionChanged, object: self)
             updateTabBarMinimizeBehavior()
+            updateSidebarRail()
         }
     }
 
@@ -65,6 +80,10 @@ class NCMainTabBarController: UITabBarController {
         configureTabBarAppearance()
         configureSidebarGesture()
         updateTabBarMinimizeBehavior()
+        updateSidebarRail()
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self]) { (self: Self, _) in
+            self.updateSidebarRail()
+        }
 
         NotificationCenter.default.addObserver(forName: NSNotification.Name(rawValue: self.global.notificationCenterChangeTheming), object: nil, queue: .main) { [weak self] notification in
             if let userInfo = notification.userInfo as? NSDictionary,
@@ -97,9 +116,24 @@ class NCMainTabBarController: UITabBarController {
         }
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutSidebarRail()
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        // The expanded sidebar stays beside the content only where it fits.
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.updateSidebarRail()
+        }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         previousIndex = selectedIndex
+        // Brings back the expanded sidebar, which needs the screen's size.
+        updateSidebarRail()
 
         if NCBrandOptions.shared.enforce_passcode_lock && NCPreferences().passcode.isEmptyOrNil {
             NCPasscodeView.present(from: self, mode: .create) { result in
@@ -125,10 +159,13 @@ class NCMainTabBarController: UITabBarController {
     /// The behavior belongs to the whole tab bar controller, not to one tab,
     /// so it is switched on only while Media or Albums is selected. The other tabs are
     /// used for navigation and keep the system default (`.automatic`), as before.
+    ///
+    /// Not beside the sidebar column (iPad, iPhone Duo opened flat): the collapsed
+    /// button sits at the leading edge, where the column would cover it.
     func updateTabBarMinimizeBehavior() {
         guard #available(iOS 26.0, *) else { return }
         let isPhotoGrid = selectedViewController is NCMediaNavigationController || selectedViewController is NCAlbumsNavigationController
-        let behavior: UITabBarController.MinimizeBehavior = isPhotoGrid ? .onScrollDown : .automatic
+        let behavior: UITabBarController.MinimizeBehavior = isPhotoGrid && !showsSidebarRail ? .onScrollDown : .automatic
         if tabBarMinimizeBehavior != behavior {
             tabBarMinimizeBehavior = behavior
         }

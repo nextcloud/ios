@@ -355,9 +355,12 @@ class NCNotification: UITableViewController, NCNotificationCellDelegate {
             newNotifications.append(notification)
         }
 
-        self.notifications = newNotifications
-        self.refreshControl?.endRefreshing()
-        self.tableView.reloadData()
+        // A reload reuses the cells, so a "…" menu the user has open would jump to another notification.
+        NCMenuPresentationMonitor.shared.performWhenNoMenuVisible(for: self) { [weak self] in
+            self?.notifications = newNotifications
+            self?.refreshControl?.endRefreshing()
+            self?.tableView.reloadData()
+        }
     }
 }
 
@@ -373,7 +376,7 @@ class NCNotificationCell: UITableViewCell {
     @IBOutlet weak var remove: UIButton!
     @IBOutlet weak var primary: UIButton!
     @IBOutlet weak var secondary: UIButton!
-    @IBOutlet weak var more: UIButton!
+    @IBOutlet weak var more: NCMenuButton!
     @IBOutlet weak var avatarLeadingMargin: NSLayoutConstraint!
     @IBOutlet weak var primaryWidth: NSLayoutConstraint!
     @IBOutlet weak var secondaryWidth: NSLayoutConstraint!

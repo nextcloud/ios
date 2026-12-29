@@ -16,6 +16,7 @@ struct NCShareRecentFoldersStore {
     private let limit = 3
     private let defaults: UserDefaults
     private let keyPrefix = "share.recentFolders.v1."
+    private let favoritesOnlyKeyPrefix = "share.favoritesOnly.v1."
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -37,6 +38,16 @@ struct NCShareRecentFoldersStore {
 
     func remove(serverUrl: String, account: String) {
         save(folders(account: account).filter { $0.serverUrl != serverUrl }, account: account)
+    }
+
+    /// Whether the folder list shows only favorite folders instead of the tree.
+    func showsFavorites(account: String) -> Bool {
+        defaults.bool(forKey: favoritesOnlyKeyPrefix + account)
+    }
+
+    func setShowsFavorites(_ shows: Bool, account: String) {
+        guard !account.isEmpty else { return }
+        defaults.set(shows, forKey: favoritesOnlyKeyPrefix + account)
     }
 
     private func save(_ items: [Item], account: String) {

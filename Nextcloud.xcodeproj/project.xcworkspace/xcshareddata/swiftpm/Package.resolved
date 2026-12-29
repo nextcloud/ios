@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/firebase/firebase-ios-sdk",
       "state" : {
-        "revision" : "efad2b784dfae43404dc1fcfdf272981b235e71f",
-        "version" : "13.2.0"
+        "revision" : "5ecd830ad336a187db05d245ac33297ba863942a",
+        "version" : "13.3.0"
       }
     },
     {
@@ -205,7 +205,7 @@
       "location" : "https://github.com/nextcloud/NextcloudKit",
       "state" : {
         "branch" : "main",
-        "revision" : "7e0ff25fd744a6781c8668d50eef06af436fbf98"
+        "revision" : "d2e5fa7ac38108d1811ba010cd8d94e9f49ab129"
       }
     },
     {
@@ -213,8 +213,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/krzyzanowskim/OpenSSL-Package",
       "state" : {
-        "revision" : "4ac3f9a68731cb3cf736a591814bad9a7a2008c8",
-        "version" : "3.6.5000"
+        "revision" : "173c1571c0fc950f2e28ea69c7523073f28aace1",
+        "version" : "4.1.1000"
       }
     },
     {
@@ -222,8 +222,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/exyte/PopupView.git",
       "state" : {
-        "revision" : "38fe3de1d9b455a77dd119794e2fa22bdea3ba7f",
-        "version" : "5.0.9"
+        "revision" : "59e78e1a15f9cb00e325e4dd9df654a480d21b44",
+        "version" : "5.0.11"
       }
     },
     {
@@ -258,8 +258,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections.git",
       "state" : {
-        "revision" : "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
-        "version" : "1.7.7"
+        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
+        "version" : "1.7.8"
       }
     },
     {
@@ -312,8 +312,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tilltue/TLPhotoPicker",
       "state" : {
-        "revision" : "12c5e6dd8c2c091555c3ad0e3775835201f88162",
-        "version" : "2.2.2"
+        "revision" : "a9d5855aa663dc0c1938d9f9f481573e11e3c5e7",
+        "version" : "2.2.3"
       }
     },
     {

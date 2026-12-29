@@ -58,7 +58,7 @@ struct NCMediaAdaptiveLayoutViewTests {
         #expect(ncViewerAdaptiveControlsColorScheme(for: .white, inherited: inherited) == .light)
     }
 
-    @Test("Normal and adaptive media share the standard appearance and tap behavior", arguments: [false, true])
+    @Test("Media keeps the standard background and the adaptive panel has the color of its controls", arguments: [false, true])
     func normalBackgroundPreservesAppearanceAndChrome(isChromeHidden: Bool) {
         let style = ncViewerBackgroundStyle(for: nil, isChromeHidden: isChromeHidden)
         let panelStyle = ncViewerAdaptivePanelBackgroundStyle(contentStyle: style)
@@ -66,7 +66,10 @@ struct NCMediaAdaptiveLayoutViewTests {
             let traits = UITraitCollection(userInterfaceStyle: appearance)
             let expected = (isChromeHidden ? UIColor.black : UIColor.systemBackground).resolvedColor(with: traits)
             #expect(UIColor.ncViewerBackground(style).resolvedColor(with: traits).isEqual(expected))
-            #expect(UIColor.ncViewerBackground(panelStyle).resolvedColor(with: traits).isEqual(expected))
+            let panel = UIColor.ncViewerBackground(panelStyle).resolvedColor(with: traits)
+            #expect(panel.isEqual(UIColor.ncViewerAdaptiveControlBackground.resolvedColor(with: traits)))
+            // The relief of the controls needs a surface that can be both lightened and darkened.
+            #expect(!panel.isEqual(UIColor.black) && !panel.isEqual(UIColor.white))
         }
     }
 
@@ -76,7 +79,7 @@ struct NCMediaAdaptiveLayoutViewTests {
         metadata.ocId = "video-footer"
         metadata.classFile = NKTypeClassFile.video.rawValue
         let model = NCMediaViewerModel(
-            currentMetadata: metadata, ocIds: [metadata.ocId],
+            currentMetadata: metadata, ocIds: [metadata.ocId, "video-footer-next"],
             account: "", loader: NCMediaViewerLoader()
         )
         let controls = NCVideoAdaptiveControlsView(state: NCVideoControlsState())
@@ -91,6 +94,7 @@ struct NCMediaAdaptiveLayoutViewTests {
         ])
         controls.configurePaging(model: model, onSelectPage: { _ in })
         let host = try #require(controls.pagingFooterView.subviews.first)
+        let spacing = NCMediaAdaptiveControlsLayout.spacing
         for height in [CGFloat(330), 500] {
             container.frame.size.height = height
             container.setNeedsLayout()
@@ -98,11 +102,11 @@ struct NCMediaAdaptiveLayoutViewTests {
             #expect(controls.bounds.size == CGSize(width: 430, height: height))
             let thumbnailHeight = NCMediaViewerThumbnail.preferredHeight(isRegularWidth: controls.traitCollection.horizontalSizeClass == .regular)
             let middleHeight = max(
-                0, height - NCMediaAdaptiveActionsView.preferredHeight - thumbnailHeight - 20 - NCMediaAdaptiveControlsLayout.thumbnailBottomInset
+                0, height - NCMediaAdaptiveActionsView.preferredHeight - thumbnailHeight - spacing * 4 - NCMediaAdaptiveControlsLayout.thumbnailBottomInset
             )
-            let navigationHeight = min(max(0, middleHeight - 5), NCMediaAdaptiveControlsLayout.actionsHeight)
+            let navigationHeight = min(max(0, middleHeight - spacing), NCMediaAdaptiveControlsLayout.actionsHeight)
             #expect(controls.pagingFooterView.frame.maxY == height)
-            #expect(controls.pagingFooterView.frame.height == navigationHeight + thumbnailHeight + 15 + NCMediaAdaptiveControlsLayout.thumbnailBottomInset)
+            #expect(controls.pagingFooterView.frame.height == navigationHeight + thumbnailHeight + spacing * 3 + NCMediaAdaptiveControlsLayout.thumbnailBottomInset)
             #expect(controls.pagingFooterView.subviews.first === host)
             #expect(controls.bottomControlsView.frame.maxY <= controls.pagingFooterView.frame.minY)
         }
@@ -110,6 +114,63 @@ struct NCMediaAdaptiveLayoutViewTests {
         container.layoutIfNeeded()
         #expect(controls.pagingFooterView.subviews.isEmpty)
         #expect(controls.pagingFooterView.frame == .zero)
+    }
+
+    @Test("Chrome hidden by auto-advance comes back on a manual page change, chrome hidden by the person stays")
+    func autoAdvanceChromeIsRestored() {
+        let metadata = tableMetadata()
+        metadata.ocId = "chrome-video"
+        let model = NCMediaViewerModel(
+            currentMetadata: metadata, ocIds: [metadata.ocId, "chrome-next"],
+            account: "", loader: NCMediaViewerLoader()
+        )
+
+        model.hideChromeForAutoAdvance()
+        #expect(model.isChromeHidden)
+        model.restoreChromeAfterAutoAdvanceIfNeeded()
+        #expect(!model.isChromeHidden)
+
+        // Hidden by a tap: auto-advance keeps it hidden and a manual page change does not show it.
+        model.toggleChromeVisibility()
+        model.hideChromeForAutoAdvance()
+        model.restoreChromeAfterAutoAdvanceIfNeeded()
+        #expect(model.isChromeHidden)
+
+        // A tap after auto-advance is the person's choice from then on.
+        model.toggleChromeVisibility()
+        model.hideChromeForAutoAdvance()
+        model.toggleChromeVisibility()
+        model.toggleChromeVisibility()
+        model.restoreChromeAfterAutoAdvanceIfNeeded()
+        #expect(model.isChromeHidden)
+    }
+
+    @Test("A single video has no paging footer and its controls take the room")
+    func singleVideoHidesPagingFooter() {
+        let metadata = tableMetadata()
+        metadata.ocId = "single-video"
+        metadata.classFile = NKTypeClassFile.video.rawValue
+        let model = NCMediaViewerModel(
+            currentMetadata: metadata, ocIds: [metadata.ocId],
+            account: "", loader: NCMediaViewerLoader()
+        )
+        let controls = NCVideoAdaptiveControlsView(state: NCVideoControlsState())
+        let container = UIView(frame: CGRect(x: 0, y: 0, width: 430, height: 500))
+        container.addSubview(controls)
+        NSLayoutConstraint.activate([
+            controls.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            controls.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            controls.topAnchor.constraint(equalTo: container.topAnchor),
+            controls.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
+        controls.configurePaging(model: model, onSelectPage: { _ in })
+        container.layoutIfNeeded()
+
+        #expect(!NCMediaAdaptiveControlsLayout.showsPaging(numberOfPages: 1))
+        #expect(NCMediaAdaptiveControlsLayout.showsPaging(numberOfPages: 2))
+        #expect(controls.pagingFooterView.isHidden)
+        #expect(controls.pagingFooterView.frame == .zero)
+        #expect(controls.bottomControlsView.frame.maxY == 500 - NCMediaAdaptiveControlsLayout.spacing - NCMediaAdaptiveControlsLayout.thumbnailBottomInset)
     }
 
     @Test("Adaptive controls share playback state without adding a navigation bar")
@@ -165,7 +226,6 @@ struct NCMediaAdaptiveLayoutViewTests {
             isPlayEnabled: true,
             isLoading: false,
             isLaunchingPlayback: false,
-            statusMessage: nil,
             onCancel: nil,
             onPlay: { played.append("old") }
         )
@@ -173,7 +233,7 @@ struct NCMediaAdaptiveLayoutViewTests {
             isPlayEnabled: false,
             isLoading: true,
             isLaunchingPlayback: false,
-            statusMessage: "Downloading",
+            downloadProgress: 0.5,
             onCancel: { cancelled = true },
             onPlay: { played.append("current") }
         )
@@ -186,7 +246,7 @@ struct NCMediaAdaptiveLayoutViewTests {
         let controls = try #require(state.videoCoverControls(for: "selected"))
         #expect(controls.isLoading)
         #expect(!controls.isPlayEnabled)
-        #expect(controls.statusMessage == "Downloading")
+        #expect(controls.downloadProgress == 0.5)
         controls.onPlay()
         controls.onCancel?()
         #expect(played == ["current"])
@@ -407,7 +467,7 @@ struct NCMediaAdaptiveLayoutViewTests {
         let separator = try #require(view.subviews.last)
         #expect(separator !== adaptiveControlsView)
         #expect(separator.frame.midY == fold.midY)
-        #expect(!separator.isHidden)
+        #expect(separator.isHidden == !ncViewerShowsFoldSeparator)
         #expect(!separator.isUserInteractionEnabled)
 
         view.updateLayout(divisionFrames: [fold])

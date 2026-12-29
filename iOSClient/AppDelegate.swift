@@ -88,14 +88,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             self.notificationSettings = settings
         }
-        application.registerForRemoteNotifications()
+        if !NCBrandOptions.shared.disable_push_notification {
+            application.registerForRemoteNotifications()
+        }
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in }
 
 #if !targetEnvironment(simulator)
         let review = NCStoreReview()
         review.incrementAppRuns()
-        review.showStoreReview()
+        if !NCBrandOptions.shared.disable_store_review {
+            review.showStoreReview()
+        }
 #endif
 
         BGTaskScheduler.shared.register(forTaskWithIdentifier: global.refreshTask, using: backgroundQueue) { task in
@@ -301,7 +305,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     func resetApplication() {
         let utilityFileSystem = NCUtilityFileSystem()
 
-        NCNetworking.shared.cancelAllTask()
+        // The process exits right after the reset, so the cancellation is not awaited.
+        Task {
+            await NCNetworking.shared.cancelAllTask()
+        }
 
         URLCache.shared.removeAllCachedResponses()
 

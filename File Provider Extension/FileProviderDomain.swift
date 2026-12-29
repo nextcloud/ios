@@ -27,11 +27,6 @@ class FileProviderDomain: NSObject {
     }
 
     /// Registers the File Provider domain of an account, or updates its display name.
-    ///
-    /// Reads the account from the database and calls
-    /// `ensureDomainRegistered(userId:user:alias:displayName:email:urlBase:)` with its values.
-    ///
-    /// - Parameter account: The account identifier.
     func ensureDomainRegistered(account: String) async throws {
         guard let tblAccount = await NCManageDatabase.shared.getTableAccountAsync(account: account) else {
             return

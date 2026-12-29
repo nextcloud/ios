@@ -82,6 +82,7 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
     @Published var hiddenSave = true
     @Published var useAutoUploadFolder = false
     @Published var useAutoUploadSubFolder = false
+    @Published var existingFilePolicy: NCUploadExistingFilePolicy = .ask
     @Published var showHUD = false
     @Published var uploadInProgress = false
     @Published var controller: NCMainTabBarController?
@@ -114,6 +115,7 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
 
         self.useAutoUploadFolder = keychain.getUploadUseAutoUploadFolder(account: session.account)
         self.useAutoUploadSubFolder = keychain.getUploadUseAutoUploadSubFolder(account: session.account)
+        self.existingFilePolicy = NCUploadExistingFilePolicy(rawValue: keychain.getUploadExistingFilePolicy(account: session.account)) ?? .ask
 
         for asset in self.assets {
             var uti: String?
@@ -147,10 +149,12 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
         self.tempAssets = tempAssets
         self.serverUrl = serverUrl
         self.controller = controller
-        self.saveToCameraRoll = NCPreferences().saveCameraMediaToCameraRoll
+        // A preference saved before the option was turned on must not apply.
+        self.saveToCameraRoll = !NCBrandOptions.shared.disable_save_to_photo_library && NCPreferences().saveCameraMediaToCameraRoll
 
         self.useAutoUploadFolder = keychain.getUploadUseAutoUploadFolder(account: session.account)
         self.useAutoUploadSubFolder = keychain.getUploadUseAutoUploadSubFolder(account: session.account)
+        self.existingFilePolicy = NCUploadExistingFilePolicy(rawValue: keychain.getUploadExistingFilePolicy(account: session.account)) ?? .ask
 
         self.previewStore = tempAssets.map { url in
             PreviewStore(
@@ -240,6 +244,42 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
         keychain.setUploadUseAutoUploadSubFolder(account: session.account, value: useAutoUploadSubFolder)
     }
 
+    func updateExistingFilePolicy() {
+        keychain.setUploadExistingFilePolicy(account: session.account, value: existingFilePolicy.rawValue)
+    }
+
+    /// Applies the saved answer for files that already exist in the destination.
+    ///
+    /// - Returns: `false` when there is no saved answer and the conflict dialog has to be shown.
+    func resolveConflicts(metadatasNOConflict: [tableMetadata], metadatasUploadInConflict: [tableMetadata]) -> Bool {
+        guard !existingFilePolicy.needsConfirmation(conflicts: metadatasUploadInConflict.count) else {
+            return false
+        }
+        var metadatas = metadatasNOConflict
+
+        if existingFilePolicy == .keepBoth {
+            for metadata in metadatasUploadInConflict {
+                NCCreateFormUploadConflict.renameToKeepBoth(metadata)
+                metadatas.append(metadata)
+            }
+        } else if !metadatasUploadInConflict.isEmpty {
+            // Skipping is silent by design, so say what happened: otherwise the screen just closes.
+            let text = String(format: NSLocalizedString("_upload_existing_files_skipped_", comment: ""), metadatas.count, metadatasUploadInConflict.count)
+            let controller = self.controller
+            Task { @MainActor in
+                await showInfoBanner(windowScene: SceneManager.shared.getWindowScene(controller: controller), text: text)
+            }
+        }
+
+        if metadatas.isEmpty {
+            showHUD = false
+            dismissView = true
+        } else {
+            dismissCreateFormUploadConflict(metadatas: metadatas)
+        }
+        return true
+    }
+
     func getTextServerUrl() -> String {
         if let directory = database.getTableDirectory(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", session.account, serverUrl)), let metadata = database.getMetadataFromOcId(directory.ocId) {
             return (metadata.fileNameView)
@@ -265,6 +305,26 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
             let autoUploadServerUrlBase = database.getAccountAutoUploadServerUrlBase(session: self.session)
             let baseServerUrl = useAutoUploadFolder ? autoUploadServerUrlBase : self.serverUrl
             let isInDirectoryE2EE = NCUtilityFileSystem().isDirectoryE2EE(serverUrl: baseServerUrl, urlBase: session.urlBase, userId: session.userId, account: session.account)
+
+            // The conflict check below reads the local database: refresh the destination folders first,
+            // so that it sees what is on the server now. On an error the local data is used, as before.
+            // End-to-end encrypted folders are left out: their names on the server are encrypted.
+            if !isInDirectoryE2EE {
+                var serverUrls = Set(assets.compactMap { $0.phAsset }.map { asset in
+                    Self.manualUploadServerUrl(
+                        baseServerUrl: baseServerUrl,
+                        useAutoUploadFolder: useAutoUploadFolder,
+                        useAutoUploadSubFolder: useAutoUploadSubFolder,
+                        granularityPath: utilityFileSystem.createGranularityPath(asset: asset, serverUrlBase: autoUploadServerUrlBase)
+                    )
+                })
+                if previewStore.contains(where: { $0.tempURL != nil }) {
+                    serverUrls.insert(baseServerUrl)
+                }
+                for serverUrl in serverUrls {
+                    _ = await NCNetworking.shared.readFolderAsync(serverUrl: serverUrl, account: session.account)
+                }
+            }
 
             for tlAsset in assets {
 
@@ -334,7 +394,10 @@ class NCUploadAssetsModel: ObservableObject, NCCreateFormUploadConflictDelegate 
                         metadata.isExtractFile = true
                         metadata.size = utilityFileSystem.getFileSize(filePath: fileNamePath)
                         metadata.creationDate = asset.creationDate as? NSDate ?? (Date() as NSDate)
-                        metadata.date = asset.modificationDate as? NSDate ?? (Date() as NSDate)
+                        // The Media timeline sorts by capture date: start from the asset's until the server sends its own.
+                        metadata.datePhotosOriginal = metadata.creationDate
+                        // Also the modification date: Photos moves the asset's own on every edit of its metadata.
+                        metadata.date = metadata.creationDate
                     } catch {}
                 }
 

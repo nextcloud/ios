@@ -245,7 +245,10 @@ final class NCCameraRoll: CameraRollExtractor {
 
         // Populate metadata with extracted file info
         metadata.creationDate = (asset.creationDate ?? Date()) as NSDate
-        metadata.date = (asset.modificationDate ?? Date()) as NSDate
+        // The Media timeline sorts by capture date: start from the asset's until the server sends its own.
+        metadata.datePhotosOriginal = metadata.creationDate
+        // Also the modification date: Photos moves the asset's own on every edit of its metadata.
+        metadata.date = metadata.creationDate
         metadata.size = self.utilityFileSystem.getFileSize(filePath: filePath)
 
         // Optionally update metadata for upload and persist it

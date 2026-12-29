@@ -26,36 +26,58 @@ struct AlbumsGridView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(NSLocalizedString("_albums_list_own_albums_heading_", comment: ""))
-                        .font(.system(size: 21, weight: .bold))
+                    let ownAlbums = albums.filter { $0.collection == .albums }
+                    let sharedAlbums = albums.filter(\.isShared)
+                    // Places have their own screen, titled "Places": no heading.
+                    let places = albums.filter { $0.collection == .places }
 
-                    LazyVGrid(columns: columns(count: columnCount), spacing: 20) {
-                        ForEach(albums, id: \.id) { album in
-                            Button {
-                                onAlbumClicked(album)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    AlbumGridItemView(album: album)
+                    if !ownAlbums.isEmpty {
+                        section(NSLocalizedString("_albums_list_own_albums_heading_", comment: ""), albums: ownAlbums, columnCount: columnCount)
+                    }
+                    if !sharedAlbums.isEmpty {
+                        section(NSLocalizedString("_albums_list_shared_albums_heading_", comment: ""), albums: sharedAlbums, columnCount: columnCount)
+                            .padding(.top, ownAlbums.isEmpty ? 0 : 16)
+                    }
+                    if !places.isEmpty {
+                        section(nil, albums: places, columnCount: columnCount)
+                    }
+                }
+                .padding()
+            }
+        }
+    }
 
-                                    Text(album.name)
-                                        .font(.system(size: 15, weight: .medium))
-                                        .foregroundColor(.primary)
-                                        .lineLimit(1)
+    private func section(_ title: String?, albums: [Album], columnCount: Int) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let title {
+                Text(title)
+                    .font(.system(size: 21, weight: .bold))
+            }
 
-                                    if let subtitle = makeSubtitle(for: album), !subtitle.isEmpty {
-                                        Text(subtitle)
-                                            .font(.system(size: 13))
-                                            .foregroundColor(Color(UIColor.systemGray))
-                                            .lineLimit(2, reservesSpace: true)
-                                            .multilineTextAlignment(.leading)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                }
+            LazyVGrid(columns: columns(count: columnCount), spacing: 20) {
+                ForEach(albums, id: \.id) { album in
+                    Button {
+                        onAlbumClicked(album)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            AlbumGridItemView(album: album)
+
+                            Text(album.displayName)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+
+                            if let subtitle = makeSubtitle(for: album), !subtitle.isEmpty {
+                                Text(subtitle)
+                                    .font(.system(size: 13))
+                                    .foregroundColor(Color(UIColor.systemGray))
+                                    .lineLimit(2, reservesSpace: true)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
                 }
-                .padding()
             }
         }
     }
@@ -89,40 +111,9 @@ struct AlbumsGridView: View {
                 count
             )
         )
+        if album.isShared, let owner = album.collaboratorList.first {
+            parts.append(String.localizedStringWithFormat(NSLocalizedString("_albums_shared_by_", comment: ""), owner.label))
+        }
         return parts.joined(separator: " · ")
     }
 }
-
-// #if DEBUG
-// #Preview {
-//    AlbumsGridView(
-//        albums: [
-//            Album(
-//                href: "/Geburtstagsalbum",
-//                lastPhotoId: "birthday",
-//                itemCount: 16,
-//                location: "Berlin",
-//                dateRange: "Feb 2022",
-//                collaborators: "Anna, John"
-//            ),
-//            Album(
-//                href: "/Urlaub",
-//                lastPhotoId: "mountain",
-//                itemCount: 42,
-//                location: "Alps",
-//                dateRange: nil,
-//                collaborators: nil
-//            ),
-//            Album(
-//                href: "/Office Party",
-//                lastPhotoId: "-1",
-//                itemCount: 0,
-//                location: nil,
-//                dateRange: "Dec 2023",
-//                collaborators: nil
-//            )
-//        ],
-//        onAlbumClicked: { _ in}
-//    )
-// }
-// #endif

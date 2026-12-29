@@ -155,6 +155,7 @@ struct NCImageViewerContentView: View {
                 failedMessage = nil
                 isShowingFullImage = false
                 currentImage = previewImage
+                NotificationCenter.default.post(name: .ncMediaViewerImageShown, object: expectedIdentifier)
 
                 await Task.yield()
             }
@@ -196,6 +197,7 @@ struct NCImageViewerContentView: View {
             failedMessage = nil
             isShowingFullImage = true
             currentImage = fullImage
+            NotificationCenter.default.post(name: .ncMediaViewerImageShown, object: expectedIdentifier)
             return
         }
 

@@ -94,14 +94,25 @@ extension NCCollectionViewCommon: UICollectionViewDataSource {
         // PREVIEW IMAGE
         //
         let ext = self.global.getSizeExtension(column: self.numberOfColumns, viewWidth: self.collectionView.bounds.width)
-        let imageExists = self.utilityFileSystem.fileProviderStorageImageExists(ocId, etag: metadata.etag, userId: metadata.userId, urlBase: metadata.urlBase)
+        let userId = metadata.userId
+        let urlBase = metadata.urlBase
 
-        guard metadata.hasPreview,
-              !imageExists else {
+        guard metadata.hasPreview else {
             return
         }
 
         Task {
+            // Check the disk off the main thread: it is several file system calls per cell,
+            // and many cells appear at once when the number of columns changes.
+            let imageExists = await Task.detached(priority: .utility) {
+                NCUtilityFileSystem().fileProviderStorageImageExists(ocId, etag: etag, userId: userId, urlBase: urlBase)
+            }.value
+
+            guard !imageExists,
+                  self.collectionView.visibleCells.contains(where: { ($0 as? NCCellMainProtocol)?.metadata?.ocId == ocId }) else {
+                return
+            }
+
             await NCTransferCoordinator.shared.start(
                 identifier: ocId,
                 priority: .visible

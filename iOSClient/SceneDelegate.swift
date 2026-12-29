@@ -312,7 +312,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                     try? await Task.sleep(for: .seconds(25))
                     return false
                 }
-                return await group.next() ?? false
+                let first = await group.next() ?? false
+                // A task group returns only when all its children are done: cancel the
+                // other one, or the 25 s sleep keeps the background task alive after the flush.
+                group.cancelAll()
+                return first
             }
 
             if !didFinish {
@@ -549,6 +553,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         (controller.selectedViewController as? UINavigationController)?.popToRootViewController(animated: false)
     }
 
+    /// Whether `link` is the file link `<urlBase>/f/<fileId>` of an account.
+    /// The widget sends it without `index.php`, while other apps such as Talk send `<urlBase>/index.php/f/<fileId>`.
+    static func isFileLink(_ link: URL, urlBase: String, fileId: String) -> Bool {
+        ["/f/", "/index.php/f/"].contains { URL(string: urlBase + $0 + fileId) == link }
+    }
+
     private func openWidgetFile(_ url: URL, scene: UIScene, controller: NCMainTabBarController) async {
         guard let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
               let user = queryItems.first(where: { $0.name == "user" })?.value,
@@ -569,7 +579,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let target = accounts.first(where: { candidate in
             (account == nil || candidate.account == account)
                 && candidate.userId == user
-                && URL(string: candidate.urlBase + "/f/" + fileId) == fileURL
+                && Self.isFileLink(fileURL, urlBase: candidate.urlBase, fileId: fileId)
         }) else {
             let alert = UIAlertController(title: NSLocalizedString("_info_", comment: ""), message: NSLocalizedString("_account_not_available_", comment: ""), preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: NSLocalizedString("_ok_", comment: ""), style: .default))
@@ -711,6 +721,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
             try? await Task.sleep(for: .seconds(2))
             await NCNetworking.shared.verifyZombie()
+            // Last: an account whose server cannot be reached waits for its timeout.
+            await NCAccount().checkRemoteUsers(except: account, controller: controller)
         }
 
         NotificationCenter.default.postOnMainThread(name: global.notificationCenterRichdocumentGrabFocus)

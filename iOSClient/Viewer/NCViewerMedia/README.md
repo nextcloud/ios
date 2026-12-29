@@ -55,7 +55,7 @@ normal layout when an unsupported page is selected in the pager.
 
 Shared background and control-color rules live in
 `Helpers/NCMediaViewerAppearance.swift`: background resolution, control surfaces,
-foreground/border colors and contrast appearance. Image/audio controls consume
+foreground/relief colors and contrast appearance. Image/audio controls consume
 these rules; the common lower panel applies the resolved appearance once.
 Presented folded video uses black across both regions with light controls;
 normal playback retains its existing appearance policy.
@@ -189,12 +189,21 @@ default, but has its own customization entry.
 | --- | --- | --- |
 | Default content background | `ncViewerBackgroundStyle(for:)` | Normal and folded pages, paging collection backgrounds; the adaptive panel inherits it by default. |
 | Background when controls are hidden | `ncViewerBackgroundStyle(for:isChromeHidden:)` | The same consumers; folding does not itself change `isChromeHidden`. |
-| Adaptive lower-panel background | `ncViewerAdaptivePanelBackgroundStyle(contentStyle:)` | Common paged-media lower panel only; upper content and normal mode remain independent. |
-| Presented adaptive video background | `ncViewerVideoPlaybackBackgroundStyle(for:isChromeHidden:isFoldedLayout:)` | AVPlayer/VLC root and rendering surface: folded playback stays black across both regions. |
+| Adaptive lower-panel background | `ncViewerAdaptivePanelBackgroundStyle(contentStyle:)` | Common paged-media lower panel only, which has the color of its controls; upper content and normal mode remain independent. |
+| Presented adaptive video background | `ncViewerVideoPlaybackBackgroundStyle(for:isChromeHidden:isFoldedLayout:)` | AVPlayer/VLC root and rendering surface: folded playback stays black; its lower controls region has the dark color of its controls. |
 | Mapping a background style to a color | `UIColor.ncViewerBackground(_:)` | UIKit backgrounds and the SwiftUI `Color` wrapper. |
-| Control island/button fill | `UIColor.ncViewerAdaptiveControlBackground` | Adaptive image/audio islands, video-cover status controls and shared Close/More buttons. |
+| Panel and control island/button fill | `UIColor.ncViewerAdaptiveControlBackground` | The lower panel, adaptive image/audio islands, video-cover status controls, presented video controls and shared Close/More buttons. |
 | Control text and icon color | `UIColor.ncViewerAdaptiveControlForeground` | Adaptive image/audio and video-cover controls, the common lower panel and shared action buttons. |
-| Control border color/width | `UIColor.ncViewerAdaptiveControlBorder` / `ncViewerAdaptiveControlBorderWidth` | All adaptive control islands and buttons, including thumbnails and video playback controls. |
+| Control relief colors and size | `UIColor.ncViewerAdaptiveControlHighlight` / `ncViewerAdaptiveControlShadow`, `ncViewerAdaptiveControlReliefRadius` / `ncViewerAdaptiveControlReliefOffset` for the shadow (the offset gives the height), `ncViewerAdaptiveControlHighlightRadius` / `ncViewerAdaptiveControlHighlightOffset` for the highlight, kept tighter so it does not spread | All adaptive control islands and buttons, including thumbnails and video playback controls. |
+| Line on the fold | `ncViewerShowsFoldSeparator` | `NCMediaAdaptiveLayoutView`; off, because the panel color and its rounded corners already mark the edge. |
+| Corner radii | `UIColor.ncViewerAdaptivePanelCornerRadius` / `ncViewerAdaptiveButtonCornerRadius` / `ncViewerAdaptiveIslandCornerRadius` | Top corners of the lower panel, square buttons and file name, islands. SwiftUI uses the `.ncAdaptivePanel`, `.ncAdaptiveButton` and `.ncAdaptiveIsland` shapes. |
+| Press feedback | `UIColor.ncViewerAdaptiveControlPressedRelief` / `ncViewerAdaptiveControlPressedShift` / `ncViewerAdaptiveControlPressDuration` | Every adaptive button: `.buttonStyle(.ncAdaptiveControl)` in SwiftUI, `ncApplyAdaptiveControlPressFeedback()` in UIKit. |
+| Enabled option (Repeat, Auto-advance) | `UIColor.ncViewerAdaptiveControlSelectedRelief` / `ncViewerAdaptiveControlInsetDepth`; the icon takes `playbackProgressTint` | `ncAdaptiveControlSurface(shape:isSelected:)` in SwiftUI, `isSelected` on the UIKit button. |
+| Progress slider | `UIColor.ncViewerAdaptiveSliderThumb` / `ncViewerAdaptiveSliderThumbSize` / `ncViewerAdaptiveSliderTrackHeight` | `NCAdaptiveControlSlider` in the adaptive audio and video controls. |
+| Thumbnail lane | `UIColor.ncViewerAdaptiveThumbnailRelief` / `ncViewerAdaptiveThumbnailRim` / `ncViewerAdaptiveThumbnailInsetDepth` | `NCMediaViewerThumbnailStrip(usesAdaptiveRelief: true)` in the common lower panel and the presented video footer; the normal strip is unchanged. |
+| Previous/Next and thumbnails with a single file | `NCMediaAdaptiveControlsLayout.showsPaging(numberOfPages:)` | The common lower panel, the image/audio controls and the presented video footer. |
+| Disabled control opacity | `UIColor.ncViewerAdaptiveControlDisabledOpacity` | `ncAdaptiveControlOpacity(isEnabled:)` on every adaptive control. |
+| Gap between controls | `NCMediaAdaptiveControlsLayout.spacing` | All adaptive rows and the outer margin. |
 | Control contrast in light/dark appearance | `ncViewerAdaptiveControlsColorScheme(for:inherited:)` | The common lower panel: black uses dark appearance, white uses light, system/custom inherit. |
 | Audio/video played-track tint, both layouts | `NCMediaViewerModel.playbackProgressTint` | Supplied by the app for the selected file account; defaults to the host accent color. The app integration retains the current account branding. |
 | Loading indicator tint | `Color.ncViewerProgressTint(_:)` | Media loading indicators. |
@@ -203,13 +212,33 @@ For example, changing an island fill requires editing only
 `UIColor.ncViewerAdaptiveControlBackground`. Its SwiftUI counterpart forwards to that
 same entry, so image/audio islands and UIKit action buttons stay consistent.
 SwiftUI controls use `ncAdaptiveControlSurface(shape:)` for the shared fill and
-border; UIKit action buttons read the same palette and border width. Circular and
+relief; UIKit action buttons read the same palette and call
+`ncApplyAdaptiveControlRelief()` from `layoutSubviews`. Circular and
 capsule video controls use this surface too, rather than a separate glass style.
-The border dynamically uses white at 22% opacity in dark appearance and black at
-14% in light appearance, with the shared 0.5-point width. Adjust these values in
-`ncViewerAdaptiveControlBorder` to tune the relief for every adaptive control.
-Keep dynamic system colors unresolved until rendering, so appearance changes
-continue to work. A custom background must contrast with its inherited controls.
+The controls look raised: they have the color of the panel, a highlight towards the
+top leading corner and a shadow towards the bottom trailing one. This needs a panel
+that is neither white nor black, so the panel is pearl grey in light appearance and
+graphite in dark appearance. Adjust the two colors and the radius/offset in the
+`ncViewerAdaptiveControl…` entries to tune the relief for every adaptive control.
+A pressed button loses its relief, as a key pushed towards the panel (`ncViewerAdaptiveControlPressedRelief` is the share it keeps): the SwiftUI
+button style passes the pressed state to the surface of its label through the
+environment, and UIKit buttons redraw their relief from a `configurationUpdateHandler`.
+The label of a pressed button also moves towards its shadow by `ncViewerAdaptiveControlPressedShift`.
+An enabled option stays pressed in: it has no relief, inner shadows mirrored from it, and its icon keeps its
+symbol and takes the played-track tint, so its state does not depend on the relief alone. SwiftUI buttons add
+the `isSelected` accessibility trait themselves; a UIKit button has it through `isSelected`.
+The progress row uses `NCAdaptiveControlSlider`, because the system slider cannot draw a sunken track or a
+raised thumb; it takes the arguments of `Slider` and VoiceOver gets a real `Slider`.
+In the thumbnail lane the current thumbnail is raised and the others sit in a well with a carved rim, like the
+slider thumb on its track; the rim is taken inside the cell, so the inner shadows never cover a picture.
+While the strip is dragged, in both layouts, the items keep one width so the offset stays stable, and the centered
+thumbnail is drawn larger over its neighbours; in the flat strip of the normal layout it is drawn a little smaller
+than on release, so it keeps a gap to them.
+A container that clips its controls uses `ncAdaptiveControlReliefClipped(_:)` instead of
+`clipped()`, which leaves room for the relief. Do not write radii, opacities or relief
+paddings in a control: every such value lives in `NCMediaViewerAppearance.swift`
+(the surface modifier, button style and slider that read them are in `Helpers/NCAdaptiveControl….swift`). Keep dynamic colors unresolved until rendering, so appearance
+changes continue to work. A custom background must contrast with its inherited controls.
 
 To make only the lower paged-media panel orange, change its dedicated resolver:
 
@@ -219,14 +248,20 @@ func ncViewerAdaptivePanelBackgroundStyle(contentStyle: NCViewerBackgroundStyle)
 }
 ```
 
-This does not change the upper content or normal mode. Returning `contentStyle`
-restores the standard matching background. `.black` and `.white` also select the
+This does not change the upper content or normal mode, and the relief of the controls
+is tuned for the default panel color. Returning `contentStyle` follows the standard
+viewer background. `.black` and `.white` also select the
 matching control appearance; custom colors inherit appearance unless you change
 `ncViewerAdaptiveControlsColorScheme(for:inherited:)`.
 
 The common lower panel first resolves content from the selected media and
 `model.isChromeHidden`, then passes that style through the dedicated panel resolver
-and applies the resulting control appearance to its descendants.
+for its fill. The control appearance follows the content style, not the panel fill:
+when the media is on black (hidden chrome, a video loading after auto-advance) the
+panel is dark too. Its host view is clear, so the viewer background shows behind
+its rounded corners. Auto-advance hides the chrome on its own
+(`hideChromeForAutoAdvance()`); the next manual page change, by swipe or thumbnail,
+gives it back, while chrome hidden by a tap stays hidden.
 Image/audio controls consume the shared palette rather than forcing dark mode.
 Inline information uses a clear background so the containing island/panel owns
 its fill; normal information sheets retain their system background. The UIKit
@@ -256,6 +291,7 @@ video playback behavior. Local builds and tests remain user-run in Xcode.
 | `AppIntegration/NCMediaViewerAppAdapter.swift` | App database, networking, storage paths and EXIF operations. |
 | `AppIntegration/NCMediaViewerModel+App.swift` / `AppIntegration/NCMediaViewerItem+App.swift` | Default app construction, full-record access, metadata conversion and account branding injection. |
 | `Helpers/NCMediaAdaptiveControlsLayout.swift` | Shared spacing, middle-area budget and navigation/footer heights for all adaptive media. |
+| `Helpers/NCAdaptiveControlSurface.swift` / `Helpers/NCAdaptiveControlButtonStyle.swift` / `Helpers/NCAdaptiveControlSlider.swift` | Raised surface, press feedback and progress slider of the adaptive controls; their values are in `NCMediaViewerAppearance.swift`. |
 | `Views/NCMediaAdaptiveLayoutView.swift` | Shared UIKit geometry, normal/adaptive visibility and layout change callback. Keeps the media view in place. |
 | `Content/Image/Controls/NCImageControlsView.swift` | Normal thumbnail overlay, with the existing visibility, spacing and selection actions. Normal navigation and the information sheet remain in the hosting controller. |
 | `Content/Image/Controls/NCImageAdaptiveControlsView.swift` | Always hosts the shared information view inside its fixed island, plus previous/next buttons; the shared panel owns actions and thumbnails. |
@@ -283,7 +319,7 @@ pager's `ignoresSafeArea()`. This lets the media cover the area behind the
 transparent navigation bar when no fold is active.
 The controls hosts retain their own safe-area handling. The adaptive lower panel
 extends through the bottom container safe area so its thumbnail lane stays near
-the lower edge with the current 30-point bottom margin (5-point outer spacing
+the lower edge with the current 39-point bottom margin (14-point outer spacing
 plus `thumbnailBottomInset`, currently 25 points); top and side safe areas remain
 in effect for actions. The lower host is created
 only for a suitable active fold, retained across subsequent transitions and
@@ -390,15 +426,16 @@ manually because fixed controls cannot fit every possible region.
 Edit `mediaControls` to add or change media-specific lower content. Keep the
 thumbnail strip outside that content and the information panel: with multiple
 pages it remains visible in adaptive mode, even when the user hides normal
-chrome or opens information. Its height matches the normal thumbnail lane;
-the area remains reserved even with a single page, when no selection strip is
-needed. The lane retains its preferred height with additional bottom clearance
+chrome or opens information. Its height matches the normal thumbnail lane.
+With a single page there is nothing to go to: Previous/Next and the thumbnail lane
+are left out (`NCMediaAdaptiveControlsLayout.showsPaging(numberOfPages:)`) and the
+media controls take their room. The lane retains its preferred height with additional bottom clearance
 configured by `NCMediaAdaptiveControlsLayout.thumbnailBottomInset` (currently 25 points).
 `ncAdaptiveThumbnailIsland()` in `NCMediaViewerThumbnail.swift` supplies the shared
 rounded preview island, with the adaptive button background and a small horizontal
 inset. Both adaptive containers use it; normal thumbnails keep their existing
 appearance. The island adds no vertical height or new tap action. Adaptive sections and
-buttons use 5-point gaps; standalone actions are separate equally sized buttons
+buttons use 14-point gaps, which leave room for their relief; standalone actions are separate equally sized buttons
 with 60-point height, configured by `NCMediaAdaptiveControlsLayout.actionsHeight`. The middle content is clipped and scrolls independently. This shared
 area covers paged images, audio and video covers. Presented adaptive video uses
 `NCMediaAdaptivePagingFooterView` for the same fixed thumbnail lane and previous/next

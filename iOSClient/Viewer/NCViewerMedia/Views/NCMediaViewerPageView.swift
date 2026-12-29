@@ -191,8 +191,8 @@ struct NCMediaViewerPageView: View {
                 onAutoPlayConsumed: consumeAutoPlayIfNeeded,
                 onToggleChrome: onToggleChrome,
                 onClose: onClose,
-                downloadVideo: {
-                    try await model.downloadVideoForPlayback(metadata)
+                downloadVideo: { onProgress in
+                    try await model.downloadVideoForPlayback(metadata, onProgress: onProgress)
                 },
                 cancelVideoDownload: {
                     await model.cancelVideoDownload(for: metadata.ocId)
@@ -299,7 +299,6 @@ struct NCMediaViewerPageView: View {
                 isPlayEnabled: false,
                 isLoading: false,
                 isLaunchingPlayback: false,
-                statusMessage: nil,
                 onCancel: nil,
                 onToggleChrome: onToggleChrome,
                 onPlay: { }

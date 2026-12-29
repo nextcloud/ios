@@ -112,7 +112,7 @@ final class NCMediaViewerAppAdapter: NCMediaViewerServices, @unchecked Sendable 
         NCUtility().createImageFileFrom(data: data, ocId: item.ocId, etag: item.etag, userId: item.userId, urlBase: item.urlBase)
     }
 
-    func download(for item: NCMediaViewerItem, isLivePhoto: Bool, taskHandler: @escaping @Sendable (URLSessionTask) -> Void) async throws -> NCMediaViewerItem {
+    func download(for item: NCMediaViewerItem, isLivePhoto: Bool, taskHandler: @escaping @Sendable (URLSessionTask) -> Void, progressHandler: @escaping @Sendable (Double) -> Void) async throws -> NCMediaViewerItem {
         try Task.checkCancellation()
         if isLivePhoto, !NCNetworking.shared.isOnline { throw URLError(.notConnectedToInternet) }
         guard let metadata = await database.setMetadataSessionInWaitDownloadAsync(
@@ -127,7 +127,9 @@ final class NCMediaViewerAppAdapter: NCMediaViewerServices, @unchecked Sendable 
                                                    sessionError: "", selector: "", status: NCGlobal.shared.metadataStatusNormal)
             throw CancellationError()
         }
-        let result = await NCNetworking.shared.downloadFile(metadata: metadata, taskHandler: taskHandler)
+        let result = await NCNetworking.shared.downloadFile(metadata: metadata, taskHandler: taskHandler) { progress in
+            progressHandler(progress.fractionCompleted)
+        }
         guard result.nkError == .success else { throw result.nkError }
         return NCMediaViewerItem(metadata: metadata)
     }

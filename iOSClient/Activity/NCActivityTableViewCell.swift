@@ -21,7 +21,7 @@ class NCActivityTableViewCell: UITableViewCell {
 
     var user: String = ""
     var index = IndexPath()
-    var avatarButton: UIButton!
+    var avatarButton: NCMenuButton!
 
     var idActivity: Int = 0
     var activityPreviews: [tableActivityPreview] = []
@@ -34,7 +34,7 @@ class NCActivityTableViewCell: UITableViewCell {
     override func awakeFromNib() {
         super.awakeFromNib()
 
-        avatarButton = UIButton(type: .system)
+        avatarButton = NCMenuButton(type: .system)
         avatarButton.translatesAutoresizingMaskIntoConstraints = false
         avatarButton.backgroundColor = .clear
         contentView.addSubview(avatarButton)

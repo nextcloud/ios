@@ -72,7 +72,7 @@ struct NCNetworkingClientCertificateTests {
         metadata.account = account
         metadata.sessionTaskIdentifier = task.taskIdentifier
 
-        NCNetworking.shared.cancelUploadTasks(metadata: metadata)
+        await NCNetworking.shared.cancelUploadTasks(metadata: metadata)
 
         for _ in 0..<50 where task.state != .completed {
             try await Task.sleep(for: .milliseconds(100))

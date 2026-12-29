@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import MapKit
 import NextcloudKit
 
 // MARK: - Lower panel composition
@@ -23,41 +24,48 @@ struct NCMediaAdaptiveControlsView: View {
         VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
             NCMediaAdaptiveActionsHost(
                 makeActionsView: makeActionsView,
-                showsInformation: false,
+                // The map replaces the inline information of an image: offer it as a sheet.
+                showsInformation: !state.mapPins.isEmpty && !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
+                showsFullScreen: !state.mapPins.isEmpty && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue,
                 showsAudioOptions: !isSelectedPageDeleted && model.selectedMetadata?.classFile == NKTypeClassFile.audio.rawValue,
                 playbackOptions: model.playbackOptions,
-                fileName: model.selectedMetadata.map { $0.fileNameView.isEmpty ? $0.fileName : $0.fileNameView } ?? ""
+                fileName: model.selectedMetadata.map { $0.fileNameView.isEmpty ? $0.fileName : $0.fileNameView } ?? "",
+                tint: model.selectedMetadata.map { model.playbackProgressTint($0.account) } ?? .accentColor
             )
                 .frame(height: NCMediaAdaptiveActionsView.preferredHeight)
                 .layoutPriority(1)
 
             mediaControls
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
+                .ncAdaptiveControlReliefClipped()
                 .contentShape(Rectangle())
                 .simultaneousGesture(pageSwipe, including: isPageSwipeEnabled ? .all : .subviews)
 
-            ZStack {
-                if model.numberOfPages > 1 {
-                    NCMediaViewerThumbnailStrip(model: model)
-                }
+            if showsPaging {
+                NCMediaViewerThumbnailStrip(model: model, usesAdaptiveRelief: true)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular))
+                    .ncAdaptiveThumbnailIsland()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: NCMediaViewerThumbnail.preferredHeight(isRegularWidth: horizontalSizeClass == .regular))
-            .ncAdaptiveThumbnailIsland()
-            .fixedSize(horizontal: false, vertical: true)
-            .layoutPriority(1)
         }
         .padding(NCMediaAdaptiveControlsLayout.spacing)
         .padding(.bottom, NCMediaAdaptiveControlsLayout.thumbnailBottomInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.ncViewerBackground(backgroundStyle))
+        .background(Color.ncViewerBackground(backgroundStyle), in: .ncAdaptivePanel)
         .foregroundStyle(Color.ncViewerAdaptiveControlForeground)
         .fontWeight(.bold)
         .tint(Color.ncViewerAdaptiveControlForeground)
-        .environment(\.colorScheme, ncViewerAdaptiveControlsColorScheme(for: backgroundStyle, inherited: colorScheme))
+        // The panel has its own color, but its appearance follows the content: when the media is on black
+        // (hidden chrome, a video loading after auto-advance) the panel is dark too, as during video playback.
+        .environment(\.colorScheme, ncViewerAdaptiveControlsColorScheme(for: contentStyle, inherited: colorScheme))
         // The adaptive footer reaches the lower region's bottom; keep top/side safe areas for actions.
         .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    private var showsPaging: Bool {
+        NCMediaAdaptiveControlsLayout.showsPaging(numberOfPages: model.numberOfPages)
     }
 
     // Audio handles swipes locally outside its slider; keep this common gesture away from seeking.
@@ -87,11 +95,13 @@ struct NCMediaAdaptiveControlsView: View {
                 let navigationHeight = NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: geometry.size.height)
                 VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
                     Spacer(minLength: 0)
-                    NCMediaAdaptivePagingFooterView(model: model, navigationHeight: navigationHeight, onSelectPage: { index in
-                        selectAdjacentPage(offset: index - model.selectedIndex)
-                    })
-                    .pageNavigation
-                    .frame(height: navigationHeight)
+                    if showsPaging {
+                        NCMediaAdaptivePagingFooterView(model: model, navigationHeight: navigationHeight, onSelectPage: { index in
+                            selectAdjacentPage(offset: index - model.selectedIndex)
+                        })
+                        .pageNavigation
+                        .frame(height: navigationHeight)
+                    }
                 }
             }
         } else if let metadata = model.selectedMetadata, metadata.classFile == NKTypeClassFile.image.rawValue {
@@ -101,8 +111,20 @@ struct NCMediaAdaptiveControlsView: View {
                 detailView: state.detailView?.metadata.ocId == metadata.ocId ? state.detailView : nil,
                 canGoPrevious: model.selectedIndex > 0,
                 canGoNext: model.selectedIndex < model.numberOfPages - 1,
+                showsPageNavigation: showsPaging,
                 onPrevious: { selectAdjacentPage(offset: -1) },
-                onNext: { selectAdjacentPage(offset: 1) }
+                onNext: { selectAdjacentPage(offset: 1) },
+                mapPins: state.mapPins,
+                mapInitialPosition: state.mapInitialPosition,
+                onSelectPin: { ocIds, position in
+                    // The model may have reordered or dropped pages, so look the page up by its id.
+                    if let index = (0..<model.numberOfPages).first(where: { ocIds.contains(model.ocId(at: $0) ?? "") }) {
+                        selectAdjacentPage(offset: index - model.selectedIndex)
+                    } else {
+                        // A pin of the map that is not one of the pages: its photos become the pages.
+                        state.onSelectOtherPins?(ocIds, position)
+                    }
+                }
             )
         } else if let metadata = model.selectedMetadata, metadata.classFile == NKTypeClassFile.audio.rawValue {
             NCAudioAdaptiveControlsView(
@@ -111,6 +133,7 @@ struct NCMediaAdaptiveControlsView: View {
                 isSelected: isSelectedAudioReady,
                 canGoPrevious: model.selectedIndex > 0,
                 canGoNext: model.selectedIndex < model.numberOfPages - 1,
+                showsPageNavigation: showsPaging,
                 onPrevious: { selectAdjacentPage(offset: -1) },
                 onNext: { selectAdjacentPage(offset: 1) }
             )
@@ -127,11 +150,13 @@ struct NCMediaAdaptiveControlsView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                    NCMediaAdaptivePagingFooterView(model: model, navigationHeight: navigationHeight, onSelectPage: { index in
-                        selectAdjacentPage(offset: index - model.selectedIndex)
-                    })
-                    .pageNavigation
-                    .frame(height: navigationHeight)
+                    if showsPaging {
+                        NCMediaAdaptivePagingFooterView(model: model, navigationHeight: navigationHeight, onSelectPage: { index in
+                            selectAdjacentPage(offset: index - model.selectedIndex)
+                        })
+                        .pageNavigation
+                        .frame(height: navigationHeight)
+                    }
                 }
             }
         } else {
@@ -172,6 +197,15 @@ final class NCMediaAdaptiveControlsState: ObservableObject {
     @Published var isFoldedLayout = false
     /// Retain only the visible image's EXIF; the model owns original downloads in the buffer.
     @Published var imageInformation: (ocId: String, exif: NCExifData)?
+    /// Where photos were taken: the pages (a place) or more than the pages (every photo of the photo map).
+    /// Set by callers that already know it; folded images then show a map instead of the information card.
+    var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
+    /// Where the map opens, at which zoom; without it the map frames all its pins.
+    var mapInitialPosition: (center: MKMapPoint, scale: Double)?
+    /// Set when the map shows more photos than the pages: called for a pin whose photos are not pages.
+    var onSelectOtherPins: ((_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void)?
+    /// iPad only: the user asked for the media full screen, so the viewer does not split for the map.
+    @Published var isMapHidden = false
     private struct VideoCoverRegistration {
         let owner: UUID
         let controls: NCVideoPlaybackCoverPresentation
@@ -221,7 +255,7 @@ final class NCMediaAdaptiveActionsView: UIStackView {
     private let fileNameLabel = UILabel()
     private weak var playbackOptions: NCMediaPlaybackOptions?
 
-    init(closeAction: UIAction, moreButton: UIButton, infoAction: UIAction? = nil) {
+    init(closeAction: UIAction, moreButton: UIButton, infoAction: UIAction? = nil, fullScreenAction: UIAction? = nil) {
         super.init(frame: .zero)
         axis = .horizontal
         alignment = .center
@@ -237,8 +271,7 @@ final class NCMediaAdaptiveActionsView: UIStackView {
         addArrangedSubview(closeButton)
 
         fileNameIsland.backgroundColor = .ncViewerAdaptiveControlBackground
-        fileNameIsland.layer.cornerRadius = 12
-        fileNameIsland.layer.borderWidth = UIColor.ncViewerAdaptiveControlBorderWidth
+        fileNameIsland.layer.cornerRadius = UIColor.ncViewerAdaptiveButtonCornerRadius
         fileNameLabel.font = .preferredFont(forTextStyle: .headline)
         fileNameLabel.textColor = .ncViewerAdaptiveControlForeground
         fileNameLabel.textAlignment = .natural
@@ -264,6 +297,15 @@ final class NCMediaAdaptiveActionsView: UIStackView {
             addArrangedSubview(infoButton)
             informationButton = infoButton
         }
+        if let fullScreenAction {
+            let button = UIButton(type: .system)
+            button.setImage(UIImage(systemName: "arrow.up.left.and.arrow.down.right"), for: .normal)
+            button.accessibilityLabel = NSLocalizedString("_full_screen_", comment: "")
+            button.addAction(fullScreenAction, for: .touchUpInside)
+            button.isHidden = true
+            addArrangedSubview(button)
+            fullScreenButton = button
+        }
         repeatButton.accessibilityLabel = NSLocalizedString("_repeat_current_media_", comment: "")
         repeatButton.addAction(UIAction { [weak self] _ in self?.playbackOptions?.toggleRepeat() }, for: .touchUpInside)
         repeatButton.isHidden = true
@@ -282,10 +324,9 @@ final class NCMediaAdaptiveActionsView: UIStackView {
             configuration.baseForegroundColor = .ncViewerAdaptiveControlForeground
             configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(weight: .bold)
             configuration.background.backgroundColor = .ncViewerAdaptiveControlBackground
-            configuration.background.strokeColor = .ncViewerAdaptiveControlBorder
-            configuration.background.strokeWidth = UIColor.ncViewerAdaptiveControlBorderWidth
-            configuration.background.cornerRadius = 12
+            configuration.background.cornerRadius = UIColor.ncViewerAdaptiveButtonCornerRadius
             button.configuration = configuration
+            button.ncApplyAdaptiveControlPressFeedback()
             NSLayoutConstraint.activate([
                 button.heightAnchor.constraint(equalToConstant: Self.preferredHeight),
                 button.widthAnchor.constraint(equalToConstant: Self.preferredHeight)
@@ -305,29 +346,33 @@ final class NCMediaAdaptiveActionsView: UIStackView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // CALayer needs a resolved color; refresh it when appearance/layout changes.
-        fileNameIsland.layer.borderColor = UIColor.ncViewerAdaptiveControlBorder.resolvedColor(with: traitCollection).cgColor
+        // CALayer needs resolved colors and the final bounds; refresh the relief when appearance/layout changes.
+        for control in arrangedSubviews where control === fileNameIsland || control is UIButton {
+            control.ncApplyAdaptiveControlRelief()
+        }
     }
 
     /// Keeps audio playback options after the filename without rebuilding the shared action row.
-    func configureAudioOptions(_ options: NCMediaPlaybackOptions?) {
+    /// The icon of an enabled option takes `tint`; the inherited `tintColor` is not used, as SwiftUI sets it on a hosted view.
+    func configureAudioOptions(_ options: NCMediaPlaybackOptions?, tint: UIColor) {
         playbackOptions = options
         repeatButton.isHidden = options == nil
         autoAdvanceButton.isHidden = options == nil
-        let symbols = [
-            options?.isRepeatEnabled == true ? "repeat.1.circle.fill" : "repeat.1",
-            options?.isAutoAdvanceEnabled == true ? "forward.end.fill" : "forward.end"
+        // An enabled option stays pressed in (see `ncApplyAdaptiveControlRelief`) and its icon takes the tint.
+        let buttons = [
+            (repeatButton, "repeat.1", options?.isRepeatEnabled == true),
+            (autoAdvanceButton, "forward.end", options?.isAutoAdvanceEnabled == true)
         ]
-        for (button, symbol) in zip([repeatButton, autoAdvanceButton], symbols) {
-            var configuration = button.configuration
-            configuration?.image = UIImage(systemName: symbol)
-            button.configuration = configuration
+        for (button, symbol, isEnabled) in buttons {
+            let image = UIImage(systemName: symbol)
+            button.configuration?.image = isEnabled ? image?.withTintColor(tint, renderingMode: .alwaysOriginal) : image
+            button.isSelected = isEnabled
         }
-        repeatButton.isSelected = options?.isRepeatEnabled == true
-        autoAdvanceButton.isSelected = options?.isAutoAdvanceEnabled == true
     }
 
     private(set) var informationButton: UIButton?
+    /// Leaves the split layout. Only an iPad needs it: a foldable iPhone is opened flat instead.
+    private(set) var fullScreenButton: UIButton?
 
     required init(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
@@ -337,9 +382,12 @@ final class NCMediaAdaptiveActionsView: UIStackView {
 private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
     let makeActionsView: () -> UIView
     let showsInformation: Bool
+    let showsFullScreen: Bool
     let showsAudioOptions: Bool
     @ObservedObject var playbackOptions: NCMediaPlaybackOptions
     let fileName: String
+    /// Colors the icon of an enabled option, like the played part of the progress bar.
+    let tint: Color
 
     func makeUIView(context: Context) -> UIView {
         makeActionsView()
@@ -351,7 +399,8 @@ private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
         // UIStackView removes the hidden image-only button from its layout and accessibility.
         guard let actions = uiView as? NCMediaAdaptiveActionsView else { return }
         actions.informationButton?.isHidden = !showsInformation
-        actions.configureAudioOptions(showsAudioOptions ? playbackOptions : nil)
+        actions.fullScreenButton?.isHidden = !(showsFullScreen && uiView.traitCollection.userInterfaceIdiom == .pad)
+        actions.configureAudioOptions(showsAudioOptions ? playbackOptions : nil, tint: UIColor(tint))
         actions.setFileName(fileName)
     }
 }
@@ -363,7 +412,8 @@ private struct NCMediaAdaptiveActionsHost: UIViewRepresentable {
 struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
     let mediaView: NCMediaViewerPagingView
     let model: NCMediaViewerModel
-    let state: NCMediaAdaptiveControlsState
+    /// Observed so that hiding or showing the map lays the container out again.
+    @ObservedObject var state: NCMediaAdaptiveControlsState
     let makeActionsView: () -> UIView
     let supportsAdaptiveLayout: Bool
     let onLayoutModeChanged: (Bool) -> Void
@@ -388,6 +438,9 @@ struct NCMediaAdaptiveLayoutHost: UIViewControllerRepresentable {
         controller.onLayoutModeChanged = onLayoutModeChanged
         controller.loadViewIfNeeded()
         controller.layoutView.isLayoutEnabled = supportsAdaptiveLayout
+        // Only an image shows the map: any other page would split for a nearly empty lower half.
+        controller.layoutView.splitsWithoutFold = !state.mapPins.isEmpty && !state.isMapHidden
+            && model.selectedMetadata?.classFile == NKTypeClassFile.image.rawValue
     }
 }
 
@@ -414,6 +467,8 @@ final class NCMediaAdaptiveLayoutController: UIViewController {
                 return nil
             }
             let controller = UIHostingController(rootView: self.adaptiveControlsView)
+            // The panel has rounded top corners: what shows behind them is the viewer background, not a white host.
+            controller.view.backgroundColor = .clear
             self.addChild(controller)
             self.adaptiveControlsController = controller
             return controller.view
@@ -576,7 +631,7 @@ private extension NCMediaAdaptiveControlsView {
             } else if classFile == NKTypeClassFile.video.rawValue {
                 let presentation = NCVideoPlaybackCoverPresentation(
                     isPlayEnabled: !isLoading, isLoading: isLoading, isLaunchingPlayback: false,
-                    statusMessage: isLoading ? NSLocalizedString("_download_in_progress_", comment: "") : nil,
+                    downloadProgress: isLoading ? 0.42 : nil,
                     onCancel: isLoading ? {} : nil, onPlay: {}
                 )
                 state.setVideoCoverControls(presentation, for: metadata.ocId, owner: UUID())

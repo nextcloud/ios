@@ -237,6 +237,8 @@ class NCAccount: NSObject {
         NCClientIdentity.store.accountRemoved(account, identity: clientIdentity)
         // Remove Account Server in Error
         NCNetworking.shared.removeServerErrorAccount(account)
+        // Remove the labels found in the account's photos
+        await NCMediaLabelIndex.shared.removeAccount(account)
         // Stop offering the account to other apps
         _ = await updateAppsShareAccounts()
     }
@@ -315,6 +317,20 @@ class NCAccount: NSObject {
 
         if !account.isEmpty, controller == nil || controller?.account == account {
             await switchToFirstAvailableAccount(controller: controller)
+        } else {
+            // The account menu still lists the removed account until it is rebuilt.
+            await (controller?.currentNavigationController() as? NCMainNavigationController)?.setNavigationLeftItems()
+        }
+    }
+
+    /// Checks the accounts that are not in use. They make almost no requests, so without this
+    /// a remote wipe requested for one of them would never be noticed.
+    func checkRemoteUsers(except activeAccount: String, controller: NCMainTabBarController?) async {
+        guard let accounts = await database.getAccountsAsync() else {
+            return
+        }
+        for account in accounts where account != activeAccount {
+            await checkRemoteUser(account: account, controller: controller)
         }
     }
 

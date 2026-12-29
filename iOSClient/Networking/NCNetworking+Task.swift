@@ -8,16 +8,16 @@ import NextcloudKit
 import RealmSwift
 
 extension NCNetworking {
-    func cancelAllTask() {
-        Task {
-            await NCTransferCoordinator.shared.cancelAll()
-        }
-        cancelAllDataTask()
-        cancelAllWaitTask()
-        cancelDownloadTasks()
-        cancelDownloadBackgroundTask()
-        cancelUploadTasks()
-        cancelUploadBackgroundTask()
+    /// Cancels every transfer of the app and returns once the tasks are cancelled and their metadata updated,
+    /// so the caller can safely remove files and database rows afterwards.
+    func cancelAllTask() async {
+        await NCTransferCoordinator.shared.cancelAll()
+        await cancelAllDataTask()
+        await cancelAllWaitTask()
+        await cancelDownloadTasks()
+        await cancelDownloadBackgroundTask()
+        await cancelUploadTasks()
+        await cancelUploadBackgroundTask()
     }
 
     // MARK: -
@@ -63,9 +63,9 @@ extension NCNetworking {
                     return
                 }
                 if metadata.session == sessionDownload {
-                    cancelDownloadTasks(metadata: metadata)
+                    await cancelDownloadTasks(metadata: metadata)
                 } else if metadata.session == sessionDownloadBackground {
-                    cancelDownloadBackgroundTask(metadata: metadata)
+                    await cancelDownloadBackgroundTask(metadata: metadata)
                 } else {
                     await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: [metadata])
                 }
@@ -87,9 +87,9 @@ extension NCNetworking {
                     return
                 }
                 if metadata.session == nkComm.identifierSessionUpload {
-                    cancelUploadTasks(metadata: metadata)
+                    await cancelUploadTasks(metadata: metadata)
                 } else {
-                    cancelUploadBackgroundTask(metadata: metadata)
+                    await cancelUploadBackgroundTask(metadata: metadata)
                 }
                 utilityFileSystem.removeFile(atPath: utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId, userId: metadata.userId, urlBase: metadata.urlBase))
             }
@@ -102,77 +102,70 @@ extension NCNetworking {
         }
     }
 
-    func cancelAllWaitTask() {
-        Task {
-            if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: NSPredicate(format: "status IN %@", global.metadataStatusWaitWebDav)) {
-                for metadata in metadatas {
-                    await cancelTask(metadata: metadata)
-                }
+    func cancelAllWaitTask() async {
+        if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: NSPredicate(format: "status IN %@", global.metadataStatusWaitWebDav)) {
+            for metadata in metadatas {
+                await cancelTask(metadata: metadata)
             }
         }
     }
 
-    func cancelAllDataTask() {
-        Task {
-            for account in nkComm.nksessions.all.map(\.account) {
-                await NextcloudKit.shared.dataSessionTasks(account: account).data.forEach { $0.cancel() }
-            }
+    func cancelAllDataTask() async {
+        for task in await getAllDataTask() {
+            task.cancel()
         }
     }
 
     // MARK: -
 
-    func cancelDownloadTasks(metadata: tableMetadata? = nil) {
+    func cancelDownloadTasks(metadata: tableMetadata? = nil) async {
         let targetTaskId = metadata?.sessionTaskIdentifier
+        // Task identifiers are unique only within one account's session.
+        let account = metadata?.account
         let predicate = NSPredicate(format: "(status == %d || status == %d || status == %d) AND session == %@",
                                     self.global.metadataStatusWaitDownload,
                                     self.global.metadataStatusDownloading,
                                     self.global.metadataStatusDownloadError,
                                     sessionDownload)
-        Task {
-            for account in nkComm.nksessions.all.map(\.account) {
-                for task in await NextcloudKit.shared.dataSessionTasks(account: account).download where targetTaskId == nil || task.taskIdentifier == targetTaskId {
-                    task.cancel()
-                }
-            }
 
-            if let metadata {
-                await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: [metadata])
-            } else if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate) {
-                await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: metadatas)
+        for nkSession in nkComm.nksessions.all {
+            let downloadTasks = await NextcloudKit.shared.dataSessionTasks(account: nkSession.account).download
+            for task in downloadTasks where targetTaskId == nil || (account == nkSession.account && task.taskIdentifier == targetTaskId) {
+                task.cancel()
             }
+        }
+
+        if let metadata {
+            await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: [metadata])
+        } else if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate) {
+            await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: metadatas)
         }
     }
 
-    func cancelDownloadBackgroundTask(metadata: tableMetadata? = nil) {
+    func cancelDownloadBackgroundTask(metadata: tableMetadata? = nil) async {
         let predicate = NSPredicate(format: "(status == %d || status == %d || status == %d) AND session == %@",
                                     self.global.metadataStatusWaitDownload,
                                     self.global.metadataStatusDownloading,
                                     self.global.metadataStatusDownloadError,
                                     sessionDownloadBackground)
 
-        nkComm.nksessions.forEach { session in
-            Task {
-                let tasksBackground = await session.sessionDownloadBackground.tasks
-
-                for task in tasksBackground.2 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
-                    if metadata == nil || (task.taskIdentifier == metadata?.sessionTaskIdentifier) {
-                        task.cancel()
-                    }
-                }
-
-                if let metadata {
-                    await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: [metadata])
-                } else if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate) {
-                    await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: metadatas)
-                }
+        for nkSession in nkComm.nksessions.all {
+            let downloadTasks = await nkSession.sessionDownloadBackground.tasks.2
+            for task in downloadTasks where metadata == nil || (metadata?.account == nkSession.account && task.taskIdentifier == metadata?.sessionTaskIdentifier) {
+                task.cancel()
             }
+        }
+
+        if let metadata {
+            await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: [metadata])
+        } else if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate) {
+            await NCManageDatabase.shared.clearMetadatasSessionAsync(metadatas: metadatas)
         }
     }
 
     // MARK: -
 
-    func cancelUploadTasks(metadata: tableMetadata? = nil) {
+    func cancelUploadTasks(metadata: tableMetadata? = nil) async {
         let targetTaskId = metadata?.sessionTaskIdentifier
         let account = metadata?.account
         let predicate = NSPredicate(format: "(status == %d || status == %d || status == %d) AND session == %@",
@@ -181,18 +174,17 @@ extension NCNetworking {
                                     self.global.metadataStatusUploadError,
                                     sessionUpload)
 
-        Task {
-            for nkAccount in nkComm.nksessions.all.map(\.account) {
-                for task in await NextcloudKit.shared.dataSessionTasks(account: nkAccount).upload where targetTaskId == nil || (account == nkAccount && targetTaskId == task.taskIdentifier) {
-                    task.cancel()
-                }
+        for nkSession in nkComm.nksessions.all {
+            let uploadTasks = await NextcloudKit.shared.dataSessionTasks(account: nkSession.account).upload
+            for task in uploadTasks where targetTaskId == nil || (account == nkSession.account && targetTaskId == task.taskIdentifier) {
+                task.cancel()
             }
+        }
 
-            if let metadata {
-                await NCManageDatabase.shared.deleteMetadataAsync(id: metadata.ocId)
-            } else if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate) {
-                await NCManageDatabase.shared.deleteMetadatasAsync(metadatas)
-            }
+        if let metadata {
+            await NCManageDatabase.shared.deleteMetadataAsync(id: metadata.ocId)
+        } else if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate) {
+            await NCManageDatabase.shared.deleteMetadatasAsync(metadatas)
         }
     }
 
@@ -202,7 +194,7 @@ extension NCNetworking {
     /// a background URLSession belongs to one process, so the app cannot see the extension's tasks,
     /// and creating a session with the same identifier here can take it away from a running extension.
     /// Their metadata often describes a file that exists on the server, so deleting it would hide the file.
-    func cancelUploadBackgroundTask(metadata: tableMetadata? = nil) {
+    func cancelUploadBackgroundTask(metadata: tableMetadata? = nil) async {
         let predicate = NSPredicate(format: "(status == %d || status == %d || status == %d) AND (session == %@ || session == %@)",
                                     self.global.metadataStatusWaitUpload,
                                     self.global.metadataStatusUploading,
@@ -210,33 +202,30 @@ extension NCNetworking {
                                     sessionUploadBackground,
                                     sessionUploadBackgroundWWan)
 
-        nkComm.nksessions.forEach { nkSession in
-            Task {
-                let nkSession = nkSession
-                let tasksBackground = await nkSession.sessionUploadBackground.tasks
-                for task in tasksBackground.1 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
-                    if metadata == nil || (metadata?.account == nkSession.account &&
-                                           metadata?.session == sessionUploadBackground &&
-                                           metadata?.sessionTaskIdentifier == task.taskIdentifier) {
-                        task.cancel()
-                    }
-                }
-
-                let tasksBackgroundWWan = await nkSession.sessionUploadBackgroundWWan.tasks
-                for task in tasksBackgroundWWan.1 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
-                    if metadata == nil || (metadata?.account == nkSession.account &&
-                                           metadata?.session == sessionUploadBackgroundWWan &&
-                                           metadata?.sessionTaskIdentifier == task.taskIdentifier) {
-                        task.cancel()
-                    }
-                }
-
-                if let metadata {
-                    await NCManageDatabase.shared.deleteMetadataAsync(id: metadata.ocId)
-                } else if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate) {
-                    await NCManageDatabase.shared.deleteMetadatasAsync(metadatas)
+        for nkSession in nkComm.nksessions.all {
+            let tasksBackground = await nkSession.sessionUploadBackground.tasks
+            for task in tasksBackground.1 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
+                if metadata == nil || (metadata?.account == nkSession.account &&
+                                       metadata?.session == sessionUploadBackground &&
+                                       metadata?.sessionTaskIdentifier == task.taskIdentifier) {
+                    task.cancel()
                 }
             }
+
+            let tasksBackgroundWWan = await nkSession.sessionUploadBackgroundWWan.tasks
+            for task in tasksBackgroundWWan.1 { // ([URLSessionDataTask], [URLSessionUploadTask], [URLSessionDownloadTask])
+                if metadata == nil || (metadata?.account == nkSession.account &&
+                                       metadata?.session == sessionUploadBackgroundWWan &&
+                                       metadata?.sessionTaskIdentifier == task.taskIdentifier) {
+                    task.cancel()
+                }
+            }
+        }
+
+        if let metadata {
+            await NCManageDatabase.shared.deleteMetadataAsync(id: metadata.ocId)
+        } else if let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate) {
+            await NCManageDatabase.shared.deleteMetadatasAsync(metadatas)
         }
     }
 

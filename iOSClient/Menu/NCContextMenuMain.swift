@@ -163,7 +163,8 @@ class NCContextMenuMain: NSObject {
             savingActions.append(NCContextMenuActions.setAvailableOffline(metadatas: [metadata], isAnyOffline: metadata.isOffline, controller: controller))
         }
 
-        if NCNetworking.shared.isOnline,
+        if !NCBrandOptions.shared.disable_save_to_photo_library,
+           NCNetworking.shared.isOnline,
            let metadataMOV = NCManageDatabase.shared.getMetadataLivePhoto(metadata: metadata) {
             savingActions.append(NCContextMenuActions.saveLivePhoto(metadata: metadata, metadataMOV: metadataMOV, windowScene: windowScene))
         }

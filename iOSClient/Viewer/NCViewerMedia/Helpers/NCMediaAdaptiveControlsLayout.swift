@@ -9,11 +9,17 @@ import UIKit
 /// These rules keep Previous/Next and the thumbnail lane aligned across media.
 @MainActor
 enum NCMediaAdaptiveControlsLayout {
-    static let spacing: CGFloat = 5
+    /// Gap between controls and outer margin; wide enough for the relief of the controls.
+    static let spacing: CGFloat = 14
     /// Shared height for Close/Info/More and Previous/Next across all adaptive media.
     static let actionsHeight: CGFloat = 60
-    /// Extra clearance above the Home indicator, in addition to the outer 5-point margin.
+    /// Extra clearance above the Home indicator, in addition to the outer margin (`spacing`).
     static let thumbnailBottomInset: CGFloat = 25
+
+    /// Previous/Next and the thumbnail lane are only shown when there is another file to go to.
+    static func showsPaging(numberOfPages: Int) -> Bool {
+        numberOfPages > 1
+    }
 
     /// Matches the top action buttons, leaving a gap above the navigation row.
     /// The row shrinks in very small regions rather than exceeding available space.

@@ -36,10 +36,12 @@ extension NCMedia: UICollectionViewDataSource {
                         comment: ""
                     )
                 } else {
-                    header.emptyTitle.text = NSLocalizedString(
-                        "_tutorial_photo_view_",
-                        comment: ""
-                    )
+                    let emptyTitle = switch filter {
+                    case .favorites: "_favorite_no_files_"
+                    case .onThisDay: "_media_on_this_day_empty_"
+                    default: "_tutorial_photo_view_"
+                    }
+                    header.emptyTitle.text = NSLocalizedString(emptyTitle, comment: "")
                 }
 
                 header.emptyDescription.text = ""
@@ -123,9 +125,11 @@ extension NCMedia: UICollectionViewDataSource {
         guard let cell = cell as? NCMediaCell else {
             return
         }
+        // Read it now: when the task runs, the cell can already show another photo.
+        let identifier = cell.identifier
 
         Task {
-            await NCTransferCoordinator.shared.cancel(identifier: cell.identifier)
+            await NCTransferCoordinator.shared.cancel(identifier: identifier)
         }
     }
 
@@ -136,14 +140,23 @@ extension NCMedia: UICollectionViewDataSource {
             return
         }
         let ocId = compactMetadata.ocId
+        let etag = compactMetadata.etag
         let ext = NCGlobal.shared.getSizeExtension(column: self.numberOfColumns, viewWidth: self.collectionView.bounds.width)
-        let imageExists = self.utilityFileSystem.fileProviderStorageImageExists(ocId, etag: compactMetadata.etag, userId: self.session.userId, urlBase: self.session.urlBase)
-
-        guard !imageExists else {
-            return
-        }
+        let userId = self.session.userId
+        let urlBase = self.session.urlBase
 
         Task {
+            // Check the disk off the main thread: it is several file system calls per cell,
+            // and many cells appear at once when the number of columns changes.
+            let imageExists = await Task.detached(priority: .utility) {
+                NCUtilityFileSystem().fileProviderStorageImageExists(ocId, etag: etag, userId: userId, urlBase: urlBase)
+            }.value
+
+            guard !imageExists,
+                  self.collectionView.visibleCells.contains(where: { ($0 as? NCMediaCell)?.identifier == ocId }) else {
+                return
+            }
+
             await NCTransferCoordinator.shared.start(
                 identifier: ocId,
                 priority: .visible
@@ -192,7 +205,9 @@ extension NCMedia: UICollectionViewDataSource {
                     guard let visibleIndexPath = self.collectionView.indexPathsForVisibleItems.first(where: {
                         self.dataSource.getCompactMetadata(indexPath: $0)?.ocId == ocId
                     }),
-                    let cell = self.collectionView.cellForItem(at: visibleIndexPath) as? NCMediaCell, cell.identifier == ocId else {
+                    let cell = self.collectionView.cellForItem(at: visibleIndexPath) as? NCMediaCell, cell.identifier == ocId,
+                    // After a pinch the cell shows another size: don't put back the old one.
+                    ext == self.global.getSizeExtension(column: self.numberOfColumns, viewWidth: self.collectionView.bounds.width) else {
                         return
                     }
 
@@ -236,12 +251,17 @@ extension NCMedia: UICollectionViewDataSource {
         let ext = global.getSizeExtension(column: numberOfColumns, viewWidth: self.collectionView.bounds.width)
         let cacheKey = "\(ocId)-\(etag)-\(ext)"
 
-        cell.image.image = imageCache.getImageCache(ocId: ocId, etag: etag, ext: ext)
+        let cachedImage = imageCache.getImageCache(ocId: ocId, etag: etag, ext: ext)
+        // Until the preview of the right size loads, show one of another size if there is one,
+        // so cells are not empty right after the number of columns changes.
+        cell.image.image = cachedImage ?? imageCache.getImageCacheOfOtherSize(ocId: ocId, etag: etag, ext: ext)
         cell.date = compactMetadata.date
         cell.identifier = ocId
         cell.imageStatus.image = nil
 
-        if cell.image.frame.width > 60 {
+        // The cell's own frame is still the one of its previous use: ask the layout for its new width.
+        let cellWidth = collectionView.layoutAttributesForItem(at: indexPath)?.frame.width ?? cell.bounds.width
+        if cellWidth > 60 {
             if compactMetadata.isVideo {
                 cell.imageStatus.image = playImage
             } else if compactMetadata.isLivePhoto {
@@ -255,7 +275,7 @@ extension NCMedia: UICollectionViewDataSource {
 
         cell.selected(isEditMode && fileSelect.contains(ocId), color: selectionColor)
 
-        guard cell.image.image == nil,
+        guard cachedImage == nil,
               imageLoadingTasks[cacheKey] == nil else {
             return cell
         }
@@ -269,13 +289,15 @@ extension NCMedia: UICollectionViewDataSource {
             }
 
             let image = await Task.detached(priority: .utility) {
-                self.utility.getImage(
+                let image = self.utility.getImage(
                     ocId: ocId,
                     etag: etag,
                     ext: ext,
                     userId: userId,
                     urlBase: urlBase
                 )
+                // Decode here, not on the main thread when the cell first draws it.
+                return image?.preparingForDisplay() ?? image
             }.value
 
             guard !Task.isCancelled else {
@@ -300,7 +322,9 @@ extension NCMedia: UICollectionViewDataSource {
                       let currentCell = collectionView.cellForItem(
                         at: indexPath
                       ) as? NCMediaCell,
-                      currentCell.identifier == ocId else {
+                      currentCell.identifier == ocId,
+                      // After a pinch the cell shows another size: a slower, older one must not replace it.
+                      ext == self.global.getSizeExtension(column: self.numberOfColumns, viewWidth: collectionView.bounds.width) else {
                     return
                 }
 

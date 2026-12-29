@@ -13,17 +13,10 @@ import Foundation
 ///
 /// Artwork is kept as `Data` instead of `UIImage` so the value stays `Sendable`.
 struct NCAudioNowPlayingMetadata: Sendable, Equatable {
-    var title: String
+    var title = ""
     var artist: String?
     var albumTitle: String?
     var artworkData: Data?
-
-    init(title: String = "", artist: String? = nil, albumTitle: String? = nil, artworkData: Data? = nil) {
-        self.title = title
-        self.artist = artist
-        self.albumTitle = albumTitle
-        self.artworkData = artworkData
-    }
 
     /// Builds the fallback shown when the audio file has no embedded tags:
     /// the file name without its extension and the server preview, if any.

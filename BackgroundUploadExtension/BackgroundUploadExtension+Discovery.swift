@@ -255,10 +255,10 @@ extension BackgroundUploadExtension {
 
         if let creationDate = asset.creationDate {
             metadata.creationDate = creationDate as NSDate
-        }
-
-        if let modificationDate = asset.modificationDate {
-            metadata.date = modificationDate as NSDate
+            // The Media timeline sorts by capture date: start from the asset's until the server sends its own.
+            metadata.datePhotosOriginal = creationDate as NSDate
+            // Also the modification date: Photos moves the asset's own on every edit of its metadata.
+            metadata.date = creationDate as NSDate
         }
 
         metadata.session = wifiOnly ? nkComm.identifierSessionUploadBackgroundWWan : nkComm.identifierSessionUploadBackground

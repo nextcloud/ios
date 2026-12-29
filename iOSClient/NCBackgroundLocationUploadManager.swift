@@ -65,8 +65,8 @@ class NCBackgroundLocationUploadManager: NSObject, @preconcurrency CLLocationMan
             return
         }
 
-        let location = locations.last
-        nkLog(tag: self.global.logTagLocation, emoji: .start, message: "Triggered by location change: \(location?.coordinate.latitude ?? 0), \(location?.coordinate.longitude ?? 0)")
+        // The position itself stays out of the log: only the trigger matters.
+        nkLog(tag: self.global.logTagLocation, emoji: .start, message: "Triggered by location change")
 
         Task.detached {
             await NCAutoUpload.shared.autoUploadBackgroundSync()

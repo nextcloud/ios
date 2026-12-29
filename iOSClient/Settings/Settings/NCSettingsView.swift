@@ -24,6 +24,7 @@ struct NCSettingsView: View {
     @State private var showSourceCode = false
 #if DEBUG
     @State private var isExportingDatabase = false
+    @State private var didDeleteMediaLabels = false
     @State private var showDatabaseExportError = false
     @State private var databaseExportError = ""
 #endif
@@ -234,22 +235,25 @@ struct NCSettingsView: View {
                     NCAcknowledgementsView(browserTitle: NSLocalizedString("_acknowledgements_", comment: ""))
                 }
                 // Terms & Privacy Conditions
-                Button(action: {
-                    showBrowser.toggle()
-                }, label: {
-                    HStack {
-                        Image(systemName: "shield.checkerboard")
-                            .font(.icon())
-                            .foregroundColor(Color(NCBrandColor.shared.iconImageColor))
-                            .frame(width: 39)
+                // A brand without a privacy page sets an empty address, and the row is hidden.
+                if let privacyURL = URL(string: NCBrandOptions.shared.privacy) {
+                    Button(action: {
+                        showBrowser.toggle()
+                    }, label: {
+                        HStack {
+                            Image(systemName: "shield.checkerboard")
+                                .font(.icon())
+                                .foregroundColor(Color(NCBrandColor.shared.iconImageColor))
+                                .frame(width: 39)
 
-                        Text(NSLocalizedString("_privacy_legal_", comment: ""))
-                            .font(.body)
+                            Text(NSLocalizedString("_privacy_legal_", comment: ""))
+                                .font(.body)
+                        }
+                    })
+                    .tint(Color(NCBrandColor.shared.textColor))
+                    .sheet(isPresented: $showBrowser) {
+                        NCBrowserWebView(urlBase: privacyURL, browserTitle: NSLocalizedString("_privacy_legal_", comment: ""))
                     }
-                })
-                .tint(Color(NCBrandColor.shared.textColor))
-                .sheet(isPresented: $showBrowser) {
-                    NCBrowserWebView(urlBase: URL(string: NCBrandOptions.shared.privacy)!, browserTitle: NSLocalizedString("_privacy_legal_", comment: ""))
                 }
                 // Source Code Nextcloud App
                 if !NCBrandOptions.shared.disable_source_code_in_settings {
@@ -287,6 +291,26 @@ struct NCSettingsView: View {
                 })
                 .tint(Color(NCBrandColor.shared.textColor))
                 .disabled(isExportingDatabase)
+
+                // Lets "Objects and scenes" in Media analyze the photos and translate the names again.
+                Button(action: {
+                    Task {
+                        await NCMediaLabelIndex.shared.removeAll()
+                        didDeleteMediaLabels = true
+                    }
+                }, label: {
+                    HStack {
+                        Image(systemName: "sparkle.magnifyingglass")
+                            .font(.icon())
+                            .foregroundColor(.orange)
+                            .frame(width: 39)
+
+                        Text(didDeleteMediaLabels ? "Media labels deleted" : "Delete media labels (objects and scenes)")
+                            .font(.body)
+                    }
+                })
+                .tint(Color(NCBrandColor.shared.textColor))
+                .disabled(didDeleteMediaLabels)
 
                 Button(action: {
                     Crashlytics.crashlytics().log("Test crash triggered")

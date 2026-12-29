@@ -30,19 +30,7 @@ extension NCManageDatabase {
 
     // MARK: - Realm write
 
-    /// Asynchronously creates a directory record in the database based on the provided metadata.
-    ///
-    /// This function performs the following steps inside a Realm write transaction:
-    /// 1. Creates a detached copy of the provided `tableMetadata`.
-    /// 2. Builds the correct `serverUrl` for the new directory (handling root directory case).
-    /// 3. Removes `tableDirectory` entries of other folders (different `ocId`) at the same server URL.
-    /// 4. Inserts or updates a `tableDirectory` entry with the relevant attributes from the metadata, including its server URL.
-    /// 5. Removes any existing `tableMetadata` entries for the same account, file name, and server URL.
-    /// 6. Inserts or updates the detached copy of the provided metadata.
-    ///
-    /// - Parameter metadata: The `tableMetadata` object containing directory information such as
-    ///   account, server URL, file name, etag, fileId, ocId, permissions, and workspace.
-    /// - Note: The operation is performed asynchronously and thread-safely within `performRealmWriteAsync`.
+    /// Writes a detached copy of the directory metadata with `writeDirectory(metadata:withEtag:in:)`.
     func createDirectory(metadata: tableMetadata, withEtag: Bool = true) async {
         let detached = metadata.detachedCopy()
 

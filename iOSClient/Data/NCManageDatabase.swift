@@ -20,6 +20,14 @@ final class NCManageDatabase: @unchecked Sendable {
     internal let core: NCManageDatabaseCore
     internal let utilityFileSystem = NCUtilityFileSystem()
 
+    /// Never used to read or write. While one Realm instance exists the database stays open,
+    /// so each operation does not open and close the file again, which takes its file lock.
+    /// Touch it only on `keepAliveQueue`.
+    private var keepAliveRealm: Realm?
+    /// Realm hands out the same instance to every caller on a thread. A queue of its own keeps
+    /// this instance away from the other operations, which would read old data through it.
+    private let keepAliveQueue = DispatchQueue(label: "com.nextcloud.realmKeepAliveQueue")
+
     init() {
         let dirGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
         let bundleUrl: URL = Bundle.main.bundleURL
@@ -61,6 +69,7 @@ final class NCManageDatabase: @unchecked Sendable {
             if let url = realm.configuration.fileURL {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
             }
+            keepRealmOpen()
         } catch let error {
             nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm open failed: \(error)")
             if let realmURL = databaseFileUrl {
@@ -83,6 +92,7 @@ final class NCManageDatabase: @unchecked Sendable {
                 if let url = realm.configuration.fileURL {
                     nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
                 }
+                keepRealmOpen()
             } catch {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm error: \(error)")
             }
@@ -105,6 +115,7 @@ final class NCManageDatabase: @unchecked Sendable {
             if let url = realm.configuration.fileURL {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
             }
+            keepRealmOpen()
             return true
         } catch {
             nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm error: \(error)")
@@ -146,6 +157,8 @@ final class NCManageDatabase: @unchecked Sendable {
             if let url = realm.configuration.fileURL {
                 nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Realm is located at: \(url.path)", consoleOnly: true)
             }
+            // No keepRealmOpen() here: an extension that keeps the database open while the app
+            // replaces the file in compactRealm() makes the next open in the app crash.
         } catch let error {
             nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm error: \(error)")
             isSuspendingDatabaseOperation = true
@@ -153,6 +166,24 @@ final class NCManageDatabase: @unchecked Sendable {
     }
 
     // MARK: -
+
+    /// Creates the instance that keeps the database open, once per process.
+    private func keepRealmOpen() {
+        keepAliveQueue.sync {
+            guard keepAliveRealm == nil else {
+                return
+            }
+            do {
+                let realm = try Realm(queue: keepAliveQueue)
+                // No refresh and no open read transaction, so no old version of the data is retained.
+                realm.autorefresh = false
+                realm.invalidate()
+                keepAliveRealm = realm
+            } catch {
+                nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .error, message: "Realm keep open error: \(error)")
+            }
+        }
+    }
 
     /// Forces a Realm flush by refreshing the latest state from disk.
     /// This ensures that the current thread has the most recent version
@@ -199,22 +230,77 @@ final class NCManageDatabase: @unchecked Sendable {
         }
     }
 
-    func clearDBCache() {
-        self.clearTable(tableAvatar.self)
-        self.clearTable(tableChunk.self)
-        self.clearTable(tableDirectory.self)
-        self.clearTable(TableDownloadLimit.self)
-        self.clearTable(tableExternalSites.self)
-        self.clearTable(tableLivePhoto.self)
-        self.clearTable(tableLocalFile.self)
-        self.clearTable(tableMediaMetadataBackfill.self)
-        self.clearTable(tableMediaPreviewBackfill.self)
-        self.clearTable(tableMetadata.self)
-        self.clearTable(tableMetadataTag.self)
-        self.clearTable(tableRecommendedFiles.self)
-        self.clearTable(tableShare.self)
-        self.clearTable(tableTrash.self)
-        self.clearTable(TableAlbum.self)
+    // MARK: - Clear cache
+
+    // Every Realm table belongs to exactly one of the two lists below; `NCClearCacheTablesTests` fails otherwise.
+    // To choose, ask:
+    // 1. Is the server the source of truth, so the data can be downloaded again? Then it is a cache table.
+    // 2. Does it describe data that Clear cache removes (downloaded files, previews)? Then it must be
+    //    a cache table too, or clearing would leave it describing files that are gone.
+    // 3. Is it work still to do, a record of work already done, or data that exists only on this device?
+    //    Then it is kept: removing it would repeat or lose that work, or lose the user's data.
+    // 4. Is it expensive to rebuild, and does it realign itself with the server as the app runs?
+    //    Then it is kept, together with the tables that refer to it. Clear cache frees space, and emptying
+    //    Realm tables frees none until the database is compacted.
+
+    /// Tables that Clear cache empties.
+    static var cacheTables: [Object.Type] {
+        [
+            // Downloaded files, and previews that could not be created: their files are removed.
+            // The entries of files made available offline stay, see `clearDBCache()`.
+            tableLocalFile.self, tableMediaPreviewBackfill.self,
+            // Server data that is cheap to download again
+            tableShare.self, TableDownloadLimit.self, tableTrash.self, tableRecommendedFiles.self,
+            // Uploads in progress, cancelled before the cache is cleared
+            tableChunk.self,
+            // Other server data
+            tableActivity.self, tableActivityLatestId.self, tableActivityPreview.self, tableActivitySubjectRich.self,
+            tableAvatar.self, tableComments.self, tableDashboardWidget.self, tableDashboardWidgetButton.self,
+            tableExternalSites.self, TableGroupfolders.self, TableGroupfoldersGroups.self,
+            // Place names from the system geocoder
+            tableGPS.self
+        ]
+    }
+
+    /// Tables that Clear cache keeps.
+    static var keptTables: [Object.Type] {
+        [
+            // Needed right away to talk to the server
+            tableAccount.self, tableCapabilities.self,
+            // Files and folders: rebuilding them means searching the whole Media library and reading the EXIF
+            // of every photo again, and they realign with the server as folders and Media are loaded.
+            // Their download state is in `tableLocalFile`, and `cancelAllTask()` resets their transfer state,
+            // so they stay consistent with the removed files. Folders made available offline stay so.
+            tableMetadata.self, NCKeyValue.self, tableMetadataTag.self, tableDirectory.self,
+            tableMediaMetadataBackfill.self, TableAlbum.self,
+            // Auto Upload history: without it the whole library would be uploaded again. The GRDB tables
+            // (`NCPhotoLibraryAsset`, `NCAutoUploadResource`) are kept for the same reason.
+            tableAutoUploadTransfer.self,
+            // Live Photos still to be linked on the server
+            tableLivePhoto.self,
+            // End-to-end encryption keys, locks and the counter that protects against rollback
+            tableE2eEncryption.self, tableE2eEncryptionLock.self, tableE2eMetadata.self, tableE2eMetadata12.self,
+            tableE2eUsers.self, tableE2eCounter.self,
+            // Data that exists only on this device
+            NCDBLayoutForView.self, tableVideo.self, tableTip.self, tableTag.self, TableSecurityGuardDiagnostics.self
+        ]
+    }
+
+    /// Empties the tables in `cacheTables`, for Clear cache.
+    func clearDBCache() async {
+        for table in Self.cacheTables where table != tableLocalFile.self {
+            await clearTableAsync(table)
+        }
+        await core.performRealmWriteAsync { realm in
+            Self.clearLocalFilesCache(in: realm)
+        }
+    }
+
+    /// Removes the entries of downloaded files; must be called inside a write transaction.
+    /// Available offline is the user's choice, not cache: those entries stay, as offline folders do,
+    /// and the next synchronization downloads their files again.
+    static func clearLocalFilesCache(in realm: Realm) {
+        realm.delete(realm.objects(tableLocalFile.self).filter("offline == false"))
     }
 
     func clearDatabase(account: String) {
@@ -426,6 +512,11 @@ final class NCManageDatabase: @unchecked Sendable {
     func compactRealm() throws {
         nkLog(tag: NCGlobal.shared.logTagDatabase, emoji: .start, message: "Start Compact Realm")
 
+        // The file is replaced below: the next open creates the instance again.
+        keepAliveQueue.sync {
+            keepAliveRealm = nil
+        }
+
         guard let dirGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: NCBrandOptions.shared.capabilitiesGroup) else {
             throw NSError(domain: "RealmMaintenance", code: 1, userInfo: [NSLocalizedDescriptionKey: "App Group container URL not found"])
         }
@@ -463,6 +554,8 @@ final class NCManageDatabase: @unchecked Sendable {
     // MARK: -
     // MARK: SWIFTUI PREVIEW
 
+#if DEBUG
+    /// Demo accounts for Xcode previews. Debug only, so the demo credentials never ship in a release build.
     func createDBForPreview() async {
         // Account
         let account = "marinofaggiana https://cloudtest.nextcloud.com"
@@ -480,4 +573,5 @@ final class NCManageDatabase: @unchecked Sendable {
         userProfile2.email = "cloudtest@nextcloud.com"
         await setAccountUserProfileAsync(account: account2, userProfile: userProfile2)
     }
+#endif
 }

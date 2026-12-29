@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import MapKit
 import NextcloudKit
 
 /// Image-only lower content. Actions and the fixed thumbnail area belong to the shared adaptive panel.
@@ -12,27 +13,54 @@ struct NCImageAdaptiveControlsView: View {
     let detailView: NCMediaViewerDetailView?
     let canGoPrevious: Bool
     let canGoNext: Bool
+    /// False with a single file: the row is left out and its room goes to the controls above.
+    var showsPageNavigation = true
     let onPrevious: () -> Void
     let onNext: () -> Void
+    /// Where photos were taken: the viewer's pages or, from the photo map, all its photos.
+    /// When set, a map of them replaces the information card.
+    var mapPins: [(ocId: String, coordinate: CLLocationCoordinate2D)] = []
+    var mapInitialPosition: (center: MKMapPoint, scale: Double)?
+    var onSelectPin: (_ ocIds: [String], _ position: (center: MKMapPoint, scale: Double)) -> Void = { _, _ in }
 
     var body: some View {
         GeometryReader { geometry in
-            let navigationHeight = NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: geometry.size.height)
-            let informationHeight = max(0, geometry.size.height - navigationHeight - NCMediaAdaptiveControlsLayout.spacing)
+            let navigationHeight = showsPageNavigation ? NCMediaAdaptiveControlsLayout.navigationHeight(availableHeight: geometry.size.height) : 0
+            let informationHeight = showsPageNavigation ? max(0, geometry.size.height - navigationHeight - NCMediaAdaptiveControlsLayout.spacing) : geometry.size.height
             VStack(spacing: NCMediaAdaptiveControlsLayout.spacing) {
-                NCMediaViewerDetailView(metadata: detailView?.metadata ?? metadata, exif: availableExif, showsOnlyAvailableData: true, backgroundStyle: .custom(.clear))
-                    .frame(height: informationHeight)
-                    .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+                if mapPins.isEmpty {
+                    NCMediaViewerDetailView(metadata: detailView?.metadata ?? metadata, exif: availableExif, showsOnlyAvailableData: true, backgroundStyle: .custom(.clear))
+                        .frame(height: informationHeight)
+                        .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
+                } else {
+                    photoMap(size: CGSize(width: geometry.size.width, height: informationHeight))
+                        .frame(height: informationHeight)
+                        .clipShape(.ncAdaptiveIsland)
+                }
 
                 // Both islands depend only on available space, never on Info visibility or metadata content.
-                pageActions
-                    .frame(height: navigationHeight)
-                    .layoutPriority(1)
+                if showsPageNavigation {
+                    pageActions
+                        .frame(height: navigationHeight)
+                        .layoutPriority(1)
+                }
             }
         }
         .foregroundStyle(Color.ncViewerAdaptiveControlForeground)
         .fontWeight(.bold)
         .tint(Color.ncViewerAdaptiveControlForeground)
+    }
+
+    /// One pin per photo: tapping a pin shows its photo above the fold, and paging selects its pin.
+    private func photoMap(size: CGSize) -> some View {
+        NCImageAdaptiveMapView(
+            pins: mapPins,
+            currentOcId: metadata.ocId,
+            pinColor: NCBrandColor.shared.getElement(account: metadata.account),
+            size: size,
+            initialPosition: mapInitialPosition,
+            onSelect: onSelectPin
+        )
     }
 
     private var pageActions: some View {
@@ -51,12 +79,12 @@ struct NCImageAdaptiveControlsView: View {
                     .font(.subheadline)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
-            .contentShape(RoundedRectangle(cornerRadius: 16))
+            .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
+            .contentShape(.ncAdaptiveIsland)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.ncAdaptiveControl)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.45)
+        .ncAdaptiveControlOpacity(isEnabled: isEnabled)
     }
 
     private var availableExif: NCExifData {

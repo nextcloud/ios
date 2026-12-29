@@ -11,17 +11,20 @@ extension NCMedia: NCSelectDelegate {
 
         Task {
             let home = utilityFileSystem.getHomeServer(session: session)
-            let mediaPath = serverUrl.replacingOccurrences(of: home, with: "")
-
-            await database.setAccountMediaPathAsync(mediaPath, account: session.account)
-
-            self.imageCache.removeAll()
-
-            await self.debouncerLoadDataSource.call {
-                await self.loadDataSource()
-            }
-
-            searchNewMedia()
+            await setMediaPath(serverUrl.replacingOccurrences(of: home, with: ""), account: session.account)
         }
+    }
+
+    /// Limits the timeline to a folder, given relative to the account's root, for example `/Photos`.
+    func setMediaPath(_ mediaPath: String, account: String) async {
+        await database.setAccountMediaPathAsync(mediaPath, account: account)
+
+        imageCache.removeAll()
+
+        await debouncerLoadDataSource.call {
+            await self.loadDataSource()
+        }
+
+        searchNewMedia()
     }
 }

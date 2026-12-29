@@ -106,6 +106,40 @@ extension NCManageDatabase {
         }
     }
 
+    /// Moves the auto uploads of one media type that have not started yet to the session that matches
+    /// the "Wi-Fi only" setting, so changing it while auto upload is active also applies to the queue.
+    /// Uploads already in progress keep their session.
+    func setAutoUploadWaitingSessionAsync(account: String, classFile: String, wifiOnly: Bool) async {
+        await core.performRealmWriteAsync { realm in
+            Self.setAutoUploadWaitingSession(in: realm, account: account, classFile: classFile, wifiOnly: wifiOnly)
+        }
+    }
+
+    /// Updates the waiting auto uploads in `realm`; must be called inside a write transaction.
+    static func setAutoUploadWaitingSession(in realm: Realm, account: String, classFile: String, wifiOnly: Bool) {
+        let sessionCellular = NextcloudKit.shared.nkCommonInstance.identifierSessionUploadBackground
+        let sessionWiFi = NextcloudKit.shared.nkCommonInstance.identifierSessionUploadBackgroundWWan
+        let oldSession = wifiOnly ? sessionCellular : sessionWiFi
+        let newSession = wifiOnly ? sessionWiFi : sessionCellular
+
+        // A Live Photo is a photo: its video waits with the session of the Photos setting, not the Videos one.
+        let isImage = classFile == NKTypeClassFile.image.rawValue
+        let mediaType = isImage
+            ? "(classFile == %@ OR (classFile == '\(NKTypeClassFile.video.rawValue)' AND livePhotoFile != ''))"
+            : "(classFile == %@ AND livePhotoFile == '')"
+        let metadatas = realm.objects(tableMetadata.self)
+            .filter("account == %@ AND \(mediaType) AND sessionSelector == %@ AND status == %d AND session == %@",
+                    account,
+                    classFile,
+                    NCGlobal.shared.selectorUploadAutoUpload,
+                    NCGlobal.shared.metadataStatusWaitUpload,
+                    oldSession)
+
+        for metadata in metadatas {
+            metadata.session = newSession
+        }
+    }
+
     /// Returns false if a file is busy, or nil if the transaction could not be committed.
     func setMetadataStatusWaitDeleteAsync(ocIds: Set<String>) async -> Bool? {
         let normalStatus = NCGlobal.shared.metadataStatusNormal

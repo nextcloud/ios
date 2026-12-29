@@ -170,9 +170,11 @@ struct NCAudioViewerContentView: View {
 
                         Spacer()
 
-                        NCAirPlayRoutePickerView(prioritizesVideoDevices: false)
-                            .frame(width: 38, height: 38)
-                            .audioControlGlassBackground(shape: Circle())
+                        if !NCBrandOptions.shared.disable_external_playback {
+                            NCAirPlayRoutePickerView(prioritizesVideoDevices: false)
+                                .frame(width: 38, height: 38)
+                                .audioControlGlassBackground(shape: Circle())
+                        }
                     }
                     .padding(.horizontal, 28)
                     .padding(.bottom, mainSpacing)
@@ -329,22 +331,6 @@ struct NCAudioViewerContentView: View {
 
         case .custom:
             return .white
-        }
-    }
-
-    private var secondaryForegroundStyle: Color {
-        switch backgroundStyle {
-        case .black:
-            return .white.opacity(0.55)
-
-        case .white:
-            return .black.opacity(0.55)
-
-        case .system:
-            return .secondary
-
-        case .custom:
-            return .white.opacity(0.65)
         }
     }
 
@@ -617,20 +603,13 @@ final class NCAudioViewerModel: ObservableObject {
         }
     }
 
-    func restart() {
-        seek(to: 0)
-
-        if isPlaying {
-            play()
-        }
-    }
-
     func seek(to seconds: Double) {
         guard let player else {
             return
         }
 
-        let clampedSeconds = min(max(seconds, 0), max(duration, 0))
+        // The duration is 0 until it is loaded: a skip from the Lock Screen must not go back to the start.
+        let clampedSeconds = duration > 0 ? min(max(seconds, 0), duration) : max(seconds, 0)
 
         currentTime = clampedSeconds
 
@@ -665,6 +644,14 @@ final class NCAudioViewerModel: ObservableObject {
         // Removes the Lock Screen controls, but only if this model owns them.
         NCAudioNowPlayingController.shared.deactivate(self)
         releasePlayer()
+
+        // The registry keeps this model until the app quits: do not keep the artwork with it.
+        // `configureNowPlaying` reads it again when the page is selected.
+        previewLoadTask?.cancel()
+        previewLoadTask = nil
+        fileNowPlayingMetadata = NCAudioNowPlayingMetadata()
+        nowPlayingFileName = nil
+        nowPlayingPreviewURL = nil
     }
 
     // MARK: - Private
@@ -818,6 +805,8 @@ final class NCAudioViewerModel: ObservableObject {
 
         default:
             // Buffering: playback was requested and continues by itself.
+            // The Lock Screen advances the position on its own, so it has to wait too.
+            NCAudioNowPlayingController.shared.updatePlayback(self, duration: duration, elapsedTime: currentTime, isPlaying: false)
             return
         }
 

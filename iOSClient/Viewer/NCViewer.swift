@@ -105,6 +105,14 @@ class NCViewer: NSObject {
     }
 
     private func QLPreview(metadata: tableMetadata, delegate: UIViewController? = nil) {
+        guard !NCBrandOptions.shared.disable_quicklook else {
+            Task { @MainActor in
+                let windowScene = SceneManager.shared.getWindowScene(controller: delegate?.tabBarController as? NCMainTabBarController)
+                await showInfoBanner(windowScene: windowScene, text: "_preview_not_available_")
+            }
+            return
+        }
+
         let item = URL(fileURLWithPath: utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId,
                                                                                           fileName: metadata.fileNameView,
                                                                                           userId: metadata.userId,

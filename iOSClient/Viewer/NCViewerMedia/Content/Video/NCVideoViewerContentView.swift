@@ -28,7 +28,7 @@ struct NCVideoViewerContentView: View {
     let onAutoPlayConsumed: (() -> Void)?
     let onToggleChrome: (() -> Void)?
     let onClose: ((_ ocId: String?) -> Void)?
-    let downloadVideo: (@MainActor () async throws -> URL)?
+    let downloadVideo: (@MainActor (_ onProgress: @escaping @Sendable (Double) -> Void) async throws -> URL)?
     let cancelVideoDownload: (@MainActor () async -> Void)?
 
     @ObservedObject private var playback = NCVideoPlaybackController.shared
@@ -41,12 +41,13 @@ struct NCVideoViewerContentView: View {
     @State var isLaunchingPlayback = false
     @State private var resolvedPlaybackURL: URL?
     @State private var presentsClientCertificate = false
+    @State private var isDirectLinkUnavailable = false
     @State private var isDownloadingPlayback = false
+    @State private var playbackDownloadProgress: Double?
     @State private var playbackDownloadTask: Task<Void, Never>?
     @State private var loadGeneration = UUID()
 
     private let resolver = NCVideoURLResolver()
-    private let forceDownloadBeforePlaybackForTesting = false
 
     @MainActor
     private static var resolvingTasks = [String: Task<(url: URL?, autoplay: Bool, error: NKError), Never>]()
@@ -71,7 +72,7 @@ struct NCVideoViewerContentView: View {
         onAutoPlayConsumed: (() -> Void)? = nil,
         onToggleChrome: (() -> Void)? = nil,
         onClose: ((_ ocId: String?) -> Void)? = nil,
-        downloadVideo: (@MainActor () async throws -> URL)? = nil,
+        downloadVideo: (@MainActor (_ onProgress: @escaping @Sendable (Double) -> Void) async throws -> URL)? = nil,
         cancelVideoDownload: (@MainActor () async -> Void)? = nil
     ) {
         self.metadata = metadata
@@ -241,9 +242,7 @@ private extension NCVideoViewerContentView {
                     isPlayEnabled: isPlaybackCoverPlayEnabled,
                     isLoading: isPlaybackCoverLoading,
                     isLaunchingPlayback: isLaunchingPlayback,
-                    statusMessage: isDownloadingPlayback
-                        ? NSLocalizedString("_download_in_progress_", comment: "")
-                        : nil,
+                    downloadProgress: isDownloadingPlayback ? playbackDownloadProgress : nil,
                     onCancel: isDownloadingPlayback
                         ? { cancelPlaybackDownload() }
                         : nil,
@@ -269,7 +268,6 @@ private extension NCVideoViewerContentView {
                 isPlayEnabled: false,
                 isLoading: true,
                 isLaunchingPlayback: true,
-                statusMessage: nil,
                 onCancel: nil,
                 onToggleChrome: onToggleChrome,
                 onPlay: { }
@@ -325,7 +323,6 @@ private extension NCVideoViewerContentView {
                 isPlayEnabled: false,
                 isLoading: false,
                 isLaunchingPlayback: false,
-                statusMessage: nil,
                 onCancel: nil,
                 onToggleChrome: onToggleChrome,
                 onPlay: { }
@@ -509,6 +506,7 @@ private extension NCVideoViewerContentView {
     @MainActor
     func resolveAndLoadVideo(expectedTaskIdentifier: String, expectedLoadGeneration: UUID) async {
         errorMessage = nil
+        isDirectLinkUnavailable = false
 
         if let localURL {
             loadResolvedVideo(url: localURL, expectedTaskIdentifier: expectedTaskIdentifier, expectedLoadGeneration: expectedLoadGeneration)
@@ -535,7 +533,19 @@ private extension NCVideoViewerContentView {
 
         guard result.error == .success,
               let url = result.url else {
-            errorMessage = ""
+            // The server can refuse direct links, for example when link sharing is disabled (403).
+            // The video is then downloaded with the account credentials before it plays.
+            // A request that did not get an answer (offline, timeout) or a server error is not a refusal:
+            // downloading would fail the same way, or start on its own with auto-advance.
+            let isRefused = result.error == .success || (400..<500).contains(result.error.errorCode)
+            guard downloadVideo != nil, isRefused else {
+                errorMessage = ""
+                return
+            }
+
+            hasRequestedPlayback = false
+            isDirectLinkUnavailable = true
+            playback.stopIfCurrent(ocId: metadata.ocId)
             return
         }
 
@@ -588,9 +598,18 @@ private extension NCVideoViewerContentView {
 // MARK: - Download Before Playback
 
 private extension NCVideoViewerContentView {
+    /// True when the video cannot stream from the server: there is no direct link,
+    /// or AVPlayer cannot use its certificate or present the account's client certificate.
     var requiresDownloadBeforePlayback: Bool {
-        guard localURL == nil,
-              let resolvedPlaybackURL else {
+        guard localURL == nil else {
+            return false
+        }
+
+        if isDirectLinkUnavailable {
+            return true
+        }
+
+        guard let resolvedPlaybackURL else {
             return false
         }
 
@@ -600,10 +619,6 @@ private extension NCVideoViewerContentView {
     func requiresDownloadBeforePlayback(for url: URL) -> Bool {
         guard !url.isFileURL else {
             return false
-        }
-
-        if forceDownloadBeforePlaybackForTesting {
-            return true
         }
 
         return NCVideoURLResolver.requiresDownloadBeforePlayback(url: url, urlBase: metadata.urlBase, presentsClientCertificate: presentsClientCertificate)
@@ -623,11 +638,20 @@ private extension NCVideoViewerContentView {
 
         playbackDownloadTask?.cancel()
         isDownloadingPlayback = true
+        // Start at 0 so the ring shows at once, not only after the first progress update.
+        playbackDownloadProgress = 0
         errorMessage = nil
 
         playbackDownloadTask = Task { @MainActor in
             do {
-                let downloadedURL = try await downloadVideo()
+                let downloadedURL = try await downloadVideo { fraction in
+                    // Whole percents are enough and keep the view from redrawing on every received packet.
+                    let percent = (fraction * 100).rounded(.down) / 100
+                    Task { @MainActor in
+                        guard isDownloadingPlayback, percent != playbackDownloadProgress else { return }
+                        playbackDownloadProgress = percent
+                    }
+                }
                 try Task.checkCancellation()
 
                 guard isStableSelection(expectedTaskIdentifier: expectedTaskIdentifier, expectedLoadGeneration: expectedLoadGeneration) else {
@@ -636,6 +660,7 @@ private extension NCVideoViewerContentView {
 
                 playbackDownloadTask = nil
                 isDownloadingPlayback = false
+                isDirectLinkUnavailable = false
                 resolvedPlaybackURL = downloadedURL
                 hasRequestedPlayback = true
 
@@ -643,7 +668,9 @@ private extension NCVideoViewerContentView {
             } catch is CancellationError {
                 return
             } catch {
-                guard expectedTaskIdentifier == taskIdentifier,
+                // Cancel stops the network request, which fails with its own error rather than CancellationError.
+                guard !Task.isCancelled,
+                      expectedTaskIdentifier == taskIdentifier,
                       expectedLoadGeneration == loadGeneration,
                       isSelected else {
                     return

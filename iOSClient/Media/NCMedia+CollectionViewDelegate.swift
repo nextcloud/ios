@@ -149,7 +149,8 @@ extension NCMedia: UICollectionViewDelegate {
         else {
             return nil
         }
-        let identifier = indexPath as NSCopying
+        // The photo, not its position: new photos can arrive while the menu is open and move it.
+        let identifier = ocId as NSString
         let image = utility.getImage(ocId: metadata.ocId, etag: metadata.etag, ext: global.previewExt1024, userId: metadata.userId, urlBase: metadata.urlBase)
         let sender = collectionView.cellForItem(at: indexPath) ?? collectionView
 
@@ -163,7 +164,8 @@ extension NCMedia: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration, animator: UIContextMenuInteractionCommitAnimating) {
         animator.addCompletion {
-            if let indexPath = configuration.identifier as? IndexPath {
+            if let ocId = configuration.identifier as? String,
+               let indexPath = self.dataSource.indexPath(forOcId: ocId) {
                 self.collectionView(collectionView, didSelectItemAt: indexPath)
             }
         }

@@ -6,24 +6,15 @@ import UIKit
 import StoreKit
 
 class NCStoreReview: NSObject {
-    let runIncrementerSetting = "numberOfRuns"
     let minimumRunCount = 5
 
     func getRunCounts() -> Int {
-        let uDefaults = UserDefaults()
-        let savedRuns = uDefaults.value(forKey: runIncrementerSetting)
-        var runs = 0
-        if savedRuns != nil {
-            runs = savedRuns as? Int ?? 0
-        }
-        return runs
+        return NCPreferences().appRunCount
     }
 
     func incrementAppRuns() {
-        let uDefaults = UserDefaults()
-        let runs = getRunCounts() + 1
-        uDefaults.setValuesForKeys([runIncrementerSetting: runs])
-        uDefaults.synchronize()
+        let preferences = NCPreferences()
+        preferences.appRunCount += 1
     }
 
     func showStoreReview() {

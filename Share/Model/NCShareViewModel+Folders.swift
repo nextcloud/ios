@@ -21,6 +21,16 @@ extension NCShareViewModel {
         return rows
     }
 
+    /// The favorites list replaces the tree only when there is something to show.
+    var isShowingFavoriteFolders: Bool {
+        showsFavoriteFolders && !favoriteFolders.isEmpty
+    }
+
+    func setShowsFavoriteFolders(_ shows: Bool) {
+        showsFavoriteFolders = shows
+        recentFoldersStore.setShowsFavorites(shows, account: sessionStore.getSession().account)
+    }
+
     func resetFolderBrowser(preservingContent: Bool = false) {
         folderBrowserID = UUID()
         folderSelectionTask?.cancel()
@@ -33,6 +43,8 @@ extension NCShareViewModel {
         if !preservingContent {
             rootFolder = nil
             recentFolders = []
+            favoriteFolders = []
+            showsFavoriteFolders = false
             selectedFolder = nil
             isRecentFolderSelected = false
             folderChildren = [:]
@@ -61,6 +73,7 @@ extension NCShareViewModel {
                 isEncrypted: item.isEncrypted)
         }
         let cached = await cachedFolderChildren(at: home, session: session)
+        let favorites = await cachedFavoriteFolders(home: home, session: session)
         guard isCurrentBrowser(browserID, account: session.account) else { return }
         // Publish the replacement snapshot together, without an empty intermediate list.
         rootFolder = root
@@ -69,6 +82,8 @@ extension NCShareViewModel {
         isRecentFolderSelected = false
         expandedFolderURLs = [home]
         recentFolders = recent
+        favoriteFolders = favorites
+        showsFavoriteFolders = recentFoldersStore.showsFavorites(account: session.account)
         folderChildren = [home: cached]
     }
 
@@ -138,6 +153,7 @@ extension NCShareViewModel {
                 if result.error.errorCode == NCGlobal.shared.errorResourceNotFound || result.error == .success {
                     recentFoldersStore.remove(serverUrl: folder.serverUrl, account: session.account)
                     recentFolders.removeAll { $0.serverUrl == folder.serverUrl }
+                    favoriteFolders.removeAll { $0.serverUrl == folder.serverUrl }
                     if fromRecents { return }
                 }
                 if !automatically {
@@ -249,6 +265,20 @@ extension NCShareViewModel {
             : NSPredicate(format: "account == %@ AND serverUrl == %@ AND directory == true AND fileName != %@ AND NOT fileName BEGINSWITH[c] %@", session.account, url, NextcloudKit.shared.nkCommonInstance.rootFileName, ".")
         let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate, withLayout: layout, withAccount: session.account)
         return folderSnapshots(metadatas, parent: nil, session: session)
+    }
+
+    /// Favorite folders at any depth, as the app last synced them.
+    private func cachedFavoriteFolders(home: String, session: NCSession.Session) async -> [NCShareFolderItem] {
+        let predicate = NSPredicate(format: "account == %@ AND directory == true AND favorite == true", session.account)
+        let metadatas = await NCManageDatabase.shared.getMetadatasAsync(predicate: predicate)
+        var seen: Set<String> = []
+        return metadatas
+            .map { metadata in
+                let url = utilityFileSystem.createServerUrl(serverUrl: metadata.serverUrl, fileName: metadata.fileName)
+                return folderSnapshot(metadata, url: url, parent: nil, session: session)
+            }
+            .filter { $0.serverUrl.hasPrefix(home + "/") && seen.insert($0.serverUrl).inserted }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private func folderSnapshots(_ metadatas: [tableMetadata], parent: tableMetadata?, session: NCSession.Session) -> [NCShareFolderItem] {

@@ -69,17 +69,19 @@ struct NCSettingsAdvancedView: View {
             })
 
             // Save camera media to camera roll
-            Section(content: {
-                Toggle(NSLocalizedString("_save_to_camera_roll_", comment: ""), isOn: $model.saveCameraMediaToCameraRoll)
-                    .font(.body)
-                    .tint(Color(NCBrandColor.shared.getElement(account: model.session.account)))
-                    .onChange(of: model.saveCameraMediaToCameraRoll) {
-                        model.updateSaveCameraMediaToCameraRoll()
-                    }
-            }, footer: {
-                Text(NSLocalizedString("_save_to_camera_roll_desc_", comment: ""))
-                    .font(.footnote)
-            })
+            if !NCBrandOptions.shared.disable_save_to_photo_library {
+                Section(content: {
+                    Toggle(NSLocalizedString("_save_to_camera_roll_", comment: ""), isOn: $model.saveCameraMediaToCameraRoll)
+                        .font(.body)
+                        .tint(Color(NCBrandColor.shared.getElement(account: model.session.account)))
+                        .onChange(of: model.saveCameraMediaToCameraRoll) {
+                            model.updateSaveCameraMediaToCameraRoll()
+                        }
+                }, footer: {
+                    Text(NSLocalizedString("_save_to_camera_roll_desc_", comment: ""))
+                        .font(.footnote)
+                })
+            }
             // Section : Files App
             if !NCBrandOptions.shared.disable_openin_file {
                 Section(content: {
@@ -203,6 +205,12 @@ struct NCSettingsAdvancedView: View {
                             .foregroundColor(Color(NCBrandColor.shared.iconImageColor))
                         Text(NSLocalizedString("_clear_cache_", comment: ""))
                             .font(.body)
+                        Spacer()
+                        if let cacheSize = model.cacheSize {
+                            Text(cacheSize)
+                                .font(.body)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 })
                 .tint(Color(UIColor.label))
@@ -216,7 +224,7 @@ struct NCSettingsAdvancedView: View {
                 Text(NSLocalizedString("_delete_files_desc_", comment: ""))
                     .font(.headline)
             }, footer: {
-                Text("_clear_cache_footer_")
+                Text(NSLocalizedString("_clear_cache_footer_", comment: ""))
                     .multilineTextAlignment(.leading)
                     .font(.footnote)
             })
@@ -255,6 +263,9 @@ struct NCSettingsAdvancedView: View {
         .navigationBarTitle(NSLocalizedString("_advanced_", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .defaultViewModifier(model)
+        .task {
+            await model.updateCacheSize()
+        }
     }
 
     private var fileNameMaskFooter: AttributedString {

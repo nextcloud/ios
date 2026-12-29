@@ -14,6 +14,7 @@ final class TableAlbum: Object {
     @Persisted var itemCount: Int?
     @Persisted var location: String?
     @Persisted var dateRange: String?
+    /// JSON of `NKPhotoAlbum.collaboratorList`. The server's own text for this property holds no data.
     @Persisted var collaborators: String?
     @Persisted var photosLoaded = false
     @Persisted var photos: List<String>
@@ -45,30 +46,38 @@ final class TableAlbum: Object {
         itemCount = album.itemCount
         location = album.location
         dateRange = album.dateRange
-        collaborators = album.collaborators
+        collaborators = (try? JSONEncoder().encode(album.collaboratorList)).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     var album: NKPhotoAlbum {
-        NKPhotoAlbum(account: account, href: href, lastPhotoId: lastPhotoId,
-                     itemCount: itemCount, location: location, dateRange: dateRange,
-                     collaborators: collaborators)
+        let collaboratorList = collaborators
+            .flatMap { try? JSONDecoder().decode([NKPhotoAlbumCollaborator].self, from: Data($0.utf8)) } ?? []
+        return NKPhotoAlbum(account: account, href: href, lastPhotoId: lastPhotoId,
+                            itemCount: itemCount, location: location, dateRange: dateRange,
+                            collaboratorList: collaboratorList)
     }
 }
 
 extension NCManageDatabase {
     /// An empty database returns an empty list; nil means the Realm read failed.
-    func getAlbums(account: String) -> [NKPhotoAlbum]? {
+    /// The account's albums or, with `places`, the places the Photos app groups photos into.
+    /// Both are stored in the same table; the collection comes from each entry's path.
+    func getAlbums(account: String, places: Bool = false) -> [NKPhotoAlbum]? {
         core.performRealmRead { realm in
             realm.objects(TableAlbum.self).filter("account == %@", account).map(\.album)
+                .filter { ($0.collection == .places) == places }
         }
     }
 
-    /// Reconcile this account's albums without replacing cached photo references.
-    func replaceAlbums(_ albums: [NKPhotoAlbum], account: String) {
+    /// Reconcile this account's albums, or its places, without replacing cached photo references.
+    func replaceAlbums(_ albums: [NKPhotoAlbum], account: String, places: Bool = false) {
         core.performRealmWrite { realm in
-            let albums = albums.filter { $0.account == account }
+            let albums = albums.filter { $0.account == account && ($0.collection == .places) == places }
             let ids = albums.map(\.id)
-            realm.delete(realm.objects(TableAlbum.self).filter("account == %@ AND NOT (primaryKey IN %@)", account, ids))
+            let removed = realm.objects(TableAlbum.self)
+                .filter("account == %@ AND NOT (primaryKey IN %@)", account, ids)
+                .filter { ($0.album.collection == .places) == places }
+            realm.delete(removed)
             for album in albums {
                 if let existing = realm.object(ofType: TableAlbum.self, forPrimaryKey: album.id) {
                     existing.update(from: album)
@@ -86,6 +95,18 @@ extension NCManageDatabase {
                   entry.photosLoaded else { return nil }
             return entry.metadatas(in: realm)
         }
+    }
+
+    /// The albums whose saved photos still match the server's: same last photo and as many photos.
+    /// Read before `replaceAlbums`, which updates the last photo.
+    func albumIdsWithCurrentPhotos(_ albums: [NKPhotoAlbum]) -> Set<String> {
+        core.performRealmRead { realm in
+            Set(albums.filter { album in
+                guard let entry = realm.object(ofType: TableAlbum.self, forPrimaryKey: album.id),
+                      entry.photosLoaded else { return false }
+                return entry.lastPhotoId == album.lastPhotoId && entry.photos.count == album.itemCount
+            }.map(\.id))
+        } ?? []
     }
 
     func replaceAlbumPhotos(_ photos: [tableMetadata], album: NKPhotoAlbum) {

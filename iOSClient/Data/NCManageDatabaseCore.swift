@@ -80,6 +80,12 @@ final class NCManageDatabaseCore {
             }
         }
 
+        if oldSchemaVersion < 426 {
+            // Media search now returns the capture date: rescan to fill it for existing placeholders.
+            // Use the class name: some extension targets compile this file without the backfill table.
+            migration.deleteData(forType: "tableMediaMetadataBackfill")
+        }
+
         //
         // AUTOMATIC / DEFENSIVE MIGRATIONS
         //

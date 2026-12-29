@@ -51,13 +51,6 @@ class NCService: NSObject {
         let userId = NCSession.shared.getSession(account: account).userId
         let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
 
-        if serverUrl.isInsecureHTTPURL {
-            await showWarningBanner(windowScene: windowScene,
-                                    subtitle: "_http_account_insecure_",
-                                    systemImage: "lock.slash.fill",
-                                    imageAnimation: .none)
-        }
-
         // A banner left by the previously active account doesn't apply to this one.
         await NCClientCertificateBanner.shared.dismiss(windowScene: windowScene, keepingAccount: account)
 

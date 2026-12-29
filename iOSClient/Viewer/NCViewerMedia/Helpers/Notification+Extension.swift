@@ -10,4 +10,7 @@ extension Notification.Name {
     // Do not use it for normal video-to-video navigation because it dismisses
     // all active audio/video playback controllers.
     static let ncMediaViewerStopPlayback = Notification.Name("ncMediaViewerStopPlayback")
+
+    // Posted with the page's ocId as object when an image page first shows its photo.
+    static let ncMediaViewerImageShown = Notification.Name("ncMediaViewerImageShown")
 }

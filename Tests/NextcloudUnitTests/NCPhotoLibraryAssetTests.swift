@@ -85,7 +85,7 @@ struct NCPhotoLibraryAssetTests {
         #expect(try await database.uploadedPhotoLibraryAssets(account: "second").map(\.assetLocalIdentifier) == ["shared-identifier"])
     }
 
-    @Test("Clearing the local database removes uploaded asset state")
+    @Test("Removing an account clears its uploaded asset state")
     func clearDatabase() async throws {
         let database = try makeDatabase()
         try await database.recordPhotoLibraryAssetUpload(
@@ -96,7 +96,7 @@ struct NCPhotoLibraryAssetTests {
             creationDate: Date()
         )
 
-        try await database.clearDBCache()
+        try await database.clearDatabase(account: "account")
 
         #expect(try await database.uploadedPhotoLibraryAssets(account: "account").isEmpty)
     }

@@ -56,13 +56,18 @@ struct AddToAlbumsListView: View {
                         .listRowSeparator(.hidden)
                     }
 
-                    Section(header: Text(NSLocalizedString("_albums_list_own_albums_heading_", comment: ""))
+                    let sections = [
+                        (title: NSLocalizedString("_albums_list_own_albums_heading_", comment: ""), albums: viewModel.albums.filter { !$0.isShared }),
+                        (title: NSLocalizedString("_albums_list_shared_albums_heading_", comment: ""), albums: viewModel.albums.filter(\.isShared))
+                    ].filter { !$0.albums.isEmpty }
+                    ForEach(sections, id: \.title) { section in
+                    Section(header: Text(section.title)
                         .listRowInsets(EdgeInsets())
                         .font(.system(size: 17, weight: .bold))
                         .foregroundColor(.primary)
                         .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity, alignment: .leading)) {
-                            ForEach(viewModel.albums) { album in
+                            ForEach(section.albums) { album in
                                 AlbumRow(album: album, localAccount: localAccount)
                                     .padding(.vertical, 8)
                                     .onTapGesture {
@@ -77,6 +82,7 @@ struct AddToAlbumsListView: View {
                                     .listRowSeparator(.hidden)
                             }
                         }
+                    }
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
@@ -115,12 +121,19 @@ struct AddToAlbumsListView: View {
         if viewModel.isLoading {
             ProgressView(NSLocalizedString("_albums_list_loading_msg_", comment: ""))
         } else if let error = viewModel.errorMessage {
+            // Centered like the errors of the other Media and Albums screens.
             ScrollView(.vertical) {
-                VStack {
-                    Spacer()
+                ContentUnavailableView {
+                    Label {
+                        Text(NSLocalizedString("_albums_", comment: ""))
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                            .foregroundStyle(.tint)
+                    }
+                } description: {
                     Text(error)
-                    Spacer()
                 }
+                .containerRelativeFrame(.vertical)
             }
             .refreshable {
                 viewModel.onPulledToRefresh()
@@ -146,7 +159,7 @@ struct AlbumRow: View {
                 .cornerRadius(6)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(album.name)
+                Text(album.displayName)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundColor(.primary)
                     .lineLimit(1)
@@ -175,7 +188,7 @@ struct AlbumRow: View {
             formatter.dateStyle = .medium
             parts.append(formatter.string(from: end))
         } else if count == 0, let created = album.startDate {
-            formatter.dateFormat = "MMMM yyyy" // "MMMM" for full month name, "yyyy" for year
+            formatter.setLocalizedDateFormatFromTemplate("MMMM yyyy")
             parts.append(formatter.string(from: created))
         }
         return parts.joined(separator: " - ")

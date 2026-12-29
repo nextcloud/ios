@@ -46,7 +46,6 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
     @Published private(set) var isRequestingLocationAuthorization = false
     @Published var showLocationExplanation = false
     @Published var showLocationSettings = false
-    private let locationExplanationShownKey = "locationExplanationShown"
     /// Whether the experimental PhotoKit background upload extension is enabled.
     @Published var backgroundUploadExtensionEnabled: Bool = false
     @Published private(set) var allowsPhotoKitUpload = true
@@ -145,8 +144,10 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
 
     /// Updates the auto-upload image over WWAN setting.
     func handleAutoUploadWWAnPhotoChange(newValue: Bool) {
+        let account = session.account
         Task {
-            await database.updateAccountPropertyAsync(\.autoUploadWWAnPhoto, value: newValue, account: session.account)
+            await database.updateAccountPropertyAsync(\.autoUploadWWAnPhoto, value: newValue, account: account)
+            await database.setAutoUploadWaitingSessionAsync(account: account, classFile: NKTypeClassFile.image.rawValue, wifiOnly: newValue)
         }
     }
 
@@ -159,8 +160,10 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
 
     /// Updates the auto-upload video over WWAN setting.
     func handleAutoUploadWWAnVideoChange(newValue: Bool) {
+        let account = session.account
         Task {
-            await database.updateAccountPropertyAsync(\.autoUploadWWAnVideo, value: newValue, account: session.account)
+            await database.updateAccountPropertyAsync(\.autoUploadWWAnVideo, value: newValue, account: account)
+            await database.setAutoUploadWaitingSessionAsync(account: account, classFile: NKTypeClassFile.video.rawValue, wifiOnly: newValue)
         }
     }
 
@@ -405,7 +408,7 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
             NCPreferences().location = true
             locationAutoUploadPermissionGranted = true
         case .notDetermined:
-            if UserDefaults.standard.bool(forKey: locationExplanationShownKey) {
+            if NCPreferences().locationExplanationShown {
                 requestLocationAuthorization()
             } else {
                 showLocationExplanation = true
@@ -419,7 +422,7 @@ class NCAutoUploadModel: ObservableObject, ViewOnAppearHandling {
     func requestLocationAuthorization() {
         guard !isRequestingLocationAuthorization else { return }
 
-        UserDefaults.standard.set(true, forKey: locationExplanationShownKey)
+        NCPreferences().locationExplanationShown = true
         isRequestingLocationAuthorization = true
         Task {
             if await NCBackgroundLocationUploadManager.shared.requestAuthorizationAlwaysAsync() {

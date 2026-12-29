@@ -12,6 +12,8 @@ struct NCMediaViewerThumbnailStrip: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject var model: NCMediaViewerModel
     var onSelectPage: ((_ index: Int) -> Void)?
+    /// The adaptive lower panel: thumbnails are sunken into their island and the current one is raised.
+    var usesAdaptiveRelief = false
 
     var body: some View {
         let isRegularWidth = horizontalSizeClass == .regular
@@ -21,6 +23,7 @@ struct NCMediaViewerThumbnailStrip: View {
             numberOfPages: model.numberOfPages,
             reloadRevision: model.thumbnailReloadRevision,
             isRegularWidth: isRegularWidth,
+            usesAdaptiveRelief: usesAdaptiveRelief,
             metadataProvider: { index in
                 model.metadataForThumbnail(at: index)
             },
@@ -63,7 +66,7 @@ extension View {
     func ncAdaptiveThumbnailIsland() -> some View {
         padding(.horizontal, NCMediaAdaptiveControlsLayout.spacing)
             .frame(maxWidth: .infinity)
-            .ncAdaptiveControlSurface(shape: RoundedRectangle(cornerRadius: 16))
+            .ncAdaptiveControlSurface(shape: .ncAdaptiveIsland)
     }
 }
 
@@ -121,6 +124,7 @@ struct NCMediaViewerThumbnail: UIViewRepresentable, Equatable {
     let numberOfPages: Int
     let reloadRevision: Int
     let isRegularWidth: Bool
+    var usesAdaptiveRelief = false
     let metadataProvider: (_ index: Int) -> NCMediaViewerItem?
     let metadataResolver: (_ index: Int) async -> NCMediaViewerItem?
     let previewURLProvider: (_ metadata: NCMediaViewerItem) async -> URL?
@@ -162,6 +166,7 @@ struct NCMediaViewerThumbnail: UIViewRepresentable, Equatable {
 
         context.coordinator.collectionView = collectionView
         context.coordinator.isRegularWidth = isRegularWidth
+        context.coordinator.usesAdaptiveRelief = usesAdaptiveRelief
         collectionView.onBoundsSizeChanged = { [weak coordinator = context.coordinator] size in
             coordinator?.collectionViewBoundsDidChange(size)
         }
@@ -219,6 +224,7 @@ extension NCMediaViewerThumbnail {
         var numberOfPages: Int
         var reloadRevision: Int
         var isRegularWidth = false
+        var usesAdaptiveRelief = false
         var metadataProvider: (_ index: Int) -> NCMediaViewerItem?
         var metadataResolver: (_ index: Int) async -> NCMediaViewerItem?
         var previewURLProvider: (_ metadata: NCMediaViewerItem) async -> URL?
@@ -558,6 +564,9 @@ extension NCMediaViewerThumbnail {
             lastSentSelectedIndex = centeredIndex
             selectionFeedbackGenerator.selectionChanged()
             selectionFeedbackGenerator.prepare()
+            UIView.animate(withDuration: 0.15, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+                self.refreshVisibleCells()
+            }
 
             prefetchThumbnailsAround(centeredIndex)
             onSelect(centeredIndex)
@@ -669,7 +678,9 @@ extension NCMediaViewerThumbnail {
             let isDeleted = isDeletedProvider(index)
             let metadata = isDeleted ? nil : metadataProvider(index)
             let ocId = metadata?.ocId
-            let isCurrent = shouldEmphasizeSelectedThumbnail && isDisplayedCurrentThumbnail(at: index)
+            // While the strip is dragged the items keep one width, so the offset stays stable; the centered
+            // thumbnail is still drawn larger, over its neighbours, so the current one is visible before release.
+            let isCurrent = (shouldEmphasizeSelectedThumbnail || isUserScrollingThumbnails) && isDisplayedCurrentThumbnail(at: index)
             let isVideo = !isDeleted && metadata?.classFile == NKTypeClassFile.video.rawValue
             let isAudio = !isDeleted && metadata?.classFile == NKTypeClassFile.audio.rawValue
             let isMetadataResolved = metadata != nil
@@ -693,7 +704,10 @@ extension NCMediaViewerThumbnail {
                 isAudio: isAudio,
                 isMetadataResolved: isMetadataResolved,
                 shouldShowPlaceholder: shouldShowPlaceholder,
-                isDeleted: isDeleted
+                isDeleted: isDeleted,
+                usesAdaptiveRelief: usesAdaptiveRelief,
+                // Flat thumbnails have no relief to set the larger one apart, so it leaves a gap to its neighbours.
+                keepsGapWhenCurrent: isUserScrollingThumbnails && !usesAdaptiveRelief
             )
         }
 
@@ -848,13 +862,24 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
     private let placeholderIconView = UIImageView(image: UIImage(systemName: "photo"))
     private let playIconView = UIImageView(image: UIImage(systemName: "play.fill"))
 
+    // Adaptive lower panel only: the current thumbnail casts the relief of a control from behind,
+    // the others sit in a well with inner shadows, like the slider thumb on its track.
+    private let raisedView = UIView()
+    private let insetView = UIView()
+
     private var isCurrentThumbnail = false
     private var isRegularWidth = false
+    private var usesAdaptiveRelief = false
+    private var keepsGapWhenCurrent = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
 
         setupViews()
+        // The relief resolves its dynamic colors when it is laid out.
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (cell: Self, _: UITraitCollection) in
+            cell.setNeedsLayout()
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -889,9 +914,11 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
     override func layoutSubviews() {
         super.layoutSubviews()
 
-        let thumbnailSize = isCurrentThumbnail
-            ? NCMediaViewerThumbnailLayout.selectedThumbnailSize(isRegularWidth: isRegularWidth)
-            : NCMediaViewerThumbnailLayout.thumbnailSize(isRegularWidth: isRegularWidth)
+        let baseSize = NCMediaViewerThumbnailLayout.thumbnailSize(isRegularWidth: isRegularWidth)
+        let currentSize = keepsGapWhenCurrent
+            ? baseSize + NCMediaViewerThumbnailLayout.itemSpacing(isRegularWidth: isRegularWidth)
+            : NCMediaViewerThumbnailLayout.selectedThumbnailSize(isRegularWidth: isRegularWidth)
+        let thumbnailSize = isCurrentThumbnail ? currentSize : baseSize
 
         let thumbnailFrame = CGRect(
             x: (contentView.bounds.width - thumbnailSize) / 2,
@@ -900,16 +927,32 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
             height: thumbnailSize
         )
 
-        imageView.frame = thumbnailFrame
-        placeholderView.frame = thumbnailFrame
+        // A sunken thumbnail sits inside its well, so the carved rim shows around any picture.
+        let isSunken = usesAdaptiveRelief && !isCurrentThumbnail
+        let rim = isSunken ? UIColor.ncViewerAdaptiveThumbnailRim : 0
+        let pictureFrame = thumbnailFrame.insetBy(dx: rim, dy: rim)
+        imageView.frame = pictureFrame
+        placeholderView.frame = pictureFrame
+        imageView.layer.cornerRadius = NCMediaViewerThumbnailLayout.cornerRadius - rim
+        placeholderView.layer.cornerRadius = NCMediaViewerThumbnailLayout.cornerRadius - rim
 
         placeholderIconView.center = CGPoint(x: placeholderView.bounds.midX, y: placeholderView.bounds.midY)
 
         playIconView.center = CGPoint(x: thumbnailFrame.midX, y: thumbnailFrame.midY)
+
+        raisedView.isHidden = !(usesAdaptiveRelief && isCurrentThumbnail)
+        insetView.isHidden = !isSunken
+        guard usesAdaptiveRelief else { return }
+        raisedView.frame = thumbnailFrame
+        insetView.frame = thumbnailFrame
+        raisedView.ncApplyAdaptiveControlRelief(cornerRadius: NCMediaViewerThumbnailLayout.cornerRadius, scale: UIColor.ncViewerAdaptiveThumbnailRelief)
+        insetView.ncApplyAdaptiveControlInset(isVisible: true, cornerRadius: NCMediaViewerThumbnailLayout.cornerRadius, depth: UIColor.ncViewerAdaptiveThumbnailInsetDepth)
     }
 
-    func configure(image: UIImage?, isCurrent: Bool, isRegularWidth: Bool, isVideo: Bool, isAudio: Bool, isMetadataResolved: Bool, shouldShowPlaceholder: Bool, isDeleted: Bool) {
+    func configure(image: UIImage?, isCurrent: Bool, isRegularWidth: Bool, isVideo: Bool, isAudio: Bool, isMetadataResolved: Bool, shouldShowPlaceholder: Bool, isDeleted: Bool, usesAdaptiveRelief: Bool = false, keepsGapWhenCurrent: Bool = false) {
         isCurrentThumbnail = isCurrent
+        self.keepsGapWhenCurrent = keepsGapWhenCurrent
+        self.usesAdaptiveRelief = usesAdaptiveRelief
         self.isRegularWidth = isRegularWidth
         imageView.image = isDeleted ? nil : image
         placeholderView.isHidden = !shouldShowPlaceholder
@@ -971,6 +1014,12 @@ private final class NCMediaViewerThumbnailUICollectionCell: UICollectionViewCell
         playIconView.layer.shadowRadius = 4
         playIconView.layer.shadowOffset = CGSize(width: 0, height: 2)
 
+        raisedView.isHidden = true
+        insetView.isHidden = true
+        insetView.isUserInteractionEnabled = false
+
+        contentView.addSubview(raisedView)
+        contentView.addSubview(insetView)
         contentView.addSubview(imageView)
         contentView.addSubview(placeholderView)
         placeholderView.addSubview(placeholderIconView)

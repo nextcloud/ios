@@ -1219,7 +1219,7 @@ extension NCVideoVLCViewController: NCSelectDelegate {
                 if let existingURL = await model.loader.localMediaURL(for: item) {
                     localURL = existingURL
                 } else {
-                    localURL = try await model.loader.downloadMedia(for: item, onDownloadStarted: nil)
+                    localURL = try await model.loader.downloadMedia(for: item, onDownloadStarted: nil, onProgress: nil)
                 }
                 guard !Task.isCancelled else { return }
                 loadExternalSubtitle(url: localURL)

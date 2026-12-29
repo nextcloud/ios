@@ -12,10 +12,22 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
-			<key>one</key>
-			<string>Upload %ld file</string>
 			<key>other</key>
-			<string>Upload %ld files</string>
+			<string>อัปโหลด %ld ไฟล์</string>
+		</dict>
+	</dict>
+	<key>_share_upload_to_folder_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@files@</string>
+		<key>files</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>ld</string>
+			<key>other</key>
+			<string>อัปโหลด %1$ld ไฟล์ไปยัง %2$@</string>
 		</dict>
 	</dict>
 	<key>_remaining_share_downloads_</key>
@@ -28,10 +40,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d remaining download allowed</string>
 			<key>other</key>
-			<string>%d remaining downloads allowed</string>
+			<string>ดาวน์โหลดได้อีก %d ครั้ง</string>
 		</dict>
 	</dict>
 	<key>_auto_upload_files_in_queue_</key>
@@ -44,10 +54,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d file in queue</string>
 			<key>other</key>
-			<string>%d files in queue</string>
+			<string>มี %d ไฟล์ในคิว</string>
 		</dict>
 	</dict>
 	<key>_focused_auto_upload_photos_to_back_up_</key>
@@ -60,10 +68,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>You have %d file to back up</string>
 			<key>other</key>
-			<string>You have %d files to back up</string>
+			<string>คุณมี %d ไฟล์ที่ต้องสำรองข้อมูล</string>
 		</dict>
 	</dict>
 	<key>_focused_auto_upload_failed_</key>
@@ -76,10 +82,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d failed</string>
 			<key>other</key>
-			<string>%d failed</string>
+			<string>ล้มเหลว %d รายการ</string>
 		</dict>
 	</dict>
 	<key>_albums_photos_count_</key>
@@ -92,10 +96,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d photo</string>
 			<key>other</key>
-			<string>%d photos</string>
+			<string>%d รูปภาพ</string>
 		</dict>
 	</dict>
 	<key>_albums_list_photos_and_videos_count_</key>
@@ -108,10 +110,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d photo or video</string>
 			<key>other</key>
-			<string>%d photos and videos</string>
+			<string>%d รูปภาพและวิดีโอ</string>
 		</dict>
 	</dict>
 	<key>_folders_count_</key>
@@ -124,10 +124,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
-			<key>one</key>
-			<string>%ld folder</string>
 			<key>other</key>
-			<string>%ld folders</string>
+			<string>%ld โฟลเดอร์</string>
 		</dict>
 	</dict>
 	<key>_files_count_</key>
@@ -140,10 +138,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>ld</string>
-			<key>one</key>
-			<string>%ld file</string>
 			<key>other</key>
-			<string>%ld files</string>
+			<string>%ld ไฟล์</string>
 		</dict>
 	</dict>
 </dict>

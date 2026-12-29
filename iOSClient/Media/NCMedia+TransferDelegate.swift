@@ -6,7 +6,7 @@ import UIKit
 import UniformTypeIdentifiers
 import NextcloudKit
 
-// MARK: - Drag
+// MARK: - Transfer Delegate
 
 extension NCMedia: NCTransferDelegate {
     func transferReloadData(serverUrl: String?) {
@@ -20,19 +20,23 @@ extension NCMedia: NCTransferDelegate {
             }
         }
 
-        searchMediaTask?.cancel()
-
-        searchMediaTask = Task { [weak self] in
+        // The debouncer runs the block in its own task: start the search there and keep it in
+        // searchMediaTask, so a filter, sort or account change can still cancel it. A transfer must not
+        // cancel a running search, or a long upload would restart it forever: queue another run instead.
+        Task { [weak self] in
             guard let self else {
                 return
             }
 
             await self.debouncerSearch.call {
-                guard !Task.isCancelled else {
+                guard !self.searchMediaInProgress else {
+                    self.searchMediaPending = true
                     return
                 }
-
-                await self.searchMediaUI()
+                // A weak reference with its own name: `self` is already strong in this closure.
+                self.searchMediaTask = Task { [weak media = self] in
+                    await media?.searchMediaUI()
+                }
             }
         }
     }
