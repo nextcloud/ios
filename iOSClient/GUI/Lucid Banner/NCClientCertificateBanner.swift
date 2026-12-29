@@ -21,8 +21,6 @@ final class NCClientCertificateBanner {
         var isFixing = false
         /// The certificates' generation when the user started, or nil once the server has to be checked afterwards anyway.
         var generation: Int?
-        /// Waits for the scene to become active before it can show the banner.
-        var pending: Task<Void, Never>?
         /// Accounts that already got the banner for a 403 in this scene.
         var refusedAccounts: Set<String> = []
     }
@@ -54,23 +52,8 @@ final class NCClientCertificateBanner {
             return
         }
 
-        // Waits until the scene is active, not behind Face ID or Control Center; LucidBanner drops banners in the background.
-        if windowScene.activationState != .foregroundActive {
-            guard scenes[sceneID]?.pending == nil else { return }
-
-            scenes[sceneID, default: SceneState()].pending = Task { [weak self] in
-                for await _ in NotificationCenter.default.notifications(named: UIScene.didActivateNotification, object: windowScene) {
-                    break
-                }
-
-                guard !Task.isCancelled, let self else { return }
-
-                self.scenes[sceneID]?.pending = nil
-                self.show(windowScene: windowScene, account: account, error: error)
-            }
-
-            return
-        }
+        // LucidBanner drops banners in the background; the server is checked again when the app comes back.
+        guard windowScene.activationState != .background else { return }
 
         if scenes[sceneID]?.shown?.account == account, isShown(windowScene: windowScene) {
             return
@@ -247,7 +230,7 @@ final class NCClientCertificateBanner {
     func sceneDidDisconnect(_ windowScene: UIWindowScene) {
         dismiss(windowScene: windowScene)
 
-        scenes.removeValue(forKey: ObjectIdentifier(windowScene))?.pending?.cancel()
+        scenes[ObjectIdentifier(windowScene)] = nil
     }
 
     /// Checks the account while the banner is up, so it goes away once the server accepts the account again.
