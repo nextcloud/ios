@@ -41,12 +41,13 @@ class NCMedia: UIViewController {
     let playImage = NCUtility().loadImage(named: "play.fill", colors: [.white])
     var pinchGesture: UIPinchGestureRecognizer = UIPinchGestureRecognizer()
 
-    /// Media pinches through the same column counts on every device, up to 8: on a phone the last
-    /// step is the densest overview. Only a narrow window (iPad or Mac) stops earlier.
+    /// Media pinches through the same column counts on every device, up to 12: on a phone the last
+    /// step is the densest overview, with cells of about 33 pt that show the 128 px preview.
+    /// Only a window narrower than a phone (iPad or Mac) stops earlier.
     var maxColumns: Int {
-        max(1, Int(collectionView.bounds.width / 40))
+        max(1, Int(collectionView.bounds.width / 32))
     }
-    let columnsPinchTransition = NCColumnsPinchTransition()
+    let columnsPinchTransition = NCColumnsPinchTransition(columnLevels: [1, 2, 3, 5, 8, 12])
     var numberOfColumns: Int = 0
     var imageLoadingTasks: [String: Task<Void, Never>] = [:]
     let debouncerLoadDataSource = NCDebouncer(delay: .seconds(3), maxEventCount: 10)

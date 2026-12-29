@@ -18,6 +18,9 @@ struct NCPreviewSizeTests {
         (8, 393.0, ".128.preview.jpg"),
         // A wider phone has wider cells at 8 columns: the 128 px preview would look soft.
         (8, 440.0, ".256.preview.jpg"),
+        // The densest level of Media.
+        (12, 393.0, ".128.preview.jpg"),
+        (12, 440.0, ".128.preview.jpg"),
         (20, 393.0, ".64.preview.jpg")
     ])
     func sizeForColumns(column: Int, viewWidth: Double, expected: String) {

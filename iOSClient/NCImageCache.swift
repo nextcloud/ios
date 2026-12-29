@@ -10,7 +10,10 @@ final class NCImageCache: @unchecked Sendable {
 
     private let utility = NCUtility()
     private let cache = NSCache<NSString, UIImage>()
-    private let maximumCachedImages = 510
+    /// Images kept at most. The small previews take little memory and fill a screen by the hundreds
+    /// (about 310 cells at 12 columns on a phone), so the count leaves room for a few screens of them;
+    /// bigger previews reach `maximumCachedBytes` long before.
+    private let maximumCachedImages = 1020
     /// Memory the cached images may take, whatever their size: a quarter of a gigabyte,
     /// or less on devices with little memory.
     private let maximumCachedBytes = Int(min(ProcessInfo.processInfo.physicalMemory / 16, 256 * 1024 * 1024))
@@ -215,12 +218,12 @@ private actor MediaWindowCache {
     private var lastCacheExtension: String?
     private var cacheWindowTask: Task<Void, Never>?
 
-    private var cacheWindowRadius: Int {
-        maximumCachedImages / 2
-    }
-
-    private var cacheWindowUpdateThreshold: Int {
-        maximumCachedImages / 6
+    /// Images preloaded around the one in the middle of the screen, for previews of size `ext`.
+    /// The whole cache for the small previews, as many of them are on screen at once; half of it
+    /// for the bigger ones, which are fewer on screen and cost much more to read and decode.
+    private func cacheWindowSize(ext: String) -> Int {
+        let isSmall = NCGlobal.shared.previewSmallSizes.contains { $0.ext == ext }
+        return isSmall ? maximumCachedImages : maximumCachedImages / 2
     }
 
     init(
@@ -255,7 +258,7 @@ private actor MediaWindowCache {
         if !force,
            lastCacheExtension == ext,
            let lastCacheCenterIndex,
-           abs(centerIndex - lastCacheCenterIndex) < cacheWindowUpdateThreshold {
+           abs(centerIndex - lastCacheCenterIndex) < cacheWindowSize(ext: ext) / 6 {
             return
         }
 
@@ -277,6 +280,7 @@ private actor MediaWindowCache {
         guard imageCacheWindowItems.indices.contains(centerIndex) else {
             return
         }
+        let cacheWindowRadius = cacheWindowSize(ext: ext) / 2
         let lowerBound = max(0, centerIndex - cacheWindowRadius)
         let upperBound = min(imageCacheWindowItems.count, centerIndex + cacheWindowRadius + 1)
         // From the center outwards: after a jump, the items on screen load first.

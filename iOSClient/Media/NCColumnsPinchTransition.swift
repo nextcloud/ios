@@ -6,8 +6,10 @@ import UIKit
 
 /// Pinch to change the number of columns of a photo grid, like the Photos app.
 ///
-/// The grid has a few fixed column counts (1, 2, 3, 5, 8, up to `maxColumns`). More than 8 columns put
-/// too many cells on screen for smooth scrolling, so 8 is the most on every device.
+/// The grid has a few fixed column counts (by default 1, 2, 3, 5, 8, up to `maxColumns`). Every cell
+/// on screen reads and decodes a preview, so the densest level is a trade against smooth scrolling:
+/// the owner passes its own levels when its cells are cheap enough for more (Media shows the small
+/// 128 px previews and goes up to 12).
 /// While the fingers move, the grid is zoomed like a picture around the point between them.
 /// The grid on screen is always the denser one of the two column counts the pinch is between,
 /// zoomed in, so it always fills the screen and shows every photo:
@@ -24,7 +26,7 @@ import UIKit
 @MainActor
 final class NCColumnsPinchTransition {
     /// Column counts the grid moves between, filtered by `maxColumns`.
-    private let columnLevels = [1, 2, 3, 5, 8]
+    private let columnLevels: [Int]
     /// How far the fingers must close before zooming out starts, so a still pinch does not flicker.
     private let zoomOutThreshold: CGFloat = 0.97
 
@@ -36,6 +38,11 @@ final class NCColumnsPinchTransition {
     /// The last column change of this pinch added columns: the grid on screen is the denser one
     /// the fingers asked for, so releasing must keep it, not go back to fewer columns.
     private var lastChangeAddedColumns = false
+
+    /// - Parameter columnLevels: The column counts to move between, fewest first.
+    init(columnLevels: [Int] = [1, 2, 3, 5, 8]) {
+        self.columnLevels = columnLevels
+    }
 
     func handle(_ gestureRecognizer: UIPinchGestureRecognizer,
                 in collectionView: UICollectionView,
@@ -153,7 +160,9 @@ final class NCColumnsPinchTransition {
         }
     }
 
-    private func availableLevels(maxColumns: Int) -> [Int] {
+    /// The levels a grid can show when at most `maxColumns` fit its width. A narrow grid stops at
+    /// `maxColumns` itself, so it still reaches its densest overview between two levels.
+    func availableLevels(maxColumns: Int) -> [Int] {
         let maxColumns = min(maxColumns, columnLevels.last ?? maxColumns)
         var levels = columnLevels.filter { $0 <= maxColumns }
         if let last = levels.last, maxColumns > last {
