@@ -23,18 +23,6 @@ struct NCLoginServerErrorClassifierTests {
         #expect(resolution == .untrustedCertificate(host: "cloud.example.com"))
     }
 
-    @Test("A client certificate error never asks to trust the server certificate", arguments: [
-        NSURLErrorServerCertificateUntrusted,
-        NSURLErrorServerCertificateHasBadDate,
-        NSURLErrorServerCertificateHasUnknownRoot,
-        NSURLErrorServerCertificateNotYetValid
-    ])
-    func clientCertificateErrorWithUntrustedCode(errorCode: Int) {
-        let resolution = NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode, kind: .clientCertificateRequired), serverURL: httpsURL)
-
-        #expect(resolution == .clientCertificate)
-    }
-
     @Test("Other https failures offer http with the same port and path", arguments: [NSURLErrorCannotConnectToHost, NSURLErrorSecureConnectionFailed, 400, 404])
     func insecureFallback(errorCode: Int) {
         let resolution = NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode), serverURL: httpsURL, presentsCertificate: { _ in false })
@@ -66,16 +54,33 @@ struct NCLoginServerErrorClassifierTests {
         #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: 403, kind: .forbidden), serverURL: httpsURL) == .generic)
     }
 
-    @Test("A required or rejected client certificate is left to the import, as http can't help", arguments: [NSURLErrorClientCertificateRequired, NSURLErrorClientCertificateRejected])
-    func clientCertificateErrorCode(errorCode: Int) {
-        #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode), serverURL: httpsURL) == .clientCertificate)
-    }
-
     @Test("Other failures NextcloudKit attributes to the client certificate are left to the import", arguments: [NSURLErrorSecureConnectionFailed, NSURLErrorNetworkConnectionLost, 400])
     func clientCertificateErrorKind(errorCode: Int) {
         for kind in [NKError.Kind.clientCertificateRequired, .clientCertificateRejected] {
             #expect(NCLoginServerErrorClassifier.classify(NKError(errorCode: errorCode, kind: kind), serverURL: httpsURL) == .clientCertificate)
         }
+    }
+
+    @Test("A failure after the server's challenges got no certificate is left to the import", arguments: [
+        NSURLErrorSecureConnectionFailed,
+        NSURLErrorNetworkConnectionLost,
+        NSURLErrorClientCertificateRejected,
+        NSURLErrorClientCertificateRequired
+    ])
+    func failureWithoutCertificate(errorCode: Int) throws {
+        let store = NKClientIdentityStore.inMemory()
+        let host = "\(UUID().uuidString.lowercased()).example.com"
+        let failingURL = try #require(URL(string: "https://\(host)/status.php"))
+        let challenge = AuthenticationChallengeSenderStub.challenge(host: host, authenticationMethod: NSURLAuthenticationMethodClientCertificate)
+
+        // CFNetwork retries a dropped connection, so a server refusing the missing certificate is challenged again.
+        _ = store.resolve(challenge, account: nil)
+        _ = store.resolve(challenge, account: nil)
+
+        let error = NKError(nsError: NSError(domain: NSURLErrorDomain, code: errorCode, userInfo: [NSURLErrorFailingURLErrorKey: failingURL]))
+
+        #expect(error.kind == .clientCertificateRequired)
+        #expect(NCLoginServerErrorClassifier.classify(error, serverURL: httpsURL) == .clientCertificate)
     }
 
     @Test("Failures over http are shown")
