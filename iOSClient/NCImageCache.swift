@@ -300,7 +300,10 @@ private actor MediaWindowCache {
             let image = await Task.detached(priority: .utility) {
                 autoreleasepool {
                     // Decode here, not on the main thread when the cell first draws it.
-                    let image = NCUtility().getImage(ocId: item.ocId, etag: item.etag, ext: ext, userId: userId, urlBase: urlBase)
+                    let utility = NCUtility()
+                    let image = utility.getImage(ocId: item.ocId, etag: item.etag, ext: ext, userId: userId, urlBase: urlBase)
+                    // A cell that scrolls in after this image left the memory cache has a picture at once.
+                    utility.createImagePlaceholderIfNeeded(ocId: item.ocId, etag: item.etag, userId: userId, urlBase: urlBase)
                     return image?.preparingForDisplay() ?? image
                 }
             }.value

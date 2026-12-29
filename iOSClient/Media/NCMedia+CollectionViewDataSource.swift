@@ -251,10 +251,24 @@ extension NCMedia: UICollectionViewDataSource {
         let ext = global.getSizeExtension(column: numberOfColumns, viewWidth: self.collectionView.bounds.width)
         let cacheKey = "\(ocId)-\(etag)-\(ext)"
 
+        let userId = session.userId
+        let urlBase = session.urlBase
+
         let cachedImage = imageCache.getImageCache(ocId: ocId, etag: etag, ext: ext)
-        // Until the preview of the right size loads, show one of another size if there is one,
-        // so cells are not empty right after the number of columns changes.
-        cell.image.image = cachedImage ?? imageCache.getImageCacheOfOtherSize(ocId: ocId, etag: etag, ext: ext)
+        // Until the preview of the right size loads, show one of another size if there is one in memory,
+        // so cells are not empty right after the number of columns changes. Otherwise read the smallest
+        // one from disk now: a fast scroll outruns the loading tasks, and the cell would stay empty.
+        var placeholderImage: UIImage?
+        if cachedImage == nil {
+            placeholderImage = imageCache.getImageCacheOfOtherSize(ocId: ocId, etag: etag, ext: ext)
+            if placeholderImage == nil,
+               let image = utility.getImagePlaceholder(ocId: ocId, etag: etag, userId: userId, urlBase: urlBase) {
+                // Kept in memory: scrolling back over the cell does not read the file again.
+                imageCache.addImageCache(ocId: ocId, etag: etag, image: image, ext: global.previewExt64)
+                placeholderImage = image
+            }
+        }
+        cell.image.image = cachedImage ?? placeholderImage
         cell.date = compactMetadata.date
         cell.identifier = ocId
         cell.imageStatus.image = nil
@@ -280,9 +294,6 @@ extension NCMedia: UICollectionViewDataSource {
             return cell
         }
 
-        let userId = session.userId
-        let urlBase = session.urlBase
-
         imageLoadingTasks[cacheKey] = Task(priority: .utility) { [weak self, weak collectionView] in
             guard let self else {
                 return
@@ -296,6 +307,8 @@ extension NCMedia: UICollectionViewDataSource {
                     userId: userId,
                     urlBase: urlBase
                 )
+                // The next time the cell appears it has a picture at once.
+                self.utility.createImagePlaceholderIfNeeded(ocId: ocId, etag: etag, userId: userId, urlBase: urlBase)
                 // Decode here, not on the main thread when the cell first draws it.
                 return image?.preparingForDisplay() ?? image
             }.value
