@@ -145,8 +145,7 @@ final class NCAccountSetupModel {
 
     // MARK: - Account
 
-    /// - Parameter clientIdentityFingerprint: The client certificate the login presented to the server.
-    func addAccount(host: URL, user: String, password: String, clientIdentityFingerprint: String?) async throws {
+    func addAccount(host: URL, user: String, password: String, context: AddAccountContext) async throws {
         guard let presenter else { return }
 
         // The setup may still be sliding in, as for the managed auto-login, while the QR code scanner stays open and closes with the setup.
@@ -159,7 +158,7 @@ final class NCAccountSetupModel {
                                             urlBase: host.absoluteString,
                                             user: user,
                                             password: password,
-                                            clientIdentityFingerprint: clientIdentityFingerprint,
+                                            context: context,
                                             controller: controller)
     }
 
@@ -255,7 +254,7 @@ final class NCAccountSetupModel {
             throw NKError.urlError
         }
 
-        try await addAccount(host: host, user: user, password: password, clientIdentityFingerprint: NCClientIdentity.store.identity(for: host)?.fingerprint)
+        try await addAccount(host: host, user: user, password: password, context: AddAccountContext(serverURL: host))
     }
 
     // MARK: - Client certificate

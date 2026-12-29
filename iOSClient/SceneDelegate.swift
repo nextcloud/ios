@@ -98,8 +98,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             activeTblAccount = NCManageDatabase.shared.getActiveTableAccount()
         }
 
-        NCClientIdentity.store.finishAccountRemovals()
-
         // Activation singleton
         _ = NCAppStateManager.shared
         _ = NCNetworking.shared
@@ -214,7 +212,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         passcodeWindow?.hide()
         passcodeWindow = nil
         hidePrivacyProtectionWindow()
-        NCClientCertificateBanner.shared.sceneDidDisconnect(windowScene)
         LucidBannerRegistry.shared.remove(for: windowScene)
         lucidBanner = nil
 

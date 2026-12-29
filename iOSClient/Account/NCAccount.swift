@@ -5,6 +5,7 @@
 import Foundation
 import UIKit
 import NextcloudKit
+import NextcloudKitUI
 
 @MainActor
 class NCAccount: NSObject {
@@ -27,28 +28,20 @@ class NCAccount: NSObject {
                                           groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
     }
 
-    /// Binds the client certificate the login presented to the new account once it is stored.
-    nonisolated static func adoptClientIdentity(_ fingerprint: String?,
-                                                account: String,
-                                                urlBase: String,
-                                                isAccountStored: Bool,
-                                                store: NKClientIdentityStore = NCClientIdentity.store) {
-        guard isAccountStored, let fingerprint else { return }
+    /// Binds the client certificate the login presented to the account, if that is stored.
+    func bindClientCertificate(of context: AddAccountContext, account: String) async {
+        guard await database.getTableAccountAsync(account: account) != nil else { return }
 
         do {
-            guard let serverURL = URL(string: urlBase) else {
-                throw NKError.urlError
-            }
-
-            try store.bind(fingerprint, account: account, serverURL: serverURL)
+            try context.bindClientCertificate(to: account)
         } catch {
             // The login attempt still presents the certificate for a day; the account settings can import it again.
             nkLog(error: "Binding the client certificate to \(account) failed: \(error)")
         }
     }
 
-    /// - Parameter clientIdentityFingerprint: The client certificate the login presented to the server, bound to the account once it is stored.
-    func createAccount(viewController: UIViewController, urlBase: String, user: String, password: String, clientIdentityFingerprint: String?, controller: NCMainTabBarController?) async throws {
+    /// - Parameter context: Binds the client certificate the login presented to the server, once the account is stored.
+    func createAccount(viewController: UIViewController, urlBase: String, user: String, password: String, context: AddAccountContext, controller: NCMainTabBarController?) async throws {
         nkLog(debug: "Creating account...")
 
         var urlBase = urlBase
@@ -70,7 +63,7 @@ class NCAccount: NSObject {
                                           groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
 
         // An account added again presents the certificate of this login instead of the one bound to it before.
-        Self.adoptClientIdentity(clientIdentityFingerprint, account: account, urlBase: urlBase, isAccountStored: await database.getTableAccountAsync(account: account) != nil)
+        await bindClientCertificate(of: context, account: account)
 
         let resultsGetUserProfile = await NextcloudKit.shared.getUserProfileAsync(account: account)
 
@@ -93,9 +86,7 @@ class NCAccount: NSObject {
         NCSession.shared.appendSession(account: account, urlBase: urlBase, user: user, userId: userProfile.userId)
         await self.database.addAccountAsync(account, urlBase: urlBase, user: user, userId: userProfile.userId, password: password)
 
-        let isAccountStored = await database.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account)) != nil
-
-        Self.adoptClientIdentity(clientIdentityFingerprint, account: account, urlBase: urlBase, isAccountStored: isAccountStored)
+        await bindClientCertificate(of: context, account: account)
 
         // FPE Domains
         try? await FileProviderDomain().ensureDomainRegistered(userId: userProfile.userId,

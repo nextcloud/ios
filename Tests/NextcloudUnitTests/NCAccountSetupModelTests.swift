@@ -81,4 +81,16 @@ struct NCAccountSetupModelTests {
         #expect(model.isPresentingCertificatePrompt == false)
         #expect(model.isPresentingInsecureConnectionPrompt == false)
     }
+
+    @Test("An account that wasn't stored gets no client certificate")
+    func unstoredAccountGetsNoClientCertificate() async throws {
+        let store = NKClientIdentityStore.inMemory()
+        let fingerprint = try store.importPKCS12(ClientCertificateFixtures.legacy, password: ClientCertificateFixtures.password).fingerprint
+
+        try store.setLoginAttempt(fingerprint, hosts: [serverURL])
+        await NCAccount().bindClientCertificate(of: AddAccountContext(serverURL: serverURL, clientIdentityStore: store), account: "not stored")
+
+        #expect(store.identity(forAccount: "not stored") == nil)
+        #expect(store.identity(for: serverURL)?.fingerprint == fingerprint)
+    }
 }
