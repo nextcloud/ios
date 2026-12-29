@@ -156,6 +156,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     // MARK: - Background Networking Session
 
+    // iOS can start the app in the background only to deliver URLSession. Needed for transfers. handleEventsForBackgroundURLSession maps the session identifier back to its account and recreates that account's NKSession
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
         nkLog(debug: "Handle events For background URLSession: \(identifier)")
 
