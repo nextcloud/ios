@@ -388,7 +388,7 @@ final class NCClientCertificateBanner {
             host.rootView = AnyView(
                 ClientCertificateImportView(store: NCClientIdentity.store, serverURL: serverURL, reason: reason) { [weak host] identity in
                     do {
-                        try NextcloudKit.shared.bindClientIdentity(identity.fingerprint, account: account, serverURL: serverURL, store: NCClientIdentity.store)
+                        try NCClientIdentity.store.bind(identity.fingerprint, account: account, serverURL: serverURL)
                     } catch {
                         let alert = UIAlertController(title: NSLocalizedString("_error_", comment: ""), message: error.localizedDescription, preferredStyle: .alert)
 
@@ -435,6 +435,21 @@ final class NCClientCertificateBanner {
 
         beginFix(windowScene: windowScene)
         controller.topMostViewController().present(host, animated: true)
+    }
+}
+
+extension NCClientCertificateBanner: NKClientCertificateDelegate {
+    nonisolated func allAccounts() -> [(account: String, serverURL: URL)] {
+        NCManageDatabase.shared.getAllTableAccount().compactMap { tblAccount in
+            URL(string: tblAccount.urlBase).map { (tblAccount.account, $0) }
+        }
+    }
+
+    /// Shows the banner in every window on the account.
+    func clientCertificateProblem(_ error: NKError, account: String) {
+        for case let windowScene as UIWindowScene in UIApplication.shared.connectedScenes where windowScene.activationState != .background {
+            show(windowScene: windowScene, account: account, error: error)
+        }
     }
 }
 

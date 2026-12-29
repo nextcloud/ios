@@ -39,7 +39,7 @@ struct NCClientIdentityPhotoKitTests {
     func removedCertificate() throws {
         let (account, urlBase) = try boundAccount()
 
-        try store.unbind(account: account, deleteIdentity: true)
+        store.accountRemoved(account)
 
         #expect(NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: urlBase, store: store))
     }

@@ -79,9 +79,8 @@ class NCService: NSObject {
                                         systemImage: "xmark.icloud.fill",
                                         imageAnimation: .none)
             }
-        case .failure(let error):
-            await showClientCertificateBannerIfNeeded(for: error, account: account, windowScene: windowScene, isServerStatus: true)
-
+        case .failure:
+            // NextcloudKit reports client certificate problems to NCClientCertificateBanner.
             return false
         }
 
@@ -98,25 +97,12 @@ class NCService: NSObject {
 
             return true
         } else {
-            await showClientCertificateBannerIfNeeded(for: resultUserProfile.error, account: account, windowScene: windowScene, isServerStatus: false)
+            if resultUserProfile.error.isClientCertificateError {
+                await NCClientCertificateBanner.shared.show(windowScene: windowScene, account: account, error: resultUserProfile.error)
+            }
 
             return false
         }
-    }
-
-    /// These are the first requests when the app opens or the account changes, so a missing or refused certificate shows here before any transfer fails.
-    @MainActor
-    private func showClientCertificateBannerIfNeeded(for error: NKError, account: String, windowScene: UIWindowScene?, isServerStatus: Bool) {
-        guard Self.showsClientCertificateBanner(for: error, isServerStatus: isServerStatus) else { return }
-
-        nkLog(error: "Client certificate error for \(account): \(error.logDescription)")
-
-        NCClientCertificateBanner.shared.show(windowScene: windowScene, account: account, error: error)
-    }
-
-    /// - Parameter isServerStatus: Nextcloud never answers `status.php` with 403, so there it comes from a proxy, e.g. Cloudflare, which wants a certificate if it asked for one.
-    static func showsClientCertificateBanner(for error: NKError, isServerStatus: Bool) -> Bool {
-        error.isClientCertificateError || (isServerStatus && error.kind == .forbidden && error.hostRequestedClientCertificate)
     }
 
     private func getAvatar(account: String) async {

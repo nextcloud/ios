@@ -11,10 +11,12 @@ enum NCClientIdentity {
     static let store = NKClientIdentityStore(accessGroup: nil, groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
 
     /// Sets up NextcloudKit so that every session answers client certificate challenges from ``store``.
-    static func setupNextcloudKit(delegate: NextcloudKitDelegate? = nil) {
+    /// - Parameter clientCertificateDelegate: Only the app has one, extensions pass nil.
+    static func setupNextcloudKit(delegate: NextcloudKitDelegate? = nil, clientCertificateDelegate: NKClientCertificateDelegate? = nil) {
         NextcloudKit.shared.setup(groupIdentifier: NCBrandOptions.shared.capabilitiesGroup,
                                   delegate: delegate,
-                                  clientIdentityStore: store)
+                                  clientIdentityStore: store,
+                                  clientCertificateDelegate: clientCertificateDelegate)
     }
 
     /// Whether the account may upload through PhotoKit jobs, which can't present a client certificate.

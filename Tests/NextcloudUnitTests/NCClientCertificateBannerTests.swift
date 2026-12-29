@@ -12,24 +12,6 @@ struct NCClientCertificateBannerTests {
     private static let required = NKError(errorCode: NSURLErrorClientCertificateRequired, kind: .clientCertificateRequired)
     private static let rejected = NKError(errorCode: NSURLErrorClientCertificateRejected, kind: .clientCertificateRejected)
     private static let forbidden = NKError(errorCode: 403, kind: .forbidden)
-    private static let unauthorized = NKError(errorCode: 401, kind: .unauthorized)
-
-    @Test("A certificate error shows the banner from any request", arguments: [true, false])
-    func certificateErrorShowsBanner(isServerStatus: Bool) {
-        #expect(NCService.showsClientCertificateBanner(for: Self.required, isServerStatus: isServerStatus))
-        #expect(NCService.showsClientCertificateBanner(for: Self.rejected, isServerStatus: isServerStatus))
-    }
-
-    @Test("A 403 from a host that never asked for a certificate shows no banner", arguments: [true, false])
-    func forbiddenWithoutCertificateRequestShowsNoBanner(isServerStatus: Bool) {
-        #expect(!NCService.showsClientCertificateBanner(for: Self.forbidden, isServerStatus: isServerStatus))
-    }
-
-    @Test("Other errors show no banner", arguments: [true, false])
-    func otherErrorsShowNoBanner(isServerStatus: Bool) {
-        #expect(!NCService.showsClientCertificateBanner(for: Self.unauthorized, isServerStatus: isServerStatus))
-        #expect(!NCService.showsClientCertificateBanner(for: .success, isServerStatus: isServerStatus))
-    }
 
     @Test("A certificate error blocks the app every time")
     @MainActor

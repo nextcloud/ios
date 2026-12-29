@@ -103,8 +103,6 @@ final class NCAccountSetupModel {
             await self?.recover(from: error, serverURL: serverURL) ?? .presentError
         }
 
-        configuration.offersClientCertificateImport = true
-
         // The in-app login page trusts the same server certificates as the app, including those trusted in the prompt.
         let certificatesDirectory = NCUtilityFileSystem().directoryCertificates
 

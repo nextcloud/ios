@@ -20,7 +20,6 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private var widgetOpenTask: Task<Void, Never>?
     private let global = NCGlobal.shared
     private let alreadyMigratedMultiDomains = UserDefaults.standard.bool(forKey: NCGlobal.shared.udMigrationMultiDomains)
-    private static var hasFinishedClientIdentityRemovals = false
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = (scene as? UIWindowScene) else {
@@ -99,13 +98,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             activeTblAccount = NCManageDatabase.shared.getActiveTableAccount()
         }
 
-        // Once per launch, as another window may be in the middle of a remote wipe.
-        if !Self.hasFinishedClientIdentityRemovals {
-            Self.hasFinishedClientIdentityRemovals = true
-
-            NCAccount.finishClientIdentityRemovals(accounts: NCManageDatabase.shared.getAllTableAccount().map(\.account))
-            try? NCClientIdentity.store.removeUnusedIdentities()
-        }
+        NCClientIdentity.store.finishAccountRemovals()
 
         // Activation singleton
         _ = NCAppStateManager.shared

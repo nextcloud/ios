@@ -670,23 +670,6 @@ final class NCPreferences: NSObject {
         setPushNotificationDeviceIdentifierSignature(account: account, deviceIdentifierSignature: nil)
     }
 
-    // MARK: - Client certificate removals
-
-    private static let pendingClientIdentityRemovalsKey = "Preferences_PendingClientIdentityRemovals"
-
-    /// Removed accounts whose client certificate binding is still to be removed, with whether to delete the certificate.
-    var pendingClientIdentityRemovals: [String: Bool] {
-        userDefaults.dictionary(forKey: Self.pendingClientIdentityRemovalsKey) as? [String: Bool] ?? [:]
-    }
-
-    /// Records a removal to finish at the next launch, or clears it with `nil`.
-    func setPendingClientIdentityRemoval(account: String, deleteIdentity: Bool?) {
-        var removals = pendingClientIdentityRemovals
-
-        removals[account] = deleteIdentity
-        userDefaults.set(removals, forKey: Self.pendingClientIdentityRemovalsKey)
-    }
-
     // MARK: - Albums
 
     func setAutoUploadAlbumIds(account: String, albumIds: [String]) {

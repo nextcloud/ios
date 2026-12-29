@@ -53,7 +53,7 @@ extension NCClientIdentityKeychainTests {
             let (account, serverURL) = try uniqueAccount()
 
             try store.bind(first.fingerprint, account: account, serverURL: serverURL)
-            try store.unbind(account: account, deleteIdentity: true)
+            store.accountRemoved(account)
 
             #expect(store.identity(fingerprint: first.fingerprint) == nil)
         }
@@ -79,7 +79,7 @@ extension NCClientIdentityKeychainTests {
             #expect(store.identity(forAccount: account) == identity)
             #expect(store.identity(for: serverURL, account: account)?.fingerprint == identity.fingerprint)
 
-            try store.unbind(account: account, deleteIdentity: true)
+            store.accountRemoved(account)
 
             #expect(store.identity(forAccount: account) == nil)
             #expect(store.identity(fingerprint: identity.fingerprint) == nil)
@@ -92,7 +92,7 @@ extension NCClientIdentityKeychainTests {
             let (account, serverURL) = try uniqueAccount()
 
             try store.bind(identity.fingerprint, account: account, serverURL: serverURL)
-            try store.unbind(account: account, deleteIdentity: false)
+            store.accountRemoved(account, identity: .keepForServer)
 
             #expect(store.identity(forAccount: account) == nil)
             #expect(store.identity(fingerprint: identity.fingerprint) == identity)
@@ -108,7 +108,7 @@ extension NCClientIdentityKeychainTests {
 
             try store.bind(original.fingerprint, account: originalAccount, serverURL: originalURL)
             try store.bind(renewed.fingerprint, account: renewedAccount, serverURL: renewedURL)
-            try store.unbind(account: originalAccount, deleteIdentity: true)
+            store.accountRemoved(originalAccount)
 
             #expect(store.identity(forAccount: originalAccount) == nil)
             #expect(store.identity(fingerprint: original.fingerprint) == nil)

@@ -84,7 +84,7 @@ extension NCClientIdentityKeychainTests {
 
             #expect(error.kind == .forbidden)
             #expect(classify(error, serverURL: failingURL) == .generic)
-            #expect(NCService.showsClientCertificateBanner(for: error, isServerStatus: true))
+            #expect(error.hostRequestedClientCertificate)
         }
 
         private func uniqueServerURL() throws -> URL {
