@@ -45,6 +45,8 @@ class NCShareDateCell: UITableViewCell {
 
         if let expDate = share.expirationDate {
             detailTextLabel?.text = DateFormatter.shareExpDate.string(from: expDate as Date)
+            // Start the picker on the date already set (e.g. the server default), not on today.
+            picker.date = expDate as Date
         }
     }
 

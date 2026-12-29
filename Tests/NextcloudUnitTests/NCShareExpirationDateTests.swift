@@ -24,6 +24,15 @@ struct NCShareExpirationDateTests {
         #expect(cell.textField.inputAccessoryView != nil)
     }
 
+    @Test("The picker starts on the share's date, not on today")
+    @MainActor
+    func pickerStartsOnShareDate() throws {
+        let share = NKShare()
+        share.expirationDate = try utcDate("2026-12-05T00:00:00Z") as NSDate
+        let cell = NCShareDateCell(share: share)
+        #expect(cell.picker.date == share.expirationDate! as Date)
+    }
+
     @Test("The server's expiration date is sent back as the same day")
     func serverDateKeepsItsDay() throws {
         // NextcloudKit parses the server's "2026-12-05 23:59:59" as UTC.
