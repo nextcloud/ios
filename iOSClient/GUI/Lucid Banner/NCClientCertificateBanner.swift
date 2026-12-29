@@ -23,15 +23,14 @@ final class NCClientCertificateBanner {
         var generation: Int?
         /// Waits for the scene to become active before it can show the banner.
         var pending: Task<Void, Never>?
+        /// Accounts that already got the banner for a 403 in this scene.
+        var refusedAccounts: Set<String> = []
     }
 
     private var scenes: [ObjectIdentifier: SceneState] = [:]
 
-    /// Accounts that already got the banner for a 403 in this launch.
-    private var refusedAccounts: Set<String> = []
-
     /// Shows a banner that blocks the app until the user adds a certificate or moves to another account.
-    /// A 403 alone may come from a firewall rather than a certificate check, so its banner can be dismissed and shows once per launch.
+    /// A 403 alone may come from a firewall rather than a certificate check, so its banner can be dismissed and shows once per scene.
     /// - Parameters:
     ///   - account: The account whose request failed; nil means the scene's active account.
     ///   - error: A client certificate error, or a 403 that may hide one.
@@ -48,7 +47,7 @@ final class NCClientCertificateBanner {
         let account = tblAccount.account
         let sceneID = ObjectIdentifier(windowScene)
 
-        guard blocks(for: error, account: account) != nil else { return }
+        guard blocks(for: error, account: account, sceneID: sceneID) != nil else { return }
 
         if scenes[sceneID]?.isFixing == true {
             scenes[sceneID]?.generation = nil
@@ -77,7 +76,7 @@ final class NCClientCertificateBanner {
             return
         }
 
-        guard let isBlocking = willShow(for: error, account: account) else { return }
+        guard let isBlocking = willShow(for: error, account: account, sceneID: sceneID) else { return }
 
         let horizontalLayout = horizontalLayoutBanner(bounds: window.bounds,
                                                       safeAreaInsets: window.safeAreaInsets,
@@ -153,23 +152,23 @@ final class NCClientCertificateBanner {
         scenes[sceneID, default: SceneState()].shown = (token, account)
     }
 
-    /// Whether the banner for the error blocks the app, or nil when the account already got the dismissable banner of a 403 in this launch.
-    func blocks(for error: NKError, account: String) -> Bool? {
+    /// Whether the banner for the error blocks the app, or nil when the account already got the dismissable banner of a 403 in this scene.
+    func blocks(for error: NKError, account: String, sceneID: ObjectIdentifier) -> Bool? {
         let isBlocking = error.isClientCertificateError
 
-        if !isBlocking, refusedAccounts.contains(account) {
+        if !isBlocking, scenes[sceneID]?.refusedAccounts.contains(account) == true {
             return nil
         }
 
         return isBlocking
     }
 
-    /// Like ``blocks(for:account:)``, and remembers that the account got the banner of a 403.
-    func willShow(for error: NKError, account: String) -> Bool? {
-        guard let isBlocking = blocks(for: error, account: account) else { return nil }
+    /// Like ``blocks(for:account:sceneID:)``, and remembers that the account got the banner of a 403.
+    func willShow(for error: NKError, account: String, sceneID: ObjectIdentifier) -> Bool? {
+        guard let isBlocking = blocks(for: error, account: account, sceneID: sceneID) else { return nil }
 
         if !isBlocking {
-            refusedAccounts.insert(account)
+            scenes[sceneID, default: SceneState()].refusedAccounts.insert(account)
         }
 
         return isBlocking

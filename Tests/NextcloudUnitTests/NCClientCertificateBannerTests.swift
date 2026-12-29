@@ -35,35 +35,39 @@ struct NCClientCertificateBannerTests {
     @MainActor
     func certificateErrorBlocks() {
         let banner = NCClientCertificateBanner()
+        let scene = ObjectIdentifier(banner)
         let account = "admin https://cloud.example.com"
 
-        #expect(banner.willShow(for: Self.required, account: account) == true)
-        #expect(banner.willShow(for: Self.rejected, account: account) == true)
-        #expect(banner.willShow(for: Self.required, account: account) == true)
+        #expect(banner.willShow(for: Self.required, account: account, sceneID: scene) == true)
+        #expect(banner.willShow(for: Self.rejected, account: account, sceneID: scene) == true)
+        #expect(banner.willShow(for: Self.required, account: account, sceneID: scene) == true)
     }
 
-    @Test("A 403 can be dismissed and shows once per account in a launch")
+    @Test("A 403 can be dismissed and shows once per account in every window")
     @MainActor
     func forbiddenShowsOncePerAccount() {
         let banner = NCClientCertificateBanner()
+        let scene = ObjectIdentifier(banner)
         let account = "admin https://cloud.example.com"
 
-        #expect(banner.blocks(for: Self.forbidden, account: account) == false)
-        #expect(banner.willShow(for: Self.forbidden, account: account) == false)
-        #expect(banner.blocks(for: Self.forbidden, account: account) == nil)
-        #expect(banner.willShow(for: Self.forbidden, account: account) == nil)
-        #expect(banner.willShow(for: Self.forbidden, account: "admin https://other.example.com") == false)
+        #expect(banner.blocks(for: Self.forbidden, account: account, sceneID: scene) == false)
+        #expect(banner.willShow(for: Self.forbidden, account: account, sceneID: scene) == false)
+        #expect(banner.blocks(for: Self.forbidden, account: account, sceneID: scene) == nil)
+        #expect(banner.willShow(for: Self.forbidden, account: account, sceneID: scene) == nil)
+        #expect(banner.willShow(for: Self.forbidden, account: "admin https://other.example.com", sceneID: scene) == false)
+        #expect(banner.willShow(for: Self.forbidden, account: account, sceneID: ObjectIdentifier(Self.self)) == false)
     }
 
     @Test("A refused account still gets the blocking banner for a certificate error")
     @MainActor
     func certificateErrorAfterRefusal() {
         let banner = NCClientCertificateBanner()
+        let scene = ObjectIdentifier(banner)
         let account = "admin https://cloud.example.com"
 
-        _ = banner.willShow(for: Self.forbidden, account: account)
+        _ = banner.willShow(for: Self.forbidden, account: account, sceneID: scene)
 
-        #expect(banner.willShow(for: Self.required, account: account) == true)
+        #expect(banner.willShow(for: Self.required, account: account, sceneID: scene) == true)
     }
 
     @Test("A missing or rejected certificate says so, whether or not the account has one", arguments: [true, false])
