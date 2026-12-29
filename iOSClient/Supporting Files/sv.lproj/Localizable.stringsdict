@@ -95,7 +95,7 @@
 			<key>one</key>
 			<string>%d objekt misslyckades</string>
 			<key>other</key>
-			<string>%d objekt misslyckades</string>
+			<string>%d misslyckades</string>
 		</dict>
 	</dict>
 	<key>_albums_photos_count_</key>
@@ -109,9 +109,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d bild</string>
+			<string>%d foto</string>
 			<key>other</key>
-			<string>%d bilder</string>
+			<string>%d foton</string>
 		</dict>
 	</dict>
 	<key>_albums_list_photos_and_videos_count_</key>
