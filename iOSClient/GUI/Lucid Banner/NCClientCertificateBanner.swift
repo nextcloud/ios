@@ -45,8 +45,6 @@ final class NCClientCertificateBanner {
         let account = tblAccount.account
         let sceneID = ObjectIdentifier(windowScene)
 
-        guard blocks(for: error, account: account, sceneID: sceneID) != nil else { return }
-
         if scenes[sceneID]?.isFixing == true {
             scenes[sceneID]?.generation = nil
             return
@@ -141,26 +139,11 @@ final class NCClientCertificateBanner {
         scenes[sceneID, default: SceneState()].shown = (token, account)
     }
 
-    /// Whether the banner for the error blocks the app, or nil when the account already got the dismissable banner of a 403 in this scene.
-    func blocks(for error: NKError, account: String, sceneID: ObjectIdentifier) -> Bool? {
-        let isBlocking = error.isClientCertificateError
-
-        if !isBlocking, scenes[sceneID]?.refusedAccounts.contains(account) == true {
-            return nil
-        }
-
-        return isBlocking
-    }
-
-    /// Like ``blocks(for:account:sceneID:)``, and remembers that the account got the banner of a 403.
+    /// Whether the banner for the error blocks the app, or nil when the account already got the dismissable banner of a 403 in this scene, which this remembers.
     func willShow(for error: NKError, account: String, sceneID: ObjectIdentifier) -> Bool? {
-        guard let isBlocking = blocks(for: error, account: account, sceneID: sceneID) else { return nil }
+        guard !error.isClientCertificateError else { return true }
 
-        if !isBlocking {
-            scenes[sceneID, default: SceneState()].refusedAccounts.insert(account)
-        }
-
-        return isBlocking
+        return scenes[sceneID, default: SceneState()].refusedAccounts.insert(account).inserted ? false : nil
     }
 
     /// A 403 isn't proof of a certificate problem, so its text only suggests one.

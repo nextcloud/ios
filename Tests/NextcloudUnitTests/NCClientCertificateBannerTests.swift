@@ -32,9 +32,7 @@ struct NCClientCertificateBannerTests {
         let scene = ObjectIdentifier(banner)
         let account = "admin https://cloud.example.com"
 
-        #expect(banner.blocks(for: Self.forbidden, account: account, sceneID: scene) == false)
         #expect(banner.willShow(for: Self.forbidden, account: account, sceneID: scene) == false)
-        #expect(banner.blocks(for: Self.forbidden, account: account, sceneID: scene) == nil)
         #expect(banner.willShow(for: Self.forbidden, account: account, sceneID: scene) == nil)
         #expect(banner.willShow(for: Self.forbidden, account: "admin https://other.example.com", sceneID: scene) == false)
         #expect(banner.willShow(for: Self.forbidden, account: account, sceneID: ObjectIdentifier(Self.self)) == false)
