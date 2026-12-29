@@ -72,43 +72,11 @@ class NCShareDateCell: UITableViewCell {
 
     private func isExpireDateEnforced(account: String) -> Bool {
         let capabilities = NCNetworking.shared.capabilities[account] ?? NKCapabilities.Capabilities()
-
-        switch self.shareType {
-        case NKShare.ShareType.publicLink.rawValue,
-            NKShare.ShareType.email.rawValue,
-            NKShare.ShareType.guest.rawValue:
-            return capabilities.fileSharingPubExpireDateEnforced
-        case NKShare.ShareType.user.rawValue,
-            NKShare.ShareType.group.rawValue,
-            NKShare.ShareType.team.rawValue,
-            NKShare.ShareType.talkConversation.rawValue:
-            return capabilities.fileSharingInternalExpireDateEnforced
-        case NKShare.ShareType.federatedCloud.rawValue,
-            NKShare.ShareType.federatedGroup.rawValue:
-            return capabilities.fileSharingRemoteExpireDateEnforced
-        default:
-            return false
-        }
+        return capabilities.isExpirationDateEnforced(for: self.shareType)
     }
 
     private func defaultExpirationDays(account: String) -> Int {
         let capabilities = NCNetworking.shared.capabilities[account] ?? NKCapabilities.Capabilities()
-
-        switch self.shareType {
-        case NKShare.ShareType.publicLink.rawValue,
-            NKShare.ShareType.email.rawValue,
-            NKShare.ShareType.guest.rawValue:
-            return capabilities.fileSharingPubExpireDateDays
-        case NKShare.ShareType.user.rawValue,
-            NKShare.ShareType.group.rawValue,
-            NKShare.ShareType.team.rawValue,
-            NKShare.ShareType.talkConversation.rawValue:
-            return capabilities.fileSharingInternalExpireDateDays
-        case NKShare.ShareType.federatedCloud.rawValue,
-            NKShare.ShareType.federatedGroup.rawValue:
-            return capabilities.fileSharingRemoteExpireDateDays
-        default:
-            return 0
-        }
+        return capabilities.defaultExpirationDays(for: self.shareType)
     }
 }

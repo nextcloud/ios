@@ -4,6 +4,65 @@
 
 import NextcloudKit
 
+extension NKCapabilities.Capabilities {
+    ///
+    /// The default expiration date in days the server admin configured for this share type, `0` when none is set.
+    ///
+    func defaultExpirationDays(for shareType: Int) -> Int {
+        switch shareType {
+        case NKShare.ShareType.publicLink.rawValue,
+            NKShare.ShareType.email.rawValue,
+            NKShare.ShareType.guest.rawValue:
+            return fileSharingPubExpireDateDays
+        case NKShare.ShareType.user.rawValue,
+            NKShare.ShareType.group.rawValue,
+            NKShare.ShareType.team.rawValue,
+            NKShare.ShareType.talkConversation.rawValue:
+            return fileSharingInternalExpireDateDays
+        case NKShare.ShareType.federatedCloud.rawValue,
+            NKShare.ShareType.federatedGroup.rawValue:
+            return fileSharingRemoteExpireDateDays
+        default:
+            return 0
+        }
+    }
+
+    ///
+    /// Whether the server enforces the expiration date for this share type.
+    ///
+    func isExpirationDateEnforced(for shareType: Int) -> Bool {
+        switch shareType {
+        case NKShare.ShareType.publicLink.rawValue,
+            NKShare.ShareType.email.rawValue,
+            NKShare.ShareType.guest.rawValue:
+            return fileSharingPubExpireDateEnforced
+        case NKShare.ShareType.user.rawValue,
+            NKShare.ShareType.group.rawValue,
+            NKShare.ShareType.team.rawValue,
+            NKShare.ShareType.talkConversation.rawValue:
+            return fileSharingInternalExpireDateEnforced
+        case NKShare.ShareType.federatedCloud.rawValue,
+            NKShare.ShareType.federatedGroup.rawValue:
+            return fileSharingRemoteExpireDateEnforced
+        default:
+            return false
+        }
+    }
+
+    ///
+    /// The expiration date a new share of this type starts with, as midnight UTC: the server admin's default expiration date, `nil` when none is set.
+    ///
+    func defaultExpirationDate(for shareType: Int, from reference: Date = Date(), calendar: Calendar = .current) -> Date? {
+        let days = defaultExpirationDays(for: shareType)
+        guard days > 0 else { return nil }
+        var utcCalendar = Calendar(identifier: .gregorian)
+        utcCalendar.timeZone = .gmt
+        // Start from the calendar day the user sees locally, the same day the picker keeps, then add the default days.
+        let startDay = utcCalendar.date(from: calendar.dateComponents([.year, .month, .day], from: reference)) ?? reference
+        return utcCalendar.date(byAdding: .day, value: days, to: startDay)
+    }
+}
+
 ///
 /// Transient data model for describing a share to be used in the share link user interface.
 ///
@@ -39,6 +98,9 @@ class TransientShare: Shareable {
         self.shareType = shareType
 
         self.itemType = metadata.isDirectory ? NCShareCommon.itemTypeFolder : NCShareCommon.itemTypeFile
+
+        // Show the server's default expiration date right away, instead of only silently applying it after saving.
+        self.expirationDate = capabilities.defaultExpirationDate(for: shareType) as NSDate?
 
         if let password = password {
             self.password = password
