@@ -27,18 +27,6 @@ class NCAccount: NSObject {
                                           groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
     }
 
-    /// The account whose background session has this identifier; `nil` for the File Provider's shared sessions.
-    nonisolated static func account(forBackgroundSessionIdentifier identifier: String, among accounts: [String]) -> String? {
-        let nkCommon = NextcloudKit.shared.nkCommonInstance
-        let sessions = [nkCommon.identifierSessionDownloadBackground,
-                        nkCommon.identifierSessionUploadBackground,
-                        nkCommon.identifierSessionUploadBackgroundWWan]
-
-        return accounts.first { account in
-            sessions.contains { nkCommon.getSessionConfigurationIdentifier($0, account: account) == identifier }
-        }
-    }
-
     /// Binds the client certificate the login presented to the new account once it is stored.
     nonisolated static func adoptClientIdentity(_ fingerprint: String?,
                                                 account: String,

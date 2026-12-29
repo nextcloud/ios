@@ -156,17 +156,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     // MARK: - Background Networking Session
 
-    // iOS can start the app in the background only to deliver URLSession. Needed for transfers. handleEventsForBackgroundURLSession maps the session identifier back to its account and recreates that account's NKSession
+    // iOS can start the app in the background only to deliver URLSession events. Needed for transfers. handleEventsForBackgroundURLSession recreates the NKSession of every account
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
         nkLog(debug: "Handle events For background URLSession: \(identifier)")
 
         NCManageDatabase.shared.openRealmBackground()
 
-        // On a launch for transfers alone the scene connects late or never, so create the session that receives their events here.
-        let tblAccounts = NCManageDatabase.shared.getAllTableAccount()
-
-        if let account = NCAccount.account(forBackgroundSessionIdentifier: identifier, among: tblAccounts.map(\.account)),
-           let tblAccount = tblAccounts.first(where: { $0.account == account }) {
+        // On a launch for transfers alone the scene connects late or never, so create the sessions that receive their events here.
+        for tblAccount in NCManageDatabase.shared.getAllTableAccount() {
             NCAccount.appendNextcloudKitSession(for: tblAccount)
         }
 
