@@ -60,6 +60,11 @@ struct NCNetworkingClientCertificateTests {
             }, completionHandler: { _, _, _ in })
         }
 
+        // A session doesn't list a task that was created but not started yet.
+        while task.state == .suspended {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
         NextcloudKit.shared.resetSessions(account: account)
 
         let metadata = tableMetadata()
