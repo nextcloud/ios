@@ -31,7 +31,7 @@
 		7670DABED44E4D56AD99E6DC /* NCPasscodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F902B24E44354B6D9F329F12 /* NCPasscodeView.swift */; };
 		822D68B06B101563A759AD59 /* NKError+UserFriendlyMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79DFE0BDF3898A66910E67CA /* NKError+UserFriendlyMessage.swift */; };
 		87768C6AB8E040219DF85898 /* NCPasscodeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 131F8E2F43AD414E9DB53019 /* NCPasscodeModel.swift */; };
-		8920C9E6B069CEA79E97021F /* NCClientCertificateBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A35A9C575AB28799C698141 /* NCClientCertificateBanner.swift */; };
+		8920C9E6B069CEA79E97021F /* NCClientCertificateDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A35A9C575AB28799C698141 /* NCClientCertificateDelegate.swift */; };
 		8E26C25BC3155CCD32A85EBC /* NCAudioNowPlayingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C099E670763879D9371E1749 /* NCAudioNowPlayingController.swift */; };
 		9310075861174A62B1C9FED6 /* NCPasscodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F902B24E44354B6D9F329F12 /* NCPasscodeView.swift */; };
 		9F0E3B428AB44A6480190C2D /* NCPasscodeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 131F8E2F43AD414E9DB53019 /* NCPasscodeModel.swift */; };
@@ -1108,7 +1108,6 @@
 		AC67D431711D7BE48CB1F798 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
 		ADB881ACC6D0CDCA04252EA9 /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
 		B7C9EAFDE1AE7222586E98DA /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
-		B8D231C88251BE61A7B265DD /* NCClientCertificateBannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1640051B21237CFE279A45 /* NCClientCertificateBannerTests.swift */; };
 		971544FBB31C5AFB027DD93D /* NCServerTrust.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F6029196B8BEE54B7B59259 /* NCServerTrust.swift */; };
 		9BD57E72FC8821BADFAA0184 /* NCClientIdentityPhotoKitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D2F0ACB44D2AA6C9661FB3E /* NCClientIdentityPhotoKitTests.swift */; };
 		DD70F4191C8AEAC7EB72399F /* NCClientIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */; };
@@ -1354,7 +1353,6 @@
 		2C33C47F23E2C475005F963B /* Notification Service Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Notification Service Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2C33C48123E2C475005F963B /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		2C33C48A23E2CC26005F963B /* Notification_Service_Extension-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Notification_Service_Extension-Bridging-Header.h"; sourceTree = "<group>"; };
-		2D1640051B21237CFE279A45 /* NCClientCertificateBannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientCertificateBannerTests.swift; sourceTree = "<group>"; };
 		320C20803A58DAF7575440A8 /* NKErrorUserFriendlyMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NKErrorUserFriendlyMessageTests.swift; sourceTree = "<group>"; };
 		3610416FBB7D97FE5EC43092 /* NCAudioNowPlayingMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCAudioNowPlayingMetadata.swift; sourceTree = "<group>"; };
 		370D26AE248A3D7A00121797 /* NCCellMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCCellMain.swift; sourceTree = "<group>"; };
@@ -1838,7 +1836,7 @@
 		F75A64AD307DFC490059B78E /* NCTrashNavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCTrashNavigationController.swift; sourceTree = "<group>"; };
 		F75A9EE523796C6F0044CFCE /* NCNetworking.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NCNetworking.swift; sourceTree = "<group>"; };
 		CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientIdentity.swift; sourceTree = "<group>"; };
-		4A35A9C575AB28799C698141 /* NCClientCertificateBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientCertificateBanner.swift; sourceTree = "<group>"; };
+		4A35A9C575AB28799C698141 /* NCClientCertificateDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCClientCertificateDelegate.swift; sourceTree = "<group>"; };
 		5F6029196B8BEE54B7B59259 /* NCServerTrust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCServerTrust.swift; sourceTree = "<group>"; };
 		F75B91E21ECAE17800199C96 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		F75B91F71ECAE26300199C96 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
@@ -2536,7 +2534,6 @@
 				AC7C5A1F74EE459A910325A3 /* NCUnifiedSearchResultTests.swift */,
 				AB1028260000000000040000 /* NCShareLoaderItemProviderTests.swift */,
 				4B74B947E07444CC9CFE0A6C /* NCDocumentEditorSupportTests.swift */,
-				2D1640051B21237CFE279A45 /* NCClientCertificateBannerTests.swift */,
 				7D2F0ACB44D2AA6C9661FB3E /* NCClientIdentityPhotoKitTests.swift */,
 				B11C7265A97B9D408A0CA032 /* NCMediaDownloadBeforePlaybackTests.swift */,
 			);
@@ -2799,7 +2796,6 @@
 				F7236DDD2F7C00CE00F9D722 /* HudIndeterminateBannerView.swift */,
 				F70557BB2ED44F1800135623 /* UploadBannerView.swift */,
 				F7DF7B412F1A36B600514020 /* HelperBanner.swift */,
-				4A35A9C575AB28799C698141 /* NCClientCertificateBanner.swift */,
 			);
 			path = "Lucid Banner";
 			sourceTree = "<group>";
@@ -2985,6 +2981,7 @@
 				4463A0C1300D000100A00001 /* NCAutoUploadKnownFiles.swift */,
 				F77BC3EC293E528A005F2B08 /* NCConfigServer.swift */,
 				F75A9EE523796C6F0044CFCE /* NCNetworking.swift */,
+				4A35A9C575AB28799C698141 /* NCClientCertificateDelegate.swift */,
 				CEFBDE44EB4E8F9DDAE02EFD /* NCClientIdentity.swift */,
 				5F6029196B8BEE54B7B59259 /* NCServerTrust.swift */,
 				F70898662EDDB39300EF85BD /* NCNetworking+TransferDelegate.swift */,
@@ -4969,7 +4966,6 @@
 				D691158BD18BCD451200FEAE /* ClientCertificateFixtures.swift in Sources */,
 				F9A104C44C7F73812C29CBCB /* NCClientIdentityStoreKeychainTests.swift in Sources */,
 				AFA5434C0DF3B6357C5304E1 /* NCServerTrustTests.swift in Sources */,
-				B8D231C88251BE61A7B265DD /* NCClientCertificateBannerTests.swift in Sources */,
 				9BD57E72FC8821BADFAA0184 /* NCClientIdentityPhotoKitTests.swift in Sources */,
 				D3E4CC9954AAD433A5E9A6BC /* NCMediaDownloadBeforePlaybackTests.swift in Sources */,
 			);
@@ -5759,7 +5755,7 @@
 				AF4BF61E27562B3F0081CEEF /* NCManageDatabase+Activity.swift in Sources */,
 				B7C9EAFDE1AE7222586E98DA /* NCClientIdentity.swift in Sources */,
 				971544FBB31C5AFB027DD93D /* NCServerTrust.swift in Sources */,
-				8920C9E6B069CEA79E97021F /* NCClientCertificateBanner.swift in Sources */,
+				8920C9E6B069CEA79E97021F /* NCClientCertificateDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

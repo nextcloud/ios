@@ -4,6 +4,7 @@
 
 import UIKit
 @preconcurrency import NextcloudKit
+import NextcloudKitUI
 import RealmSwift
 
 class NCService: NSObject {
@@ -51,8 +52,9 @@ class NCService: NSObject {
         let userId = NCSession.shared.getSession(account: account).userId
         let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
 
-        // A banner left by the previously active account doesn't apply to this one.
-        await NCClientCertificateBanner.shared.dismiss(windowScene: windowScene, keepingAccount: account)
+        if let windowScene {
+            await ClientCertificateBanner.shared.dismissIfAccountChanged(in: windowScene)
+        }
 
         let resultServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl, account: account)
 
@@ -73,7 +75,7 @@ class NCService: NSObject {
                                         imageAnimation: .none)
             }
         case .failure:
-            // NextcloudKit reports client certificate problems to NCClientCertificateBanner.
+            // NextcloudKit shows client certificate problems itself.
             return false
         }
 
@@ -86,12 +88,12 @@ class NCService: NSObject {
             // Keep the name shown in the Files app in step with the profile (display name, e-mail)
             try? await FileProviderDomain().ensureDomainRegistered(account: resultUserProfile.account)
 
-            await NCClientCertificateBanner.shared.dismiss(windowScene: windowScene, onlyAccount: account)
+            await ClientCertificateBanner.shared.dismiss(account: account)
 
             return true
         } else {
             if resultUserProfile.error.isClientCertificateError {
-                await NCClientCertificateBanner.shared.show(windowScene: windowScene, account: account, error: resultUserProfile.error)
+                await ClientCertificateBanner.shared.show(resultUserProfile.error, account: account)
             }
 
             return false

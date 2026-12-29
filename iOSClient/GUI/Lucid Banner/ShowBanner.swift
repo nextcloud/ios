@@ -32,7 +32,7 @@ func showBanner(windowScene: UIWindowScene?,
     }
 
 #if !EXTENSION
-    if NCClientCertificateBanner.shared.isShown(windowScene: windowScene) {
+    if windowScene.showsClientCertificateBanner {
         return(nil, nil)
     }
 

@@ -199,9 +199,19 @@ struct NCAccountSettingsView: View {
                         //
                         // Client certificate
                         if let tblAccount = model.tblAccount, let serverURL = URL(string: tblAccount.urlBase) {
-                            NavigationLink(destination: Self.clientCertificateSettings(account: tblAccount.account, serverURL: serverURL, onRemove: {
-                                presentationMode.wrappedValue.dismiss()
-                            })) {
+                            NavigationLink {
+                                ClientCertificateSettingsView(account: tblAccount.account, serverURL: serverURL, onRemove: {
+                                    presentationMode.wrappedValue.dismiss()
+                                })
+                                .onDisappear {
+                                    // Photos can upload only for an account without a client certificate.
+                                    if #available(iOS 27, *) {
+                                        Task {
+                                            _ = await NCBackgroundUploadExtensionManager.shared.ensureEnabled()
+                                        }
+                                    }
+                                }
+                            } label: {
                                 HStack {
                                     Image(systemName: "person.badge.key")
                                         .font(.icon())
@@ -325,32 +335,19 @@ struct NCAccountSettingsView: View {
         }
         // The certificate banner would cover these settings, so it waits until they close.
         .onAppear {
-            NCClientCertificateBanner.shared.beginFix(windowScene: SceneManager.shared.getWindowScene(controller: model.controller))
+            if let windowScene = SceneManager.shared.getWindowScene(controller: model.controller) {
+                ClientCertificateBanner.shared.pause(in: windowScene)
+            }
         }
         .onDisappear {
-            if let account = model.controller?.account {
-                NCClientCertificateBanner.shared.endFix(windowScene: SceneManager.shared.getWindowScene(controller: model.controller), account: account)
+            if let windowScene = SceneManager.shared.getWindowScene(controller: model.controller) {
+                ClientCertificateBanner.shared.resume(in: windowScene)
             }
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 model.delegate?.accountSettingsDidDismiss(tblAccount: model.tblAccount, controller: model.controller)
             }
         }
-    }
-}
-
-extension NCAccountSettingsView {
-    /// The client certificate page, also opened by the banner to replace a refused or missing certificate.
-    static func clientCertificateSettings(account: String, serverURL: URL, onImport: (() -> Void)? = nil, onRemove: (() -> Void)? = nil) -> some View {
-        ClientCertificateSettingsView(store: NCClientIdentity.store, account: account, serverURL: serverURL, onImport: onImport, onRemove: onRemove)
-            .onDisappear {
-                // Photos can upload only for an account without a client certificate.
-                if #available(iOS 27, *) {
-                    Task {
-                        _ = await NCBackgroundUploadExtensionManager.shared.ensureEnabled()
-                    }
-                }
-            }
     }
 }
 
