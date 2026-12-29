@@ -209,10 +209,11 @@ final class NCAccountSetupModel {
     }
 
     /// Logs in with the managed configuration, and again after a client certificate the server asks for was imported.
+    /// A proxy may answer a missing certificate with a plain 403.
     private func runAppConfigAutoLoginIfNeeded() async {
         do {
             try await logInWithAppConfig()
-        } catch let error as NKError where error.isClientCertificateError {
+        } catch let error as NKError where error.isClientCertificateError || (error.kind == .forbidden && error.hostRequestedClientCertificate) {
             guard let serverURL = appConfigServerURL, await importClientCertificate(for: serverURL, error: error) else {
                 await showErrorBanner(windowScene: presenter?.view.window?.windowScene, error: error, context: .login)
                 return
@@ -265,7 +266,7 @@ final class NCAccountSetupModel {
         await waitForTransitions()
 
         clientCertificateServerURL = serverURL
-        clientCertificateImportReason = error.localizedGenericMessage
+        clientCertificateImportReason = error.kind == .forbidden ? NSLocalizedString("_client_certificate_access_refused_add_message_", comment: "") : error.localizedGenericMessage
 
         let identity: NKClientIdentity? = await withCheckedContinuation { continuation in
             importContinuation?.resume(returning: nil)
