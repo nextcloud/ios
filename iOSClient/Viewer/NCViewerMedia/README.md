@@ -256,7 +256,12 @@ matching control appearance; custom colors inherit appearance unless you change
 
 The common lower panel first resolves content from the selected media and
 `model.isChromeHidden`, then passes that style through the dedicated panel resolver
-and applies the resulting control appearance to its descendants.
+for its fill. The control appearance follows the content style, not the panel fill:
+when the media is on black (hidden chrome, a video loading after auto-advance) the
+panel is dark too. Its host view is clear, so the viewer background shows behind
+its rounded corners. Auto-advance hides the chrome on its own
+(`hideChromeForAutoAdvance()`); the next manual page change, by swipe or thumbnail,
+gives it back, while chrome hidden by a tap stays hidden.
 Image/audio controls consume the shared palette rather than forcing dark mode.
 Inline information uses a clear background so the containing island/panel owns
 its fill; normal information sheets retain their system background. The UIKit

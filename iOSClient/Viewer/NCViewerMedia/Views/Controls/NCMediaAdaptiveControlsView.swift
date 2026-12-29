@@ -57,7 +57,9 @@ struct NCMediaAdaptiveControlsView: View {
         .foregroundStyle(Color.ncViewerAdaptiveControlForeground)
         .fontWeight(.bold)
         .tint(Color.ncViewerAdaptiveControlForeground)
-        .environment(\.colorScheme, ncViewerAdaptiveControlsColorScheme(for: backgroundStyle, inherited: colorScheme))
+        // The panel has its own color, but its appearance follows the content: when the media is on black
+        // (hidden chrome, a video loading after auto-advance) the panel is dark too, as during video playback.
+        .environment(\.colorScheme, ncViewerAdaptiveControlsColorScheme(for: contentStyle, inherited: colorScheme))
         // The adaptive footer reaches the lower region's bottom; keep top/side safe areas for actions.
         .ignoresSafeArea(.container, edges: .bottom)
     }
@@ -465,6 +467,8 @@ final class NCMediaAdaptiveLayoutController: UIViewController {
                 return nil
             }
             let controller = UIHostingController(rootView: self.adaptiveControlsView)
+            // The panel has rounded top corners: what shows behind them is the viewer background, not a white host.
+            controller.view.backgroundColor = .clear
             self.addChild(controller)
             self.adaptiveControlsController = controller
             return controller.view
