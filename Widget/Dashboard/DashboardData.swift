@@ -133,7 +133,7 @@ func getDashboardDataEntry(configuration: DashboardIntent, displaySize: CGSize) 
                                     isError: true)
     }
 
-    NCClientIdentity.setupNextcloudKit(delegate: NCNetworking.shared)
+    NextcloudKit.shared.setupWithClientIdentity(delegate: NCNetworking.shared)
     NextcloudKit.shared.appendSession(account: account.account,
                                       urlBase: account.urlBase,
                                       user: account.user,

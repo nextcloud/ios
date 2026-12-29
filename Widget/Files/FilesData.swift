@@ -64,7 +64,7 @@ func getFilesDataEntry(configuration: AccountIntent, displaySize: CGSize) async 
         return (FilesDataEntry(date: Date(), datas: datasPlaceholder, isPlaceholder: true, isEmpty: false, allowsRefresh: true, footerImage: "xmark.icloud", footerText: NSLocalizedString("_no_active_account_", value: "No account found", comment: "")))
     }
 
-    NCClientIdentity.setupNextcloudKit(delegate: NCNetworking.shared)
+    NextcloudKit.shared.setupWithClientIdentity(delegate: NCNetworking.shared)
     NextcloudKit.shared.appendSession(account: activeTableAccount.account,
                                       urlBase: activeTableAccount.urlBase,
                                       user: activeTableAccount.user,

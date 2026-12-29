@@ -43,7 +43,7 @@ func getLockscreenDataEntry(configuration: AccountIntent?, family: WidgetFamily,
     // NETWORKING
     let password = NCPreferences().getPassword(account: activeTableAccount.account)
 
-    NCClientIdentity.setupNextcloudKit(delegate: NCNetworking.shared)
+    NextcloudKit.shared.setupWithClientIdentity(delegate: NCNetworking.shared)
     NextcloudKit.shared.appendSession(account: activeTableAccount.account,
                                       urlBase: activeTableAccount.urlBase,
                                       user: activeTableAccount.user,
