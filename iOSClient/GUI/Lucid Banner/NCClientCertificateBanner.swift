@@ -137,6 +137,11 @@ final class NCClientCertificateBanner {
         }
 
         scenes[sceneID, default: SceneState()].shown = (token, account)
+
+        // LucidBanner drops it if the app goes to the background now, maybe before the user saw it, so it may show again.
+        if windowScene.activationState != .foregroundActive {
+            scenes[sceneID]?.refusedAccounts.remove(account)
+        }
     }
 
     /// Whether the banner for the error blocks the app, or nil when the account already got the dismissable banner of a 403 in this scene, which this remembers.
