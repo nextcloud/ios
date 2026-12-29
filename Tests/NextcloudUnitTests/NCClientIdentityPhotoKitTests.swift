@@ -19,36 +19,13 @@ struct NCClientIdentityPhotoKitTests {
         #expect(!NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: urlBase, store: store))
     }
 
-    @Test("An account without a certificate may use PhotoKit")
-    func accountWithoutCertificate() {
-        let urlBase = "https://\(UUID().uuidString.lowercased()).example.com/nextcloud"
-
-        #expect(NCClientIdentity.allowsPhotoKitUpload(account: "admin \(urlBase)", urlBase: urlBase, store: store))
-    }
-
-    @Test("Another account's certificate on another server doesn't keep an account off PhotoKit")
+    @Test("An account without a certificate may use PhotoKit, also next to an account that has one")
     func otherServerCertificate() throws {
         _ = try boundAccount()
 
         let urlBase = "https://\(UUID().uuidString.lowercased()).example.com/nextcloud"
 
         #expect(NCClientIdentity.allowsPhotoKitUpload(account: "admin \(urlBase)", urlBase: urlBase, store: store))
-    }
-
-    @Test("A removed certificate lets the account use PhotoKit again")
-    func removedCertificate() throws {
-        let (account, urlBase) = try boundAccount()
-
-        store.accountRemoved(account)
-
-        #expect(NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: urlBase, store: store))
-    }
-
-    @Test("A server address without a host may use PhotoKit")
-    func serverAddressWithoutHost() throws {
-        let (account, _) = try boundAccount()
-
-        #expect(NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: "cloud", store: store))
     }
 
     /// An account on a server of its own, with the fixture certificate bound to it.

@@ -6,8 +6,8 @@ import Foundation
 
 /// Builds authentication challenges for tests that check the completion handler, so the sender ignores every answer.
 final class AuthenticationChallengeSenderStub: NSObject, URLAuthenticationChallengeSender {
-    static func challenge(host: String, port: Int = 443, authenticationMethod: String) -> URLAuthenticationChallenge {
-        let protectionSpace = URLProtectionSpace(host: host, port: port, protocol: NSURLProtectionSpaceHTTPS, realm: nil, authenticationMethod: authenticationMethod)
+    static func challenge(host: String, authenticationMethod: String) -> URLAuthenticationChallenge {
+        let protectionSpace = URLProtectionSpace(host: host, port: 443, protocol: NSURLProtectionSpaceHTTPS, realm: nil, authenticationMethod: authenticationMethod)
 
         return URLAuthenticationChallenge(protectionSpace: protectionSpace,
                                           proposedCredential: nil,

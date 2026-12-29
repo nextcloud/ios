@@ -147,7 +147,7 @@ final class NCClientCertificateBanner {
     }
 
     /// A 403 isn't proof of a certificate problem, so its text only suggests one.
-    nonisolated static func text(for error: NKError, hasCertificate: Bool) -> (title: String, message: String) {
+    private static func text(for error: NKError, hasCertificate: Bool) -> (title: String, message: String) {
         switch error.kind {
         case .clientCertificateRequired:
             return ("_client_certificate_required_", "_client_certificate_required_message_")

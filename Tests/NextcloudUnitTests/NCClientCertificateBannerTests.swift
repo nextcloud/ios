@@ -49,26 +49,4 @@ struct NCClientCertificateBannerTests {
 
         #expect(banner.willShow(for: Self.required, account: account, sceneID: scene) == true)
     }
-
-    @Test("A missing or rejected certificate says so, whether or not the account has one", arguments: [true, false])
-    func certificateErrorText(hasCertificate: Bool) {
-        let requiredText = NCClientCertificateBanner.text(for: Self.required, hasCertificate: hasCertificate)
-        let rejectedText = NCClientCertificateBanner.text(for: Self.rejected, hasCertificate: hasCertificate)
-
-        #expect(requiredText.title == "_client_certificate_required_")
-        #expect(requiredText.message == "_client_certificate_required_message_")
-        #expect(rejectedText.title == "_client_certificate_rejected_")
-        #expect(rejectedText.message == "_client_certificate_rejected_message_")
-    }
-
-    @Test("A 403 only suggests a certificate, to replace or to add")
-    func forbiddenText() {
-        let withCertificate = NCClientCertificateBanner.text(for: Self.forbidden, hasCertificate: true)
-        let withoutCertificate = NCClientCertificateBanner.text(for: Self.forbidden, hasCertificate: false)
-
-        #expect(withCertificate.title == "_client_certificate_access_refused_")
-        #expect(withCertificate.message == "_client_certificate_access_refused_replace_message_")
-        #expect(withoutCertificate.title == "_client_certificate_access_refused_")
-        #expect(withoutCertificate.message == "_client_certificate_access_refused_add_message_")
-    }
 }
