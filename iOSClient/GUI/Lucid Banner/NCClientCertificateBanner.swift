@@ -15,8 +15,8 @@ final class NCClientCertificateBanner {
     static let shared = NCClientCertificateBanner()
 
     private struct SceneState {
-        /// The banner shown and its account, so repeated errors don't show it again.
-        var shown: (token: Int, account: String)?
+        /// The banner shown, its account and whether it blocks the app, so repeated errors don't show it again.
+        var shown: (token: Int, account: String, isBlocking: Bool)?
         /// The user is on the certificate page or adding an account; the banner waits until they are done.
         var isFixing = false
         /// The certificates' generation when the user started, or nil once the server has to be checked afterwards anyway.
@@ -53,7 +53,11 @@ final class NCClientCertificateBanner {
         // LucidBanner drops banners in the background; the server is checked again when the app comes back.
         guard windowScene.activationState != .background else { return }
 
-        if scenes[sceneID]?.shown?.account == account, isShown(windowScene: windowScene) {
+        // Only a certificate error replaces a banner of the same account, and only the dismissable one of a 403.
+        if let shown = scenes[sceneID]?.shown,
+           shown.account == account,
+           shown.isBlocking || !error.isClientCertificateError,
+           isShown(windowScene: windowScene) {
             return
         }
 
@@ -136,7 +140,7 @@ final class NCClientCertificateBanner {
             }
         }
 
-        scenes[sceneID, default: SceneState()].shown = (token, account)
+        scenes[sceneID, default: SceneState()].shown = (token, account, isBlocking)
 
         // LucidBanner drops it if the app goes to the background now, maybe before the user saw it, so it may show again.
         if windowScene.activationState != .foregroundActive {
