@@ -70,19 +70,14 @@ class fileProviderUtility: NSObject {
     }
 
     func getParentItemIdentifierAsync(metadata: tableMetadata) async -> NSFileProviderItemIdentifier? {
-        let homeServerUrl = NCUtilityFileSystem().getHomeServer(urlBase: metadata.urlBase, userId: metadata.userId)
-        if let directory = await NCManageDatabase.shared.getTableDirectoryAsync(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", metadata.account, metadata.serverUrl)) {
-            if directory.serverUrl == homeServerUrl {
-                return NSFileProviderItemIdentifier(NSFileProviderItemIdentifier.rootContainer.rawValue)
-            } else {
-                // get the metadata.ocId of parent Directory
-                if let metadata = await NCManageDatabase.shared.getMetadataFromOcIdAsync(directory.ocId) {
-                    let identifier = getItemIdentifier(metadata: metadata)
-                    return identifier
-                }
-            }
+        let session = NCSession.Session(account: metadata.account, urlBase: metadata.urlBase, user: metadata.user, userId: metadata.userId)
+        let cache = NCFileProviderCache(session: session, showHidden: NCPreferences().getShowHiddenFiles(account: session.account))
+        if metadata.serverUrl == cache.home { return .rootContainer }
+        let item = metadata.detachedCopy()
+        return await NCManageDatabase.shared.core.performRealmReadAsync { realm in
+            guard let parent = cache.parent(of: item, in: realm) else { return nil }
+            return NSFileProviderItemIdentifier(parent)
         }
-        return nil
     }
 
     func getParentItemIdentifierAsync(session: NCSession.Session, directory: tableDirectory?) async -> NSFileProviderItemIdentifier? {
@@ -108,7 +103,7 @@ class fileProviderUtility: NSObject {
             predicate = NSPredicate(format: "account == %@ AND serverUrl == %@", account, homeServerUrl)
         } else {
             guard let metadata = getTableMetadataFromItemIdentifier(parentItemIdentifier) else { return nil }
-            predicate = NSPredicate(format: "ocId == %@", metadata.ocId)
+            predicate = NSPredicate(format: "account == %@ AND ocId == %@", account, metadata.ocId)
         }
         guard let directory = NCManageDatabase.shared.getTableDirectory(predicate: predicate) else { return nil }
         return directory
@@ -122,7 +117,7 @@ class fileProviderUtility: NSObject {
             guard let metadata = await getTableMetadataFromItemIdentifierAsync(parentItemIdentifier) else {
                 return nil
             }
-            predicate = NSPredicate(format: "ocId == %@", metadata.ocId)
+            predicate = NSPredicate(format: "account == %@ AND ocId == %@", account, metadata.ocId)
         }
         guard let directory = await NCManageDatabase.shared.getTableDirectoryAsync(predicate: predicate) else {
             return nil
