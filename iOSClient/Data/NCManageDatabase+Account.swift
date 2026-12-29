@@ -309,6 +309,10 @@ extension NCManageDatabase {
 
         await core.performRealmWriteAsync { realm in
             let results = realm.objects(tableAccount.self)
+
+            // A menu may still list an account that was removed. Without this, no account would be active.
+            guard results.contains(where: { $0.account == account }) else { return }
+
             for result in results {
                 if result.account == account {
                     result.active = true
