@@ -102,6 +102,12 @@ final class NCImageCache: @unchecked Sendable {
     private var thumbnailFillTask: Task<Void, Never>?
     /// The account and number of photos of the last list given to `fillThumbnails`.
     private var thumbnailFillKey: String?
+    /// The pictures decoded from BlurHash strings, by string: a few screens of a dense grid.
+    private let blurhashImages: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 2000
+        return cache
+    }()
     /// The photos `fillThumbnails` has looked at since the app started.
     private var thumbnailFillSeen = Set<String>()
     /// Short side in pixels of the thumbnails in the store. Like the 128 px preview, a thumbnail fills
@@ -140,6 +146,24 @@ final class NCImageCache: @unchecked Sendable {
             return nil
         }
         return UIImage(data: data)
+    }
+
+    /// The blurred picture a cell of photos shows for a photo that has no preview on the device yet.
+    /// Decoded once from the BlurHash of the server and kept in memory. Fast enough for the main thread.
+    func getBlurhashImage(_ blurhash: String?) -> UIImage? {
+        guard let blurhash, !blurhash.isEmpty else {
+            return nil
+        }
+        if let image = blurhashImages.object(forKey: blurhash as NSString) {
+            return image
+        }
+        // 24 pixels a side are plenty: the picture has no detail, and the cell stretches it.
+        guard let cgImage = NCBlurHash.decode(blurhash, width: 24, height: 24) else {
+            return nil
+        }
+        let image = UIImage(cgImage: cgImage)
+        blurhashImages.setObject(image, forKey: blurhash as NSString)
+        return image
     }
 
     /// Makes the thumbnail of a photo from its 256 px preview and stores it, unless it is there already.

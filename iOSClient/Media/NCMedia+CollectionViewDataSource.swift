@@ -271,8 +271,11 @@ extension NCMedia: UICollectionViewDataSource {
         // Until the preview of the right size loads, show one of another size if there is one in memory,
         // so cells are not empty right after the number of columns changes. Otherwise show the thumbnail
         // from the store: a fast scroll outruns the loading tasks, and the cell would stay empty.
+        // A photo never downloaded has no thumbnail either: it shows the blurred picture of its BlurHash.
         let placeholderImage = cachedImage == nil
-            ? imageCache.getImageCacheOfOtherSize(ocId: ocId, etag: etag, ext: ext) ?? imageCache.getThumbnail(ocId: ocId, etag: etag, userId: userId, urlBase: urlBase)
+            ? imageCache.getImageCacheOfOtherSize(ocId: ocId, etag: etag, ext: ext)
+                ?? imageCache.getThumbnail(ocId: ocId, etag: etag, userId: userId, urlBase: urlBase)
+                ?? imageCache.getBlurhashImage(compactMetadata.blurhash)
             : nil
         cell.image.image = cachedImage ?? placeholderImage
         cell.date = compactMetadata.date

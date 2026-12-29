@@ -71,8 +71,10 @@ extension NCCollectionViewCommon {
             cell.previewImg?.contentMode = .scaleAspectFill
         } else {
             // Read and decode the preview off the main thread: many cells appear at once when the number
-            // of columns changes. Until it loads, show a cached preview of another size if there is one.
+            // of columns changes. Until it loads, show a cached preview of another size if there is one,
+            // or the blurred picture of the BlurHash for a photo whose preview was never downloaded.
             let fallbackImage = imageCache.getImageCacheOfOtherSize(ocId: metadata.ocId, etag: metadata.etag, ext: ext)
+                ?? imageCache.getBlurhashImage(metadata.blurhash)
             cell.previewImg?.image = fallbackImage
             cell.previewImg?.contentMode = .scaleAspectFill
 
