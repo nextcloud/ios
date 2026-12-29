@@ -51,8 +51,7 @@ extension NCMedia: UICollectionViewDelegate {
 
             var viewerTransitionSource: NCMediaViewerTransitionSource?
 
-            if let cell = collectionView.cellForItem(at: indexPath) as? NCMediaCell,
-               let imageView = cell.image,
+            if let imageView = (collectionView.cellForItem(at: indexPath) as? NCMediaCell)?.image,
                let transitionImage = imageView.image,
                let window = imageView.window {
                 let sourceFrame = imageView.convert(
@@ -112,8 +111,7 @@ extension NCMedia: UICollectionViewDelegate {
             collectionView.layoutIfNeeded()
         }
 
-        if let cell = collectionView.cellForItem(at: indexPath) as? NCMediaCell,
-           let imageView = cell.image,
+        if let imageView = (collectionView.cellForItem(at: indexPath) as? NCMediaCell)?.image,
            let image = imageView.image {
             let sourceFrame = imageView.convert(
                 imageView.bounds,

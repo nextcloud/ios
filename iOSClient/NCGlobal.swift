@@ -64,19 +64,18 @@ final class NCGlobal: Sendable {
     let previewExt512                               = ".512.preview.jpg"
     let previewExt256                               = ".256.preview.jpg"
     let previewExt128                               = ".128.preview.jpg"
-    let previewExt64                                = ".64.preview.jpg"
 
     /// Every preview size kept on disk for a file, smallest first.
     /// Add a new size here and the memory cache fallback and the cleanup of old previews follow.
     var previewExtAll: [String] {
-        [previewExt64, previewExt128, previewExt256, previewExt512, previewExt1024]
+        [previewExt128, previewExt256, previewExt512, previewExt1024]
     }
 
     /// The small previews and the length in pixels of their short side.
     /// Unlike the bigger sizes they are not needed for a preview to count as stored
     /// (`fileProviderStorageImageExists`): they are made from the 256 px one when first asked for.
     var previewSmallSizes: [(ext: String, shortSide: CGFloat)] {
-        [(previewExt128, 128), (previewExt64, 64)]
+        [(previewExt128, 128)]
     }
 
     func getSizeExtension(column: Int, viewWidth: CGFloat) -> String {
@@ -85,9 +84,6 @@ final class NCGlobal: Sendable {
 
         // Open ranges: a width between two whole numbers (384.5) must not fall through to the biggest size.
         switch width * 4 {
-        // Cells up to about 21 pt wide: nothing shows them today, the size is ready for denser grids.
-        case ..<85:
-            return previewExt64
         // Cells up to 50 pt wide, like the 8 columns of Media on a phone.
         case ..<201:
             return previewExt128

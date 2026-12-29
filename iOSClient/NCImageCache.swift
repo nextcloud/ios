@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+import ImageIO
 import UIKit
+import UniformTypeIdentifiers
 
 final class NCImageCache: @unchecked Sendable {
     static let shared = NCImageCache()
@@ -93,6 +95,161 @@ final class NCImageCache: @unchecked Sendable {
         return Int(image.size.width * image.scale * image.size.height * image.scale * 4)
     }
 
+    // MARK: - Media thumbnails
+
+    private let thumbnailStoresLock = NSLock()
+    private var thumbnailStores: [String: NCMediaThumbnailStore] = [:]
+    private var thumbnailFillTask: Task<Void, Never>?
+    /// The account and number of photos of the last list given to `fillThumbnails`.
+    private var thumbnailFillKey: String?
+    /// The photos `fillThumbnails` has looked at since the app started.
+    private var thumbnailFillSeen = Set<String>()
+    /// Short side in pixels of the thumbnails in the store. Like the 128 px preview, a thumbnail fills
+    /// a square cell: its long side is at most twice that.
+    private let thumbnailShortSide = 64
+
+    /// Where the thumbnail stores are: one directory per account, in the caches of the app.
+    private var thumbnailStoresDirectory: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("MediaThumbnails", isDirectory: true)
+    }
+
+    /// The store of the smallest thumbnails of an account's photos, opened the first time it is asked for.
+    ///
+    /// This is the only place that ties a store to an account: `NCMediaThumbnailStore` itself only knows a directory.
+    func thumbnailStore(userId: String, urlBase: String) -> NCMediaThumbnailStore? {
+        let key = userId + " " + urlBase
+
+        return thumbnailStoresLock.withLock {
+            if let store = thumbnailStores[key] {
+                return store
+            }
+            guard let host = URL(string: urlBase)?.host,
+                  let directory = thumbnailStoresDirectory?.appendingPathComponent(NCUtilityFileSystem().getPathDomain(userId: userId, host: host), isDirectory: true) else {
+                return nil
+            }
+            let store = NCMediaThumbnailStore(directory: directory)
+            thumbnailStores[key] = store
+
+            return store
+        }
+    }
+
+    /// The thumbnail a Media cell shows at once while the preview of its size loads. Fast enough for the main thread.
+    func getThumbnail(ocId: String, etag: String, userId: String, urlBase: String) -> UIImage? {
+        guard let data = thumbnailStore(userId: userId, urlBase: urlBase)?.thumbnail(id: ocId, version: etag) else {
+            return nil
+        }
+        return UIImage(data: data)
+    }
+
+    /// Makes the thumbnail of a photo from its 256 px preview and stores it, unless it is there already.
+    /// Call it off the main thread.
+    func createThumbnailIfNeeded(ocId: String, etag: String, userId: String, urlBase: String) {
+        guard let store = thumbnailStore(userId: userId, urlBase: urlBase) else {
+            return
+        }
+        createThumbnailIfNeeded(ocId: ocId, etag: etag, store: store, previewsDirectory: NCUtilityFileSystem().getDocumentStorage(userId: userId, urlBase: urlBase))
+    }
+
+    /// `previewsDirectory` is the directory of the account that holds one directory of previews per photo.
+    /// The path of the 256 px preview is built here, without `getDirectoryProviderStorageImageOcId`:
+    /// that one creates the directory of the photo, and `fillThumbnails` asks for every photo of the library.
+    private func createThumbnailIfNeeded(ocId: String, etag: String, store: NCMediaThumbnailStore, previewsDirectory: String) {
+        guard !store.contains(id: ocId, version: etag),
+              let data = thumbnailData(path: previewsDirectory + "/" + ocId + "/" + etag + NCGlobal.shared.previewExt256) else {
+            return
+        }
+        store.store(data, id: ocId, version: etag)
+    }
+
+    /// The JPEG data of the thumbnail of the image file at `path`, or nil when there is no such image.
+    ///
+    /// ImageIO scales the image down while it decodes it. That costs far less than decoding it whole,
+    /// drawing it smaller and reading the result back, and `fillThumbnails` does this for a whole library.
+    private func thumbnailData(path: String) -> Data? {
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              min(width, height) > 0 else {
+            return nil
+        }
+        let longSide = min(thumbnailShortSide * 2, thumbnailShortSide * max(width, height) / min(width, height))
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: longSide
+        ]
+        let data = NSMutableData()
+
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(destination, thumbnail, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
+
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    /// Makes, in the background, the thumbnail of every photo of `items` whose preview is on disk already.
+    ///
+    /// Without it only the photos that were on screen once would have a thumbnail, and the first fast scroll
+    /// over the rest of the library would show empty cells. Calling it again with the same list does nothing.
+    func fillThumbnails(items: [ImageCacheWindowItem], userId: String, urlBase: String) {
+        let key = "\(userId) \(urlBase) \(items.count)"
+
+        thumbnailStoresLock.withLock {
+            guard key != thumbnailFillKey else {
+                return
+            }
+            thumbnailFillKey = key
+            thumbnailFillTask?.cancel()
+            thumbnailFillTask = Task.detached(priority: .background) { [weak self] in
+                guard let store = self?.thumbnailStore(userId: userId, urlBase: urlBase) else {
+                    return
+                }
+                let previewsDirectory = NCUtilityFileSystem().getDocumentStorage(userId: userId, urlBase: urlBase)
+
+                for item in items {
+                    guard !Task.isCancelled, let self else {
+                        return
+                    }
+                    // A photo is looked at once: the list grows a page at a time, and most of a big library
+                    // has no preview on disk yet. Its thumbnail is made by the cell when the preview arrives.
+                    guard self.thumbnailStoresLock.withLock({ self.thumbnailFillSeen.insert(item.ocId + item.etag).inserted }) else {
+                        continue
+                    }
+                    autoreleasepool {
+                        self.createThumbnailIfNeeded(ocId: item.ocId, etag: item.etag, store: store, previewsDirectory: previewsDirectory)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Removes the thumbnails of every account from the disk. They are made again from the previews.
+    func removeAllThumbnails() {
+        thumbnailStoresLock.withLock {
+            thumbnailFillTask?.cancel()
+            thumbnailFillTask = nil
+            thumbnailFillKey = nil
+            thumbnailFillSeen.removeAll()
+            thumbnailStores.removeAll()
+            if let thumbnailStoresDirectory {
+                try? FileManager.default.removeItem(at: thumbnailStoresDirectory)
+            }
+        }
+    }
+
+    /// Bytes the thumbnails of every account take on disk.
+    var thumbnailsSizeOnDisk: Int64 {
+        guard let thumbnailStoresDirectory,
+              let enumerator = FileManager.default.enumerator(at: thumbnailStoresDirectory, includingPropertiesForKeys: [.totalFileAllocatedSizeKey]) else {
+            return 0
+        }
+        return enumerator.reduce(0) { $0 + Int64((try? ($1 as? URL)?.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0) }
+    }
+
     func getImageCache(key: String) -> UIImage? {
         return cache.object(forKey: key as NSString)
     }
@@ -115,6 +272,8 @@ final class NCImageCache: @unchecked Sendable {
         session: NCSession.Session,
         force: Bool = false
     ) {
+        fillThumbnails(items: imageCacheWindowItems, userId: session.userId, urlBase: session.urlBase)
+
         Task {
             await mediaWindowCache.update(
                 imageCacheWindowItems: imageCacheWindowItems,
@@ -300,10 +459,7 @@ private actor MediaWindowCache {
             let image = await Task.detached(priority: .utility) {
                 autoreleasepool {
                     // Decode here, not on the main thread when the cell first draws it.
-                    let utility = NCUtility()
-                    let image = utility.getImage(ocId: item.ocId, etag: item.etag, ext: ext, userId: userId, urlBase: urlBase)
-                    // A cell that scrolls in after this image left the memory cache has a picture at once.
-                    utility.createImagePlaceholderIfNeeded(ocId: item.ocId, etag: item.etag, userId: userId, urlBase: urlBase)
+                    let image = NCUtility().getImage(ocId: item.ocId, etag: item.etag, ext: ext, userId: userId, urlBase: urlBase)
                     return image?.preparingForDisplay() ?? image
                 }
             }.value

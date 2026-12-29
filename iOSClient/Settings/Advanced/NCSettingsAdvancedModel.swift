@@ -153,6 +153,7 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
                 ufs.removeDocumentsDirectory()
                 ufs.removeTemporaryDirectory()
                 ufs.createDirectoryStandard()
+                NCImageCache.shared.removeAllThumbnails()
             }.value
             await self.updateCacheSize()
 
@@ -171,10 +172,11 @@ class NCSettingsAdvancedModel: ObservableObject, ViewOnAppearHandling {
         }
     }
 
-    /// Computes the disk space that Clear cache frees: downloaded files, previews and the HTTP cache.
+    /// Computes the disk space that Clear cache frees: downloaded files, previews, Media thumbnails and the HTTP cache.
     @MainActor
     func updateCacheSize() async {
-        let size = await NCUtilityFileSystem().cacheSizeAsync() + Int64(URLCache.shared.currentDiskUsage)
+        let thumbnailsSize = await Task.detached(priority: .utility) { NCImageCache.shared.thumbnailsSizeOnDisk }.value
+        let size = await NCUtilityFileSystem().cacheSizeAsync() + Int64(URLCache.shared.currentDiskUsage) + thumbnailsSize
         // Decimal units, as in Settings > General > iPhone Storage.
         cacheSize = ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
     }

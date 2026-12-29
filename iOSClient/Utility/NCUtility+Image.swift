@@ -248,23 +248,6 @@ extension NCUtility {
         return createImageSmall(image: image256, shortSide: small.shortSide, fileNamePath: fileNamePath)
     }
 
-    /// Returns the smallest stored preview (64 px), for a cell to show at once while the one of its size loads.
-    ///
-    /// Meant for the main thread: it only reads a file of a few KB and never makes one, so a cell
-    /// has a picture in the same pass that configures it instead of staying empty until a task answers.
-    func getImagePlaceholder(ocId: String, etag: String, userId: String, urlBase: String) -> UIImage? {
-        UIImage(contentsOfFile: self.utilityFileSystem.getDirectoryProviderStorageImageOcId(ocId, etag: etag, ext: global.previewExt64, userId: userId, urlBase: urlBase))
-    }
-
-    /// Makes the 64 px preview from the 256 px one when it is missing, so `getImagePlaceholder` finds it
-    /// the next time. Previews downloaded before the small sizes existed do not have it. Call it off the main thread.
-    func createImagePlaceholderIfNeeded(ocId: String, etag: String, userId: String, urlBase: String) {
-        guard !utilityFileSystem.fileProviderStorageImageExists(ocId, etag: etag, ext: global.previewExt64, userId: userId, urlBase: urlBase) else {
-            return
-        }
-        _ = getImage(ocId: ocId, etag: etag, ext: global.previewExt64, userId: userId, urlBase: urlBase)
-    }
-
     func existsImage(ocId: String, etag: String, ext: String, userId: String, urlBase: String) -> Bool {
         return FileManager().fileExists(atPath: self.utilityFileSystem.getDirectoryProviderStorageImageOcId(ocId, etag: etag, ext: ext, userId: userId, urlBase: urlBase))
     }
