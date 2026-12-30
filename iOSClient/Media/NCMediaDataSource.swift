@@ -739,6 +739,7 @@ extension NCMedia {
 
 public class NCMediaDataSource: NSObject {
     public class NCCompactMetadata: NSObject {
+        let blurhash: String?
         let date: Date
         let etag: String
         let imageSize: CGSize
@@ -747,13 +748,15 @@ public class NCMediaDataSource: NSObject {
         let isVideo: Bool
         let ocId: String
 
-        public init(date: Date,
+        public init(blurhash: String? = nil,
+                    date: Date,
                     etag: String,
                     imageSize: CGSize,
                     isImage: Bool,
                     isLivePhoto: Bool,
                     isVideo: Bool,
                     ocId: String) {
+            self.blurhash = blurhash
             self.date = date
             self.etag = etag
             self.imageSize = imageSize

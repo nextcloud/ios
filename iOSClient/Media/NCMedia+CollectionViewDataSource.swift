@@ -127,6 +127,10 @@ extension NCMedia: UICollectionViewDataSource {
         }
         // Read it now: when the task runs, the cell can already show another photo.
         let identifier = cell.identifier
+        // Most cells never started a download: no task for those, a fast scroll drops hundreds of cells a second.
+        guard previewDownloadsStarted.remove(identifier) != nil else {
+            return
+        }
 
         Task {
             await NCTransferCoordinator.shared.cancel(identifier: identifier)
@@ -136,6 +140,15 @@ extension NCMedia: UICollectionViewDataSource {
     func collectionView(_ collectionView: UICollectionView,
                         willDisplay cell: UICollectionViewCell,
                         forItemAt indexPath: IndexPath) {
+        // A cell that flies by does not need its preview downloaded: see `loadVisiblePreviews`.
+        guard !isScrollingFast else {
+            return
+        }
+        downloadPreviewIfNeeded(indexPath: indexPath)
+    }
+
+    /// Downloads the preview of a photo when it is not on disk, and shows it in its cell.
+    func downloadPreviewIfNeeded(indexPath: IndexPath) {
         guard let compactMetadata = dataSource.getCompactMetadata(indexPath: indexPath) else {
             return
         }
@@ -156,6 +169,7 @@ extension NCMedia: UICollectionViewDataSource {
                   self.collectionView.visibleCells.contains(where: { ($0 as? NCMediaCell)?.identifier == ocId }) else {
                 return
             }
+            self.previewDownloadsStarted.insert(ocId)
 
             await NCTransferCoordinator.shared.start(
                 identifier: ocId,
@@ -249,12 +263,21 @@ extension NCMedia: UICollectionViewDataSource {
         let ocId = compactMetadata.ocId
         let etag = compactMetadata.etag
         let ext = global.getSizeExtension(column: numberOfColumns, viewWidth: self.collectionView.bounds.width)
-        let cacheKey = "\(ocId)-\(etag)-\(ext)"
+
+        let userId = session.userId
+        let urlBase = session.urlBase
 
         let cachedImage = imageCache.getImageCache(ocId: ocId, etag: etag, ext: ext)
-        // Until the preview of the right size loads, show one of another size if there is one,
-        // so cells are not empty right after the number of columns changes.
-        cell.image.image = cachedImage ?? imageCache.getImageCacheOfOtherSize(ocId: ocId, etag: etag, ext: ext)
+        // Until the preview of the right size loads, show one of another size if there is one in memory,
+        // so cells are not empty right after the number of columns changes. Otherwise show the thumbnail
+        // from the store: a fast scroll outruns the loading tasks, and the cell would stay empty.
+        // A photo never downloaded has no thumbnail either: it shows the blurred picture of its BlurHash.
+        let placeholderImage = cachedImage == nil
+            ? imageCache.getImageCacheOfOtherSize(ocId: ocId, etag: etag, ext: ext)
+                ?? imageCache.getThumbnail(ocId: ocId, etag: etag, userId: userId, urlBase: urlBase)
+                ?? imageCache.getBlurhashImage(compactMetadata.blurhash)
+            : nil
+        cell.image.image = cachedImage ?? placeholderImage
         cell.date = compactMetadata.date
         cell.identifier = ocId
         cell.imageStatus.image = nil
@@ -275,11 +298,22 @@ extension NCMedia: UICollectionViewDataSource {
 
         cell.selected(isEditMode && fileSelect.contains(ocId), color: selectionColor)
 
-        guard cachedImage == nil,
-              imageLoadingTasks[cacheKey] == nil else {
-            return cell
+        // While the grid flies by, the thumbnail is all a cell has time to show. Loading its preview starts
+        // two tasks and comes back to the main thread for a cell that is gone by then, hundreds of times
+        // a second in a dense grid: `loadVisiblePreviews` does it once the grid slows down.
+        if cachedImage == nil, !isScrollingFast {
+            loadPreview(ocId: ocId, etag: etag, ext: ext, indexPath: indexPath)
         }
 
+        return cell
+    }
+
+    /// Reads from disk the preview of size `ext` of a photo and shows it in its cell, if still on screen.
+    func loadPreview(ocId: String, etag: String, ext: String, indexPath: IndexPath) {
+        let cacheKey = "\(ocId)-\(etag)-\(ext)"
+        guard imageLoadingTasks[cacheKey] == nil else {
+            return
+        }
         let userId = session.userId
         let urlBase = session.urlBase
 
@@ -296,6 +330,8 @@ extension NCMedia: UICollectionViewDataSource {
                     userId: userId,
                     urlBase: urlBase
                 )
+                // The next time the cell appears it has a picture at once.
+                self.imageCache.createThumbnailIfNeeded(ocId: ocId, etag: etag, userId: userId, urlBase: urlBase)
                 // Decode here, not on the main thread when the cell first draws it.
                 return image?.preparingForDisplay() ?? image
             }.value
@@ -331,7 +367,25 @@ extension NCMedia: UICollectionViewDataSource {
                 currentCell.image.image = image
             }
         }
+    }
 
-        return cell
+    /// Loads the preview of every cell on screen that still shows a thumbnail or nothing, and downloads
+    /// the missing ones: what `cellForItemAt` and `willDisplay` left out while the grid was scrolling fast.
+    func loadVisiblePreviews() {
+        let ext = global.getSizeExtension(column: numberOfColumns, viewWidth: collectionView.bounds.width)
+
+        for indexPath in collectionView.indexPathsForVisibleItems {
+            guard let compactMetadata = dataSource.getCompactMetadata(indexPath: indexPath),
+                  let cell = collectionView.cellForItem(at: indexPath) as? NCMediaCell,
+                  cell.identifier == compactMetadata.ocId else {
+                continue
+            }
+            if let image = imageCache.getImageCache(ocId: compactMetadata.ocId, etag: compactMetadata.etag, ext: ext) {
+                cell.image.image = image
+            } else {
+                loadPreview(ocId: compactMetadata.ocId, etag: compactMetadata.etag, ext: ext, indexPath: indexPath)
+                downloadPreviewIfNeeded(indexPath: indexPath)
+            }
+        }
     }
 }

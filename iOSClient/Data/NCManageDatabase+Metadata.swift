@@ -90,6 +90,9 @@ class tableMetadata: Object {
     @objc dynamic var path = ""
     @objc dynamic var permissions = ""
     @objc dynamic var placePhotos: String?
+    /// The BlurHash the server made for an image (Nextcloud 29 or later), `nil` when it has none.
+    /// `NCBlurHash` decodes it into the blurred picture a cell shows before the preview is downloaded.
+    @objc dynamic var blurhash: String?
     @objc dynamic var quotaUsedBytes: Int64 = 0
     @objc dynamic var quotaAvailableBytes: Int64 = 0
     @objc dynamic var resourceType = ""
@@ -997,9 +1000,13 @@ extension NCManageDatabase {
                 // would miss it, or hit another file that took the old name. Leave local changes in progress.
                 let pathChanged = (file.serverUrl != metadata.serverUrl || file.fileName != metadata.fileName)
                     && metadata.status == NCGlobal.shared.metadataStatusNormal
+                // The server makes the BlurHash in a background job, after the photo is listed, and without
+                // changing its etag. Photos cached before the search asked for it learn it here too.
+                let blurhashChanged = file.blurhash != nil && file.blurhash != metadata.blurhash
                 guard file.etag != metadata.etag ||
                       pathChanged ||
                       locationChanged ||
+                      blurhashChanged ||
                       file.date != metadata.date as Date ||
                       captureDate != metadata.datePhotosOriginal as Date ||
                       favoriteChanged ||
@@ -1026,6 +1033,9 @@ extension NCManageDatabase {
                 if locationChanged {
                     metadata.latitude = file.latitude
                     metadata.longitude = file.longitude
+                }
+                if blurhashChanged {
+                    metadata.blurhash = file.blurhash
                 }
                 if let date = file.creationDate {
                     metadata.creationDate = date as NSDate
@@ -1724,6 +1734,7 @@ extension NCManageDatabase {
 
                 compactMetadatas.append(
                     NCMediaDataSource.NCCompactMetadata(
+                        blurhash: metadata.blurhash,
                         date: (dateSort == .captured ? metadata.datePhotosOriginal : metadata.date) as Date,
                         etag: metadata.etag,
                         imageSize: CGSize(

@@ -127,6 +127,16 @@ class NCCollectionViewCommon: UIViewController, NCAccountSettingsModelDelegate, 
         layoutForView?.layout == global.layoutList
     }
 
+    /// The preview size the cells of the current layout show.
+    /// A list row has a 40 pt thumbnail: the 128 px preview fills it at any screen scale, and is a quarter
+    /// of the pixels of the 256 px one to read and decode while scrolling.
+    internal var previewExt: String {
+        if isLayoutList {
+            return global.previewExt128
+        }
+        return global.getSizeExtension(column: numberOfColumns, viewWidth: collectionView.bounds.width)
+    }
+
     internal var showDescription: Bool {
         !headerRichWorkspaceDisable && NCPreferences().showDescription
     }
