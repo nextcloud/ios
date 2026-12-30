@@ -142,7 +142,9 @@ extension NCNetworking {
 
 #else
             guard let metadata = await NCManageDatabase.shared.getMetadataAsync(predicate: NSPredicate(format: "serverUrl == %@ AND fileName == %@ AND sessionTaskIdentifier == %d", serverUrl, fileName, task.taskIdentifier)) else {
-                await NCManageDatabase.shared.deleteMetadataAsync(predicate: NSPredicate(format: "fileName == %@ AND serverUrl == %@", fileName, serverUrl))
+                // The transfer is gone (cancelled, or already completed): remove only leftover transfers with this name.
+                // A file that is already on the server keeps its metadata, for example the one this upload would have replaced.
+                await NCManageDatabase.shared.deleteMetadataAsync(predicate: NSPredicate(format: "fileName == %@ AND serverUrl == %@ AND status != %d", fileName, serverUrl, global.metadataStatusNormal))
                 return
             }
 
@@ -162,6 +164,11 @@ extension NCNetworking {
                             // Confirm extension-owned resources before releasing their pending Realm metadata.
                             backgroundAutoUpload = try await NCLocalDatabase.shared.recordAutoUploadTransfer(metadata, uploaded: true)
                             await NCManageDatabase.shared.deleteMetadataAsync(ocId: metadata.ocId)
+                            // Remove the uploaded copy now and not at the flush: nothing else would
+                            // remove it if the app stops while the result is still in the cache.
+                            utilityFileSystem.removeFile(atPath: utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId,
+                                                                                                                   userId: metadata.userId,
+                                                                                                                   urlBase: metadata.urlBase))
                         } catch {
                             // Keep the transfer and cache the server response for a later persistence retry.
                             nkLog(error: "Unable to persist background upload completion: \(error)")
@@ -176,7 +183,8 @@ extension NCNetworking {
 #endif
                     }
                 } else {
-                    await NCManageDatabase.shared.deleteMetadataAsync(predicate: NSPredicate(format: "fileName == %@ AND serverUrl == %@", fileName, serverUrl))
+                    // Without a file id the result cannot be stored: remove this transfer only, not every file with its name.
+                    await NCManageDatabase.shared.deleteMetadataAsync(ocId: metadata.ocId)
                 }
             } else {
                 await uploadError(withMetadata: metadata, error: error)
