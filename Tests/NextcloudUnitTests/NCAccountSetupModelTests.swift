@@ -82,6 +82,21 @@ struct NCAccountSetupModelTests {
         #expect(model.isPresentingInsecureConnectionPrompt == false)
     }
 
+    @Test("A stored account gets the client certificate its login imported")
+    func storedAccountGetsClientCertificate() async throws {
+        let store = NKClientIdentityStore.inMemory()
+        let fingerprint = try store.importPKCS12(ClientCertificateFixtures.legacy, password: ClientCertificateFixtures.password).fingerprint
+        let account = UUID().uuidString
+
+        try store.setLoginAttempt(fingerprint, hosts: [serverURL])
+        await NCManageDatabase.shared.addAccountAsync(account, urlBase: serverURL.absoluteString, user: "admin", userId: "admin", password: "")
+        await NCAccount().bindClientCertificate(of: AddAccountContext(serverURL: serverURL, clientIdentityStore: store), account: account)
+        await NCManageDatabase.shared.clearTableAsync(tableAccount.self, account: account)
+        NCPreferences().setPassword(account: account, password: nil)
+
+        #expect(store.identity(forAccount: account)?.fingerprint == fingerprint)
+    }
+
     @Test("An account that wasn't stored gets no client certificate")
     func unstoredAccountGetsNoClientCertificate() async throws {
         let store = NKClientIdentityStore.inMemory()
