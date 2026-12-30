@@ -301,11 +301,16 @@ class NCAccount: NSObject {
             NCClientIdentity.store.accountRemoved(account)
         }
 
-        if !account.isEmpty, controller == nil || controller?.account == account {
-            await switchToFirstAvailableAccount(controller: controller)
-        } else {
+        if controller == nil {
+            await switchToFirstAvailableAccount(controller: nil)
+        } else if controller?.account != account {
             // The account menu still lists the removed account until it is rebuilt.
             await (controller?.currentNavigationController() as? NCMainNavigationController)?.setNavigationLeftItems()
+        }
+
+        // deleteAccount keeps only one window, maybe not the one that noticed the removal.
+        for controller in SceneManager.shared.getControllers() where controller.account == account {
+            await switchToFirstAvailableAccount(controller: controller)
         }
     }
 

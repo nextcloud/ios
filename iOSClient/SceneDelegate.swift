@@ -821,8 +821,9 @@ final class SceneManager {
         return nil
     }
 
+    /// The tab bars of the open windows. A closed window stays registered.
     func getControllers() -> [NCMainTabBarController] {
-        return Array(sceneController.keys)
+        sceneController.filter { $0.value.activationState != .unattached }.map(\.key)
     }
 
     func getWindow(scene: UIScene?) -> UIWindow? {
