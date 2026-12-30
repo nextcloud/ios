@@ -41,7 +41,6 @@ Other platforms like Android are irrelevant for this project.
 | `BackgroundUploadExtension` | PhotoKit background upload extension (iOS 27 and later, `com.apple.photos.background-upload`) that uploads Auto Upload photos and videos through `PHAssetResourceUploadJob`s while the app is not running; `NCBackgroundUploadExtensionManager` is shared with the app, which enables and disables the extension. `README.md` documents the upload flow. | PhotoKit upload jobs can't present a client certificate, so keep accounts with one on the in-app uploader. |
 | `Action Assistant` | iOS Action extension that receives shared text from other apps and forwards it to the in-app Nextcloud Assistant. | — |
 | `AppIcon.icon` | Icon Composer app-icon bundle. | Do not edit by hand; use Icon Composer. |
-| `Screenshots` | Demo screenshots of features, one folder per feature. | Take them on a simulator with test accounts only; never show real user data. |
 | `Tests` | Unit tests (`NextcloudUnitTests`), UI tests (`NextcloudUITests`) and integration tests (`NextcloudIntegrationTests`), plus `TestConstants.swift` and the `Server.sh` test-server script. | Prefer `NextcloudUnitTests` for new tests. Try to add unit tests for new features, where applicable and makes sense; do not overcomplicate them. |
 
 Keep this table up to date: when a change adds, removes or repurposes a directory listed here, update the table in the same PR.
