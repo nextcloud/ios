@@ -347,15 +347,9 @@ class NCViewerRichdocuments: UIViewController, WKNavigationDelegate, WKScriptMes
 
     // MARK: -
 
-    public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        let account = metadata.account
-
-        DispatchQueue.global().async {
-            // Editors trust every server certificate, including self-signed document servers.
-            let answer = NCClientIdentity.store.answer(challenge, account: account) { _, _ in true }
-
-            completionHandler(answer.disposition, answer.credential)
-        }
+    public func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        // Editors trust every server certificate, including self-signed document servers.
+        await NextcloudKit.shared.answer(challenge, account: metadata.account) { _, _ in true }
     }
 
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {

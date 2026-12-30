@@ -50,9 +50,11 @@ final class NCConfigServer: NSObject, UIActionSheetDelegate, URLSessionDelegate 
             return
         }
 
-        let answer = NCClientIdentity.store.answer(challenge, account: account)
+        Task {
+            let answer = await NextcloudKit.shared.answer(challenge, account: account)
 
-        completionHandler(answer.disposition, answer.credential)
+            completionHandler(answer.disposition, answer.credential)
+        }
     }
 
     // swiftlint:disable identifier_name

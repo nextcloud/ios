@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2019 Marino Faggiana
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import NextcloudKit
 import UIKit
 @preconcurrency import WebKit
 
@@ -84,15 +85,9 @@ class NCBrowserWeb: UIViewController {
 
 extension NCBrowserWeb: WKNavigationDelegate {
 
-    public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        let account = account
-
-        DispatchQueue.global().async {
-            // Trusts every server certificate, as before; only the account's hosts get its client certificate.
-            let answer = NCClientIdentity.store.answer(challenge, account: account) { _, _ in true }
-
-            completionHandler(answer.disposition, answer.credential)
-        }
+    public func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        // Trusts every server certificate, as before; only the account's hosts get its client certificate.
+        await NextcloudKit.shared.answer(challenge, account: account) { _, _ in true }
     }
 
     public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

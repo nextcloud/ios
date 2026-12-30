@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2019 Marino Faggiana
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import NextcloudKit
 import UIKit
 @preconcurrency import WebKit
 
@@ -103,15 +104,9 @@ class NCViewerRichWorkspaceWebView: UIViewController, WKNavigationDelegate, WKSc
 
     // MARK: -
 
-    public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        let account = self.account
-
-        DispatchQueue.global().async {
-            // Editors trust every server certificate, including self-signed document servers.
-            let answer = NCClientIdentity.store.answer(challenge, account: account) { _, _ in true }
-
-            completionHandler(answer.disposition, answer.credential)
-        }
+    public func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        // Editors trust every server certificate, including self-signed document servers.
+        await NextcloudKit.shared.answer(challenge, account: account) { _, _ in true }
     }
 
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
