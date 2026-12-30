@@ -110,7 +110,7 @@ final class NCSaveLivePhoto: @unchecked Sendable {
                 request.addResource(with: .pairedVideo, fileURL: fileNameMov, options: nil)
             }
             await MainActor.run {
-                completeHudBannerSuccess(token: token, banner: banner)
+                completeHudIndeterminateBannerSuccess(token: token, banner: banner)
             }
         } catch {
             await MainActor.run {

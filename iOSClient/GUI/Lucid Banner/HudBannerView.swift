@@ -46,22 +46,17 @@ func showHudBanner(windowScene: UIWindowScene?,
 }
 
 @MainActor
-func completeHudBannerSuccess(token: Int?, banner: LucidBanner?) {
+func completeHudBannerError(title: String? = nil, description: String, token: Int?, banner: LucidBanner?) {
     guard let banner, let token else {
         return
     }
 
-    let payload = LucidBannerPayload.Update(
-        stage: .success,
-        autoDismissAfter: 2
-    )
-
-    banner.finish(payload, for: token)
-}
-
-@MainActor
-func completeHudBannerError(title: String? = nil, description: String, token: Int?, banner: LucidBanner?) {
-    guard let banner, let token else {
+    // Still waiting behind another banner, where an update would be lost.
+    guard banner.isAlive(token) else {
+        banner.dismiss(for: token)
+        Task {
+            await showErrorBanner(windowScene: banner.windowScene, title: title ?? "_error_", text: description)
+        }
         return
     }
 
@@ -72,7 +67,7 @@ func completeHudBannerError(title: String? = nil, description: String, token: In
         autoDismissAfter: NCGlobal.shared.dismissAfterSecond
     )
 
-    banner.finish(payload, for: token)
+    banner.update(payload: payload, for: token)
 }
 
 // MARK: - SwiftUI
