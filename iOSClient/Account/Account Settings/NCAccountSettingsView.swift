@@ -203,14 +203,6 @@ struct NCAccountSettingsView: View {
                                 ClientCertificateSettingsView(account: tblAccount.account, serverURL: serverURL, onRemove: {
                                     presentationMode.wrappedValue.dismiss()
                                 })
-                                .onDisappear {
-                                    // Photos can upload only for an account without a client certificate.
-                                    if #available(iOS 27, *) {
-                                        Task {
-                                            _ = await NCBackgroundUploadExtensionManager.shared.ensureEnabled()
-                                        }
-                                    }
-                                }
                             } label: {
                                 HStack {
                                     Image(systemName: "person.badge.key")
