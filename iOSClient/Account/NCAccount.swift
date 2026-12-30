@@ -225,6 +225,8 @@ class NCAccount: NSObject {
         await NCMediaLabelIndex.shared.removeAccount(account)
         // Stop offering the account to other apps
         _ = await updateAppsShareAccounts()
+
+        ClientCertificateBanner.shared.dismiss(account: account)
     }
 
     func deleteAllAccounts() async {

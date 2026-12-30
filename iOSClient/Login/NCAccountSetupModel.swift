@@ -95,6 +95,9 @@ final class NCAccountSetupModel {
 
         if showsCancelButton {
             configuration.onCancel = { [weak self] in
+                // The certificate banner above the login may have removed the last account.
+                guard !NCManageDatabase.shared.getAllTableAccount().isEmpty else { return }
+
                 self?.presenter?.dismiss(animated: true)
             }
         }

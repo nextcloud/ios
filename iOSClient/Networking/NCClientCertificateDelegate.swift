@@ -35,7 +35,6 @@ final class NCClientCertificateDelegate: ClientCertificateBannerDelegate {
 
     func removeAccount(_ account: String) async {
         await NCAccount().deleteAccount(account)
-        ClientCertificateBanner.shared.dismiss(account: account)
 
         for controller in SceneManager.shared.getControllers() where controller.account == account {
             await NCAccount().switchToFirstAvailableAccount(controller: controller)
