@@ -225,25 +225,27 @@ extension NCManageDatabase {
     }
 
     func countAutoUploadMetadatasAsync(account: String,
-                                       autoUploadServerUrlBase: String) async -> (pending: Int, failed: Int) {
+                                       autoUploadServerUrlBase: String) async -> (pending: Int, failed: Int, oldestPending: Date?) {
         let global = NCGlobal.shared
         let pendingStatuses = global.metadatasStatusInWaitingDownloadUpload + global.metadatasStatusDownloadingUploading
         let failedStatuses = [global.metadataStatusUploadError]
 
-        let result = await core.performRealmReadAsync { realm -> (pending: Int, failed: Int) in
+        let result = await core.performRealmReadAsync { realm -> (pending: Int, failed: Int, oldestPending: Date?) in
             let scope = realm.objects(tableMetadata.self)
                 .filter("account == %@ AND autoUploadServerUrlBase == %@ AND directory == false AND sessionSelector == %@",
                         account,
                         autoUploadServerUrlBase,
                         global.selectorUploadAutoUpload)
 
-            let pendingCount = scope.filter("status IN %@", pendingStatuses).count
+            let pending = scope.filter("status IN %@", pendingStatuses)
             let failedCount = scope.filter("status IN %@", failedStatuses).count
+            // Capture date of the oldest photo or video still waiting: where the upload has got to.
+            let oldestPending: Date? = pending.min(ofProperty: "creationDate")
 
-            return (pending: pendingCount, failed: failedCount)
+            return (pending: pending.count, failed: failedCount, oldestPending: oldestPending)
         }
 
-        return result ?? (pending: 0, failed: 0)
+        return result ?? (pending: 0, failed: 0, oldestPending: nil)
     }
 
     func existsAutoUpload(account: String,

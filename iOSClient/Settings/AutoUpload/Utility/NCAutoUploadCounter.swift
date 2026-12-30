@@ -10,6 +10,9 @@ import Photos
 @Observable
 final class NCAutoUploadCounter {
     private(set) var sinceDate: Date?
+    /// Capture date the upload has got to, for display. It only changes when the month does,
+    /// so the label stays readable while photos and videos go through.
+    private(set) var reachedDate: Date?
     private(set) var count = 0
     private(set) var failedCount = 0
     private(set) var isSuspended = false
@@ -181,6 +184,7 @@ final class NCAutoUploadCounter {
         account = nil
         autoUploadServerUrlBase = nil
         sinceDate = nil
+        reachedDate = nil
         count = 0
         failedCount = 0
         isSuspended = false
@@ -232,6 +236,14 @@ final class NCAutoUploadCounter {
         // Publish only after all reads finish, keeping the previous message visible across awaits.
         guard !Task.isCancelled, self.account == account, self.autoUploadServerUrlBase == autoUploadServerUrlBase else { return }
         if sinceDate != currentSinceDate { sinceDate = currentSinceDate }
+        // The app's own upload only moves the stored date on its next library scan, while its queue
+        // shrinks from the oldest photo on: the oldest one still waiting is where it has got to.
+        let currentReachedDate = usesPhotoKitAutoUpload ? currentSinceDate : counts.oldestPending ?? currentSinceDate
+        // Within the same month the published value stays, so the label is not redrawn for every photo.
+        let sameMonth = reachedDate.flatMap { reached in
+            currentReachedDate.map { Calendar.current.isDate(reached, equalTo: $0, toGranularity: .month) }
+        } ?? (reachedDate == nil && currentReachedDate == nil)
+        if !sameMonth { reachedDate = currentReachedDate }
         if count != counts.pending { count = counts.pending }
         if failedCount != counts.failed { failedCount = counts.failed }
         if isSuspended != currentIsSuspended { isSuspended = currentIsSuspended }

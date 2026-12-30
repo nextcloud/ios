@@ -261,7 +261,7 @@ struct NCAutoUploadView: View {
                 .opacity(areSettingsDisabled ? 0.5 : 1)
 
                 if model.autoUploadStart {
-                    autoUploadProgressDate
+                    autoUploadProgress
                 } else {
                     autoUploadTimespanOptions
                         .disabled(areSettingsDisabled)
@@ -544,11 +544,13 @@ struct NCAutoUploadView: View {
         }
     }
 
-    private var autoUploadProgressDate: some View {
+    /// Where the upload has got to: the month it reached, and how far it is through the selection.
+    private var autoUploadProgress: some View {
         VStack(alignment: .leading, spacing: 8) {
             LabeledContent {
-                if let date = model.autoUploadSinceDate {
-                    Text(date.formatted(date: .abbreviated, time: .shortened))
+                if let date = autoUploadCounter.reachedDate ?? model.autoUploadSinceDate {
+                    // Month and year only: the exact time would change with every photo.
+                    Text(date.formatted(.dateTime.month(.abbreviated).year()))
                         .multilineTextAlignment(.trailing)
                 } else {
                     Text("_autoupload_waiting_for_uploads_")
