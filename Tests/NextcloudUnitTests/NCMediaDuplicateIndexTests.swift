@@ -66,6 +66,20 @@ struct NCMediaDuplicateIndexTests {
         #expect(MediaDuplicatesScreen.copyToKeep([copy("a", size: 1), copy("b", size: 1)])?.metadata.ocId == "a")
     }
 
+    @Test("Copies are identical when they are the same size, which two shots of a burst are not")
+    func identicalCopies() {
+        func copy(_ ocId: String, size: Int64) -> AlbumPhoto {
+            let metadata = tableMetadata()
+            metadata.ocId = ocId
+            metadata.size = size
+            return AlbumPhoto(metadata: metadata)
+        }
+        #expect(MediaDuplicatesScreen.isIdentical([copy("a", size: 500), copy("b", size: 500), copy("c", size: 500)]))
+        #expect(!MediaDuplicatesScreen.isIdentical([copy("a", size: 500), copy("b", size: 500), copy("c", size: 501)]))
+        // A size that is not known says nothing.
+        #expect(!MediaDuplicatesScreen.isIdentical([copy("a", size: 0), copy("b", size: 0)]))
+    }
+
     @Test("The last result is given back without comparing again, and forgotten with the account")
     func savedGroups() async throws {
         let account = "duplicates-test-\(UUID().uuidString) https://example.invalid"

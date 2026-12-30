@@ -20,8 +20,11 @@ struct MediaDuplicatesScreen: View {
     @State private var isLoading = true
     @State private var done = 0
     @State private var total = 0
-    /// The picture whose copies are about to be merged, while the confirmation is shown.
-    @State private var groupToMerge: [AlbumPhoto]?
+    /// The pictures whose copies are about to be merged, while the confirmation is shown.
+    @State private var groupsToMerge: [[AlbumPhoto]]?
+    /// Selecting pictures to merge many at once; a picture is known by its first copy.
+    @State private var editMode = EditMode.inactive
+    @State private var selection = Set<String>()
     @State private var mergeError: String?
 
     var body: some View {
@@ -30,11 +33,25 @@ struct MediaDuplicatesScreen: View {
             // Back from a group: the copies deleted there are gone.
             .onAppear { Task { await removeDeleted() } }
             .confirmationDialog(NSLocalizedString("_media_duplicates_merge_message_", comment: ""),
-                                isPresented: Binding(get: { groupToMerge != nil }, set: { if !$0 { groupToMerge = nil } }),
+                                isPresented: Binding(get: { groupsToMerge != nil }, set: { if !$0 { groupsToMerge = nil } }),
                                 titleVisibility: .visible,
-                                presenting: groupToMerge) { group in
-                Button(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_delete_copies_", comment: ""), group.count - 1), role: .destructive) {
-                    Task { await merge(group) }
+                                presenting: groupsToMerge) { groups in
+                // Every copy but the one kept of each picture.
+                let copies = groups.reduce(0) { $0 + $1.count - 1 }
+                Button(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_delete_copies_", comment: ""), copies), role: .destructive) {
+                    Task { await merge(groups) }
+                }
+            }
+            .toolbar {
+                if !groups.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(NSLocalizedString(editMode.isEditing ? "_done_" : "_select_", comment: "")) {
+                            withAnimation {
+                                selection = []
+                                editMode = editMode.isEditing ? .inactive : .active
+                            }
+                        }
+                    }
                 }
             }
             .alert(NSLocalizedString("_error_", comment: ""),
@@ -78,18 +95,26 @@ struct MediaDuplicatesScreen: View {
                 Text(NSLocalizedString("_media_duplicates_empty_desc_", comment: ""))
             }
         } else {
-            List {
+            List(selection: $selection) {
                 Section {
                     ForEach(groups, id: \.first?.id) { group in
-                        Button {
-                            onGroupClicked(title(group), group)
-                        } label: {
-                            row(group)
+                        Group {
+                            if editMode.isEditing {
+                                // A tap selects the row: it must not open the copies too.
+                                row(group)
+                            } else {
+                                Button {
+                                    onGroupClicked(title(group), group)
+                                } label: {
+                                    row(group)
+                                }
+                            }
                         }
+                        .tag(Self.id(group))
                         // Not a full swipe: merging deletes files, so it takes the tap on the action and the confirmation.
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button {
-                                groupToMerge = group
+                                groupsToMerge = [group]
                             } label: {
                                 Label(NSLocalizedString("_media_duplicates_merge_", comment: ""), systemImage: "arrow.triangle.merge")
                             }
@@ -97,7 +122,22 @@ struct MediaDuplicatesScreen: View {
                         }
                     }
                 } footer: {
-                    Text(NSLocalizedString("_media_duplicates_footer_", comment: ""))
+                    VStack(alignment: .leading, spacing: 6) {
+                        // How many pictures were found and how many of them can be merged without a look.
+                        Text(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_counters_", comment: ""),
+                                                              groups.count,
+                                                              groups.filter(Self.isIdentical).count,
+                                                              groups.reduce(0) { $0 + $1.count - 1 }))
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                        Text(NSLocalizedString("_media_duplicates_footer_", comment: ""))
+                    }
+                }
+            }
+            .environment(\.editMode, $editMode)
+            .safeAreaInset(edge: .bottom) {
+                if editMode.isEditing {
+                    selectionBar
                 }
             }
             // The photos are being compared again behind the pictures already known, as in "Objects and scenes".
@@ -107,6 +147,28 @@ struct MediaDuplicatesScreen: View {
                                    : NSLocalizedString("_media_labels_analyzing_", comment: ""),
                                windowWidth: windowWidth)
         }
+    }
+
+    /// What can be done with the selection. "Select identical" stands for "Select all": only the
+    /// pictures whose copies are the same file can be merged without looking at them.
+    private var selectionBar: some View {
+        let identical = groups.filter(Self.isIdentical)
+        let selected = groups.filter { selection.contains(Self.id($0)) }
+        return HStack {
+            Button(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_select_identical_", comment: ""), identical.count)) {
+                selection = Set(identical.map(Self.id))
+            }
+            .disabled(identical.isEmpty)
+            Spacer()
+            Button(NSLocalizedString("_media_duplicates_merge_", comment: "")) {
+                groupsToMerge = selected
+            }
+            .fontWeight(.semibold)
+            .disabled(selected.isEmpty)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(.bar)
     }
 
     private func row(_ group: [AlbumPhoto]) -> some View {
@@ -194,16 +256,33 @@ struct MediaDuplicatesScreen: View {
         }
     }
 
-    /// Deletes every copy but the one to keep, the way a selection of Media is deleted.
-    private func merge(_ group: [AlbumPhoto]) async {
-        guard let kept = Self.copyToKeep(group) else { return }
-        let others = group.filter { $0.metadata.ocId != kept.metadata.ocId }.map(\.metadata)
+    /// What a picture is selected by: the id of its first copy.
+    static func id(_ group: [AlbumPhoto]) -> String {
+        group.first?.metadata.ocId ?? ""
+    }
+
+    /// Whether the copies are the same file uploaded more than once, which their size in bytes tells:
+    /// two shots of a burst look the same and share the second, but not the size.
+    static func isIdentical(_ group: [AlbumPhoto]) -> Bool {
+        guard let size = group.first?.metadata.size, size > 0 else { return false }
+        return group.allSatisfy { $0.metadata.size == size }
+    }
+
+    /// Deletes every copy but the one to keep of each picture, the way a selection of Media is deleted.
+    private func merge(_ merged: [[AlbumPhoto]]) async {
+        let others = merged.flatMap { group in
+            let kept = Self.copyToKeep(group)
+            return group.filter { $0.metadata.ocId != kept?.metadata.ocId }.map(\.metadata)
+        }
         let error = await NCNetworking.shared.setStatusWaitDelete(metadatas: others)
         guard error == .success else {
             mergeError = NSLocalizedString(error.errorDescription, comment: "")
             return
         }
-        groups.removeAll { $0.first?.id == group.first?.id }
+        let ids = Set(merged.map(Self.id))
+        groups.removeAll { ids.contains(Self.id($0)) }
+        selection = []
+        if groups.isEmpty { editMode = .inactive }
     }
 
     /// Leaves out the copies that are no longer in the database, and the pictures left with one copy.
