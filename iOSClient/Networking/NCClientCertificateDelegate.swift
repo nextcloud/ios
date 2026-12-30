@@ -23,7 +23,8 @@ final class NCClientCertificateDelegate: ClientCertificateBannerDelegate {
     func displayName(of account: String) -> String {
         guard let tblAccount = NCManageDatabase.shared.getTableAccount(account: account) else { return account }
 
-        return tblAccount.alias.isEmpty ? tblAccount.displayName : tblAccount.alias
+        // Accounts restored from the backup file have no display name yet.
+        return [tblAccount.alias, tblAccount.displayName].first { !$0.isEmpty } ?? tblAccount.user
     }
 
     func switchAccount(to account: String, in windowScene: UIWindowScene) {
