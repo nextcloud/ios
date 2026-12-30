@@ -284,10 +284,10 @@ actor NCNetworkingProcess {
             }
 
             // TRANSFERS DOWNLOAD SUCCESS
+            // A cached download is still "downloading" in the database, so store the finished
+            // ones at every tick: waiting for a full batch would keep them shown as in progress.
             //
-            let countTransferDownloadSuccess = await NCNetworking.shared.metadataDownloadTranfersSuccess.count()
-            let countWaitDownload = metadatas.filter { $0.status == self.global.metadataStatusWaitDownload }.count
-            if (countWaitDownload == 0 && countTransferDownloadSuccess > 0) || countTransferDownloadSuccess >= NCBrandOptions.shared.numMaximumProcess {
+            if await NCNetworking.shared.metadataDownloadTranfersSuccess.count() > 0 {
                 await NCNetworking.shared.metadataDownloadTranfersSuccess.flush()
             }
 
