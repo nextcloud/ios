@@ -685,10 +685,9 @@ extension NCMediaViewerThumbnail {
             let isAudio = !isDeleted && metadata?.classFile == NKTypeClassFile.audio.rawValue
             let isMetadataResolved = metadata != nil
             let image = isDeleted ? nil : image(for: ocId)
-            let shouldShowPlaceholder = isDeleted || (
-                image == nil &&
-                indexesWithoutPreview.contains(index)
-            )
+            // Also while the preview is loading or the item is not known yet: a thumbnail whose preview
+            // never arrives would otherwise leave a hole in the strip.
+            let shouldShowPlaceholder = isDeleted || image == nil
 
             // Audio uses the server preview (embedded cover art) like images and videos,
             // so a thumbnail never downloads the audio file.
