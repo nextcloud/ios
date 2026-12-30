@@ -779,6 +779,8 @@ final class SceneManager {
     private var sceneController: [NCMainTabBarController: UIScene] = [:]
 
     func register(scene: UIScene, withRootViewController rootViewController: NCMainTabBarController) {
+        // A window's old tab bar outlives its replacement.
+        sceneController = sceneController.filter { $0.value !== scene }
         sceneController[rootViewController] = scene
     }
 
