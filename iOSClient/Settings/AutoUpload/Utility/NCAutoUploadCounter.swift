@@ -55,7 +55,8 @@ final class NCAutoUploadCounter {
         guard let totalAssets, totalAssets >= assetsLeft else {
             return String.localizedStringWithFormat(NSLocalizedString("_autoupload_assets_left_", comment: ""), assetsLeft)
         }
-        return (totalAssets - assetsLeft).formatted() + " " + NSLocalizedString("_of_", comment: "") + " " + totalAssets.formatted()
+        // One string with both numbers, so a translation can put them in its own order.
+        return String(format: NSLocalizedString("_autoupload_progress_count_", comment: ""), (totalAssets - assetsLeft).formatted(), totalAssets.formatted())
     }
 
     /// Rounded down, so the bar never reads 100% while photos and videos are still waiting.
