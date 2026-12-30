@@ -92,6 +92,13 @@ actor NCMetadataUploadTranfersSuccess {
         tranfersSuccess.count + flushingItems.count
     }
 
+    /// Cached uploads whose transfer is still in the database as "uploading".
+    /// A finished upload is removed from the database as soon as its completion is recorded,
+    /// so only the ones still waiting for that record (`backgroundAutoUpload == nil`) remain there.
+    func countAwaitingPersistence() -> Int {
+        (tranfersSuccess + flushingItems).filter { $0.backgroundAutoUpload == nil }.count
+    }
+
     func getAll() -> [tableMetadata] {
         (tranfersSuccess + flushingItems).map { $0.metadata.detachedCopy() }
     }
