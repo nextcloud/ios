@@ -58,10 +58,12 @@ extension NCNetworking {
                     await downloadSuccess(withMetadata: metadata, etag: etag)
                 } else {
 #if !EXTENSION
+                    // Stored and announced at the next flush, together with the other finished downloads.
                     await NCNetworking.shared.metadataDownloadTranfersSuccess.append(metadata: metadata, etag: etag)
+#else
+                    await downloadSuccess(withMetadata: metadata, etag: etag)
 #endif
                 }
-                await downloadSuccess(withMetadata: metadata, etag: etag)
             } else {
                 await downloadError(withMetadata: metadata, error: error)
             }
