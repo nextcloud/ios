@@ -182,5 +182,59 @@
 			<string>%ld file</string>
 		</dict>
 	</dict>
+	<key>_media_duplicates_copies_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@copies@</string>
+		<key>copies</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d copia</string>
+			<key>many</key>
+			<string>%d copie</string>
+			<key>other</key>
+			<string>%d copie</string>
+		</dict>
+	</dict>
+	<key>_media_duplicates_delete_copies_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@copies@</string>
+		<key>copies</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Elimina %d copia</string>
+			<key>many</key>
+			<string>Elimina %d copie</string>
+			<key>other</key>
+			<string>Elimina %d copie</string>
+		</dict>
+	</dict>
+	<key>_autoupload_assets_left_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@assets@</string>
+		<key>assets</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d foto o video rimanente</string>
+			<key>many</key>
+			<string>%d foto e video rimanenti</string>
+			<key>other</key>
+			<string>%d foto e video rimanenti</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
