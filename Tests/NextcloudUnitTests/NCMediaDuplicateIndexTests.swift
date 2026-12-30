@@ -65,4 +65,19 @@ struct NCMediaDuplicateIndexTests {
         #expect(MediaDuplicatesScreen.copyToKeep([copy("b", size: 1), copy("a", size: 1)])?.metadata.ocId == "a")
         #expect(MediaDuplicatesScreen.copyToKeep([copy("a", size: 1), copy("b", size: 1)])?.metadata.ocId == "a")
     }
+
+    @Test("The last result is given back without comparing again, and forgotten with the account")
+    func savedGroups() async throws {
+        let account = "duplicates-test-\(UUID().uuidString) https://example.invalid"
+        let index = NCMediaDuplicateIndex()
+        let url = await index.groupsURL(account: account)
+        #expect(await index.saved(account: account).isEmpty)
+
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try PropertyListEncoder().encode([["a", "b"], ["c", "d", "e"]]).write(to: url)
+        #expect(await index.saved(account: account) == [["a", "b"], ["c", "d", "e"]])
+
+        await index.removeAccount(account)
+        #expect(await index.saved(account: account).isEmpty)
+    }
 }

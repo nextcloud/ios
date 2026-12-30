@@ -82,6 +82,7 @@ actor NCMediaDuplicateIndex {
         }
 
         var result: [[String]] = []
+        defer { saveGroups(result, account: account) }
         for candidate in candidates {
             // A changed photo that could not be analyzed again is left out: its print is of the old picture.
             var prints: [String: [Float]] = [:]
@@ -92,6 +93,13 @@ actor NCMediaDuplicateIndex {
             result.append(contentsOf: Self.groups(candidate.map(\.ocId), prints: prints))
         }
         return result
+    }
+
+    /// The photos that looked the same when they were last compared, without analyzing anything and
+    /// without the database: what can be shown at once while `update` looks at the photos again.
+    func saved(account: String) -> [[String]] {
+        guard let data = try? Data(contentsOf: groupsURL(account: account)) else { return [] }
+        return (try? PropertyListDecoder().decode([[String]].self, from: data)) ?? []
     }
 
     /// The photos taken in the same second, where there is more than one, the newest moment first.
@@ -167,6 +175,7 @@ actor NCMediaDuplicateIndex {
     func removeAccount(_ account: String) {
         entries[account] = nil
         try? FileManager.default.removeItem(at: fileURL(account: account))
+        try? FileManager.default.removeItem(at: groupsURL(account: account))
     }
 
     /// Forgets the feature prints of every account, to start again from nothing.
@@ -184,6 +193,18 @@ actor NCMediaDuplicateIndex {
     func fileURL(account: String) -> URL {
         let name = account.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "-" }.joined()
         return URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData).appendingPathComponent("mediaDuplicates-\(name).plist")
+    }
+
+    /// The result of the last comparison, kept apart from the feature prints: it is a few ids,
+    /// read at once, while the prints take megabytes.
+    func groupsURL(account: String) -> URL {
+        fileURL(account: account).deletingPathExtension().appendingPathExtension("groups.plist")
+    }
+
+    private func saveGroups(_ groups: [[String]], account: String) {
+        // A comparison that was stopped half way knows less than the one saved before it.
+        guard !Task.isCancelled, let data = try? PropertyListEncoder().encode(groups) else { return }
+        try? data.write(to: groupsURL(account: account), options: .atomic)
     }
 
     private func load(account: String) -> [String: Entry] {

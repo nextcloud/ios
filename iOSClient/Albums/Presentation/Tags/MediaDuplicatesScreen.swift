@@ -77,6 +77,18 @@ struct MediaDuplicatesScreen: View {
             }
         } else {
             List {
+                // The photos are being compared again behind the pictures already known.
+                if isLoading {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text(total > 0 && done < total
+                             ? "\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)"
+                             : NSLocalizedString("_media_labels_analyzing_", comment: ""))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
                 Section {
                     ForEach(groups, id: \.first?.id) { group in
                         Button {
@@ -137,6 +149,17 @@ struct MediaDuplicatesScreen: View {
         total = 0
         defer { isLoading = false }
 
+        // What was found the last time is shown at once: only its photos are read from the database.
+        if groups.isEmpty {
+            let saved = await NCMediaDuplicateIndex.shared.saved(account: account)
+            let ocIds = Array(saved.joined())
+            if !ocIds.isEmpty {
+                let known = await NCManageDatabase.shared.getMetadatasAsync(predicate: NSPredicate(format: "account == %@ AND ocId IN %@", account, ocIds))
+                show(saved, metadatas: known)
+            }
+        }
+
+        // Behind it, every photo of the account is read and compared again.
         let metadatas = await NCManageDatabase.shared.getMetadatasAsync(
             // Images only, so the movie of a Live Photo is never compared with its own image.
             predicate: NSPredicate(format: "account == %@ AND classFile == %@ AND hasPreview == true", account, NKTypeClassFile.image.rawValue)
@@ -155,8 +178,15 @@ struct MediaDuplicatesScreen: View {
             }
         }
         guard !Task.isCancelled else { return }
+        show(result, metadatas: metadatas)
+    }
+
+    /// Turns the ids of each picture's copies into photos; a picture left with one copy is not a duplicate.
+    private func show(_ result: [[String]], metadatas: [tableMetadata]) {
         let byOcId = Dictionary(metadatas.map { ($0.ocId, $0) }, uniquingKeysWith: { first, _ in first })
-        groups = result.map { ocIds in ocIds.compactMap { byOcId[$0] }.map { AlbumPhoto(metadata: $0) } }
+        groups = result
+            .map { ocIds in ocIds.compactMap { byOcId[$0] }.map { AlbumPhoto(metadata: $0) } }
+            .filter { $0.count > 1 }
     }
 
     /// The copy "Merge" keeps: a Live Photo before a still one, as it also has its movie, then the
