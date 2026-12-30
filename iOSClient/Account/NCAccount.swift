@@ -68,7 +68,12 @@ class NCAccount: NSObject {
         let resultsGetUserProfile = await NextcloudKit.shared.getUserProfileAsync(account: account)
 
         guard resultsGetUserProfile.error == .success, let userProfile = resultsGetUserProfile.userProfile else {
-            NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+            // A stored account goes on with the login it had before.
+            if let tblAccount = await database.getTableAccountAsync(account: account) {
+                Self.appendNextcloudKitSession(for: tblAccount)
+            } else {
+                NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+            }
 
             nkLog(error: "Getting the user profile failed: \(resultsGetUserProfile.error.logDescription)")
 
