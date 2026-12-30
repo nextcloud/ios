@@ -221,8 +221,13 @@ struct NCAutoUploadView: View {
                         }
                     }
                 })
+            }
+            .disabled(areSettingsDisabled)
+            .opacity(areSettingsDisabled ? 0.5 : 1)
 
-                Section(content: {
+            // Dimmed row by row: the progress row is a status, not a setting, and stays readable.
+            Section(content: {
+                Group {
                     NavigationLink(destination: SelectAlbumView(model: albumModel)) {
                         Button {
                             showSelectAlbums.toggle()
@@ -251,13 +256,19 @@ struct NCAutoUploadView: View {
                             }
                         }
                     }
+                }
+                .disabled(areSettingsDisabled)
+                .opacity(areSettingsDisabled ? 0.5 : 1)
 
-                    if model.autoUploadStart {
-                        autoUploadProgressDate
-                    } else {
-                        autoUploadTimespanOptions
-                    }
+                if model.autoUploadStart {
+                    autoUploadProgressDate
+                } else {
+                    autoUploadTimespanOptions
+                        .disabled(areSettingsDisabled)
+                        .opacity(areSettingsDisabled ? 0.5 : 1)
+                }
 
+                Group {
                     Toggle(NSLocalizedString("_autoupload_ignore_history_", comment: ""), isOn: Binding(
                         get: { model.autoUploadForceReupload },
                         set: { model.handleAutoUploadForceReupload($0) }
@@ -265,13 +276,14 @@ struct NCAutoUploadView: View {
                     Text(NSLocalizedString("_autoupload_ignore_history_description_", comment: ""))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                }, footer: {
-                    Text(autoUploadTimespanDescription)
-                        .font(.footnote)
-                })
-            }
-            .disabled(areSettingsDisabled)
-            .opacity(areSettingsDisabled ? 0.5 : 1)
+                }
+                .disabled(areSettingsDisabled)
+                .opacity(areSettingsDisabled ? 0.5 : 1)
+            }, footer: {
+                Text(autoUploadTimespanDescription)
+                    .font(.footnote)
+                    .opacity(areSettingsDisabled ? 0.5 : 1)
+            })
 
             Group {
                 Section(content: {

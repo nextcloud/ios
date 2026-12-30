@@ -32,19 +32,27 @@ final class NCAutoUploadCounter {
     }
 #endif
 
+    /// Photos and videos still to upload. The app's own upload queues the whole selection at once and
+    /// only moves the progress date on its next library scan, so its queue is the live figure.
+    /// PhotoKit queues a few jobs at a time, so there the progress date is.
+    private var assetsLeft: Int? {
+        guard let remainingAssets else { return nil }
+        return usesPhotoKitAutoUpload ? remainingAssets : min(remainingAssets, count + failedCount)
+    }
+
     /// Share of the selected library already uploaded, or nil when there is nothing left or no known total.
     var assetProgress: Double? {
-        guard let remainingAssets, let totalAssets, remainingAssets > 0, totalAssets >= remainingAssets else { return nil }
-        return Double(totalAssets - remainingAssets) / Double(totalAssets)
+        guard let assetsLeft, let totalAssets, assetsLeft > 0, totalAssets >= assetsLeft else { return nil }
+        return Double(totalAssets - assetsLeft) / Double(totalAssets)
     }
 
     /// "8,412 of 15,020" with a known total, otherwise how many photos and videos are left.
     var assetProgressMessage: String? {
-        guard let remainingAssets, remainingAssets > 0 else { return nil }
-        guard let totalAssets, totalAssets >= remainingAssets else {
-            return String.localizedStringWithFormat(NSLocalizedString("_autoupload_assets_left_", comment: ""), remainingAssets)
+        guard let assetsLeft, assetsLeft > 0 else { return nil }
+        guard let totalAssets, totalAssets >= assetsLeft else {
+            return String.localizedStringWithFormat(NSLocalizedString("_autoupload_assets_left_", comment: ""), assetsLeft)
         }
-        return (totalAssets - remainingAssets).formatted() + " " + NSLocalizedString("_of_", comment: "") + " " + totalAssets.formatted()
+        return (totalAssets - assetsLeft).formatted() + " " + NSLocalizedString("_of_", comment: "") + " " + totalAssets.formatted()
     }
 
     /// Rounded down, so the bar never reads 100% while photos and videos are still waiting.
