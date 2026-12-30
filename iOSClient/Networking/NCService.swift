@@ -61,6 +61,8 @@ class NCService: NSObject {
         switch resultServerStatus.result {
         case .success(let serverInfo):
             if serverInfo.maintenance {
+                // The server answered, so it accepted the certificate.
+                await ClientCertificateBanner.shared.dismiss(account: account)
                 return false
             } else if serverInfo.productName.lowercased().contains("owncloud") {
                 await showWarningBanner(windowScene: windowScene,
