@@ -15,15 +15,43 @@ final class NCAutoUploadCounter {
     private(set) var isSuspended = false
     private(set) var suspensionError: String?
     private(set) var isLoaded = false
+    /// Photos and videos of the selected library that are newer than the confirmed upload date.
+    private(set) var remainingAssets: Int?
+    /// Size of the selected library. Nil when uploading from a date: the date the user picked
+    /// is replaced by the progress date, so the starting point is no longer known.
+    private(set) var totalAssets: Int?
 
     init() {}
 
 #if DEBUG
-    init(previewCount: Int) {
+    init(previewCount: Int, previewRemainingAssets: Int? = nil, previewTotalAssets: Int? = nil) {
         self.count = previewCount
+        self.remainingAssets = previewRemainingAssets
+        self.totalAssets = previewTotalAssets
         self.isLoaded = true
     }
 #endif
+
+    /// Share of the selected library already uploaded, or nil when there is nothing left or no known total.
+    var assetProgress: Double? {
+        guard let remainingAssets, let totalAssets, remainingAssets > 0, totalAssets >= remainingAssets else { return nil }
+        return Double(totalAssets - remainingAssets) / Double(totalAssets)
+    }
+
+    /// "8,412 of 15,020" with a known total, otherwise how many photos and videos are left.
+    var assetProgressMessage: String? {
+        guard let remainingAssets, remainingAssets > 0 else { return nil }
+        guard let totalAssets, totalAssets >= remainingAssets else {
+            return String.localizedStringWithFormat(NSLocalizedString("_autoupload_assets_left_", comment: ""), remainingAssets)
+        }
+        return (totalAssets - remainingAssets).formatted() + " " + NSLocalizedString("_of_", comment: "") + " " + totalAssets.formatted()
+    }
+
+    /// Rounded down, so the bar never reads 100% while photos and videos are still waiting.
+    var assetProgressPercentage: String? {
+        guard let assetProgress else { return nil }
+        return (floor(assetProgress * 100) / 100).formatted(.percent.precision(.fractionLength(0)))
+    }
 
     var hasItemsToUpload: Bool {
         return isLoaded && count > 0
@@ -83,6 +111,8 @@ final class NCAutoUploadCounter {
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var account: String?
     @ObservationIgnored private var autoUploadServerUrlBase: String?
+    /// Selection and progress date of the last asset count; the library is only counted again when it changes.
+    @ObservationIgnored private var assetCountKey: String?
 
     func start(account: String,
                urlBase: String,
@@ -148,6 +178,9 @@ final class NCAutoUploadCounter {
         isSuspended = false
         suspensionError = nil
         isLoaded = false
+        remainingAssets = nil
+        totalAssets = nil
+        assetCountKey = nil
     }
 
     private func refresh() async {
@@ -158,7 +191,10 @@ final class NCAutoUploadCounter {
         let counts = await NCManageDatabase.shared.countAutoUploadMetadatasAsync(account: account,
                                                                                  autoUploadServerUrlBase: autoUploadServerUrlBase)
 
-        let currentSinceDate = await NCManageDatabase.shared.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account))?.autoUploadSinceDate
+        let tblAccount = await NCManageDatabase.shared.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account))
+        let currentSinceDate = tblAccount?.autoUploadSinceDate
+        guard self.account == account, self.autoUploadServerUrlBase == autoUploadServerUrlBase else { return }
+        await refreshAssetCounts(tblAccount)
         guard self.account == account, self.autoUploadServerUrlBase == autoUploadServerUrlBase else { return }
         let currentIsSuspended = NCPreferences().isBackgroundUploadSuspended(account: account)
         var currentSuspensionError: String?
@@ -193,5 +229,68 @@ final class NCAutoUploadCounter {
         if isSuspended != currentIsSuspended { isSuspended = currentIsSuspended }
         if suspensionError != currentSuspensionError { suspensionError = currentSuspensionError }
         if !isLoaded { isLoaded = true }
+    }
+
+    /// Counts the selected library again only when the progress date or the selection changed:
+    /// the status refresh runs every two seconds, a photo library count should not.
+    private func refreshAssetCounts(_ tblAccount: tableAccount?) async {
+        // Reading assets without permission would show the system prompt from a status label.
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard let tblAccount, status == .authorized || status == .limited else { return }
+
+        let albumIds = NCPreferences().getAutoUploadAlbumIds(account: tblAccount.account)
+        let image = tblAccount.autoUploadImage
+        let video = tblAccount.autoUploadVideo
+        let allPhotos = tblAccount.autoUploadAllPhotos
+        let sinceDate = tblAccount.autoUploadSinceDate
+        let key = "\(sinceDate?.timeIntervalSinceReferenceDate ?? -1)|\(allPhotos)|\(image)|\(video)|\(albumIds.sorted())"
+        guard key != assetCountKey else { return }
+
+        let counts = await Task.detached(priority: .utility) {
+            Self.countAssets(albumIds: albumIds, image: image, video: video, allPhotos: allPhotos, sinceDate: sinceDate)
+        }.value
+
+        guard !Task.isCancelled, self.account == tblAccount.account else { return }
+        assetCountKey = key
+        if remainingAssets != counts.remaining { remainingAssets = counts.remaining }
+        if totalAssets != counts.total { totalAssets = counts.total }
+    }
+
+    /// Counts with the same selection discovery uses: chosen albums or the Camera Roll, photos and/or videos.
+    nonisolated private static func countAssets(albumIds: [String], image: Bool, video: Bool, allPhotos: Bool, sinceDate: Date?) -> (remaining: Int, total: Int?) {
+        var collections: [PHAssetCollection] = []
+        if albumIds.isEmpty {
+            if let cameraRoll = PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: .smartAlbumUserLibrary, options: nil).firstObject {
+                collections = [cameraRoll]
+            }
+        } else {
+            PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: albumIds, options: nil).enumerateObjects { collection, _, _ in
+                collections.append(collection)
+            }
+        }
+
+        var mediaPredicates: [NSPredicate] = []
+        if image { mediaPredicates.append(NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)) }
+        if video { mediaPredicates.append(NSPredicate(format: "mediaType == %d", PHAssetMediaType.video.rawValue)) }
+        let media = NSCompoundPredicate(orPredicateWithSubpredicates: mediaPredicates)
+
+        func count(_ predicate: NSPredicate) -> Int {
+            let options = PHFetchOptions()
+            options.predicate = predicate
+            let results = collections.map { PHAsset.fetchAssets(in: $0, options: options) }
+            guard results.count > 1 else { return results.first?.count ?? 0 }
+            // Selected albums may overlap: count every asset once, as discovery does.
+            var identifiers = Set<String>()
+            for result in results {
+                result.enumerateObjects { asset, _, _ in identifiers.insert(asset.localIdentifier) }
+            }
+            return identifiers.count
+        }
+
+        let total = count(media)
+        guard let sinceDate else { return (total, allPhotos ? total : nil) }
+        // The asset at the progress date is the last confirmed one, so only newer assets remain.
+        let newer = NSPredicate(format: "creationDate > %@", sinceDate as NSDate)
+        return (count(NSCompoundPredicate(andPredicateWithSubpredicates: [media, newer])), allPhotos ? total : nil)
     }
 }

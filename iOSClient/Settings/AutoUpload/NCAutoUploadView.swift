@@ -533,19 +533,42 @@ struct NCAutoUploadView: View {
     }
 
     private var autoUploadProgressDate: some View {
-        LabeledContent {
-            if let date = model.autoUploadSinceDate {
-                Text(date.formatted(date: .abbreviated, time: .shortened))
-                    .multilineTextAlignment(.trailing)
-            } else {
-                Text("_autoupload_waiting_for_uploads_")
+        VStack(alignment: .leading, spacing: 8) {
+            LabeledContent {
+                if let date = model.autoUploadSinceDate {
+                    Text(date.formatted(date: .abbreviated, time: .shortened))
+                        .multilineTextAlignment(.trailing)
+                } else {
+                    Text("_autoupload_waiting_for_uploads_")
+                }
+            } label: {
+                Text("_autoupload_completed_until_")
             }
-        } label: {
-            Text("_autoupload_completed_until_")
+            .font(.body)
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("AutoUploadProgressDate")
+
+            // The bar needs the size of the whole selection, which is only known for "All photos and videos".
+            if let progress = autoUploadCounter.assetProgress {
+                ProgressView(value: progress)
+                    .tint(Color(NCBrandColor.shared.getElement(account: model.session.account)))
+            }
+
+            if let message = autoUploadCounter.assetProgressMessage {
+                HStack {
+                    Text(message)
+                    Spacer()
+                    if let percentage = autoUploadCounter.assetProgressPercentage {
+                        Text(percentage)
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("AutoUploadAssetProgress")
+            }
         }
-        .font(.body)
-        .foregroundStyle(.primary)
-        .accessibilityIdentifier("AutoUploadProgressDate")
     }
 
     @ViewBuilder
