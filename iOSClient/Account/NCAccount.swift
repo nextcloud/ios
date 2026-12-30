@@ -223,6 +223,8 @@ class NCAccount: NSObject {
         NCNetworking.shared.removeServerErrorAccount(account)
         // Remove the labels found in the account's photos
         await NCMediaLabelIndex.shared.removeAccount(account)
+        // Remove what was kept to find the account's duplicate photos
+        await NCMediaDuplicateIndex.shared.removeAccount(account)
         // Stop offering the account to other apps
         _ = await updateAppsShareAccounts()
 

@@ -296,6 +296,7 @@ struct NCSettingsView: View {
                 Button(action: {
                     Task {
                         await NCMediaLabelIndex.shared.removeAll()
+                        await NCMediaDuplicateIndex.shared.removeAll()
                         didDeleteMediaLabels = true
                     }
                 }, label: {
