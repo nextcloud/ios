@@ -42,6 +42,11 @@ struct PhotoGridItemView: View {
                 Image(uiImage: thumbnail)
                     .resizable()
                     .scaledToFill()
+            } else if let blurhashImage = NCImageCache.shared.getBlurhashImage(metadata.blurhash) {
+                // The blurred picture of the server's BlurHash, as in the Media grid, until the preview loads.
+                Image(uiImage: blurhashImage)
+                    .resizable()
+                    .scaledToFill()
             } else {
                 Rectangle().fill(Color.gray.opacity(0.15))
                 if isLoading {
