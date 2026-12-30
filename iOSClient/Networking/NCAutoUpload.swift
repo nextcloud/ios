@@ -117,6 +117,19 @@ class NCAutoUpload: NSObject {
                                                 queuedAssets: known.queuedAssets,
                                                 uploadedFileNamesByAsset: known.uploadedByAsset)
 
+        // PhotoKit keeps its own history, with the original file names.
+        let photoKitUploads: [String: Set<String>]
+        do {
+            photoKitUploads = try await NCLocalDatabase.shared.uploadedAutoUploadClasses(
+                account: tblAccount.account,
+                serverUrlBase: autoUploadServerUrlBase,
+                sessionIdentifier: tblAccount.autoUploadForceReupload ? tblAccount.autoUploadSessionIdentifier : nil
+            )
+        } catch {
+            nkLog(error: "Unable to read background upload history: \(error)")
+            return 0
+        }
+
         var lastUploadedDate: Date?
         var canAdvanceSinceDate = true
 
@@ -131,9 +144,13 @@ class NCAutoUpload: NSObject {
             let mediaType = asset.mediaType
             let isLivePhoto = asset.mediaSubtypes.contains(.photoLive) && keychainLivePhoto
 
+            let primaryClass = mediaType == .video ? NKTypeClassFile.video.rawValue : NKTypeClassFile.image.rawValue
+            let requiredClasses = isLivePhoto ? [primaryClass, NKTypeClassFile.video.rawValue] : [primaryClass]
+
             // Check the asset before generating its name: a name without digits takes a new
             // counter value on every call, so it never matches the history by name alone.
-            if knownFiles.isAssetUploaded(asset.localIdentifier, isLivePhoto: isLivePhoto) {
+            if knownFiles.isAssetUploaded(asset.localIdentifier, isLivePhoto: isLivePhoto)
+                || photoKitUploads[asset.localIdentifier, default: []].isSuperset(of: requiredClasses) {
                 if canAdvanceSinceDate { lastUploadedDate = asset.creationDate ?? lastUploadedDate }
                 continue
             }

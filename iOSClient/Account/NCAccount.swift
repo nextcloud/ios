@@ -5,6 +5,7 @@
 import Foundation
 import UIKit
 import NextcloudKit
+import NextcloudKitUI
 
 @MainActor
 class NCAccount: NSObject {
@@ -13,7 +14,34 @@ class NCAccount: NSObject {
     let global = NCGlobal.shared
     let utilityFileSystem = NCUtilityFileSystem()
 
-    func createAccount(viewController: UIViewController, urlBase: String, user: String, password: String, controller: NCMainTabBarController?) async throws {
+    /// Adds the NextcloudKit session of a stored account, or updates it when it exists.
+    static func appendNextcloudKitSession(for tblAccount: tableAccount) {
+        NextcloudKit.shared.appendSession(account: tblAccount.account,
+                                          urlBase: tblAccount.urlBase,
+                                          user: tblAccount.user,
+                                          userId: tblAccount.userId,
+                                          password: NCPreferences().getPassword(account: tblAccount.account),
+                                          userAgent: userAgent,
+                                          httpMaximumConnectionsPerHost: NCBrandOptions.shared.httpMaximumConnectionsPerHost,
+                                          httpMaximumConnectionsPerHostInDownload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInDownload,
+                                          httpMaximumConnectionsPerHostInUpload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInUpload,
+                                          groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
+    }
+
+    /// Binds the client certificate the login presented to the account, if that is stored.
+    func bindClientCertificate(of context: AddAccountContext, account: String) async {
+        guard await database.getTableAccountAsync(account: account) != nil else { return }
+
+        do {
+            try context.bindClientCertificate(to: account)
+        } catch {
+            // The login attempt still presents the certificate for a day; the account settings can import it again.
+            nkLog(error: "Binding the client certificate to \(account) failed: \(error)")
+        }
+    }
+
+    /// - Parameter context: Binds the client certificate the login presented to the server, once the account is stored.
+    func createAccount(viewController: UIViewController, urlBase: String, user: String, password: String, context: AddAccountContext, controller: NCMainTabBarController?) async throws {
         nkLog(debug: "Creating account...")
 
         var urlBase = urlBase
@@ -33,10 +61,19 @@ class NCAccount: NSObject {
                                           httpMaximumConnectionsPerHostInDownload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInDownload,
                                           httpMaximumConnectionsPerHostInUpload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInUpload,
                                           groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
+
+        // An account added again presents the certificate this login imported, if any, instead of the one bound to it before.
+        await bindClientCertificate(of: context, account: account)
+
         let resultsGetUserProfile = await NextcloudKit.shared.getUserProfileAsync(account: account)
 
         guard resultsGetUserProfile.error == .success, let userProfile = resultsGetUserProfile.userProfile else {
-            NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+            // A stored account goes on with the login it had before.
+            if let tblAccount = await database.getTableAccountAsync(account: account) {
+                Self.appendNextcloudKitSession(for: tblAccount)
+            } else {
+                NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+            }
 
             nkLog(error: "Getting the user profile failed: \(resultsGetUserProfile.error.logDescription)")
 
@@ -54,6 +91,8 @@ class NCAccount: NSObject {
         NCSession.shared.appendSession(account: account, urlBase: urlBase, user: user, userId: userProfile.userId)
         await self.database.addAccountAsync(account, urlBase: urlBase, user: user, userId: userProfile.userId, password: password)
 
+        await bindClientCertificate(of: context, account: account)
+
         // FPE Domains
         try? await FileProviderDomain().ensureDomainRegistered(userId: userProfile.userId,
                                                                  user: "\(user)",
@@ -63,8 +102,6 @@ class NCAccount: NSObject {
 
         await changeAccount(account, userProfile: userProfile, controller: controller)
         nkLog(debug: "NCAccount changed user profile to \(userProfile.userId).")
-
-        NCPreferences().setClientCertificate(account: account, p12Data: NCNetworking.shared.p12Data, p12Password: NCNetworking.shared.p12Password)
 
         if let controller {
             controller.account = account
@@ -108,7 +145,6 @@ class NCAccount: NSObject {
 
             // Update the account and the file context together, before starting network requests.
             controller?.account = account
-            NCNetworking.shared.activeAccountCertificate(account: account)
 
             // Color
             NotificationCenter.default.postOnMainThread(name: self.global.notificationCenterChangeTheming, userInfo: ["account": account])
@@ -128,7 +164,7 @@ class NCAccount: NSObject {
         }
     }
 
-    func deleteAccount(_ account: String, wipe: Bool = true) async {
+    func deleteAccount(_ account: String, wipe: Bool = true, clientIdentity: NKClientIdentityRemoval = .delete) async {
         UIApplication.shared.allSceneSessionDestructionExceptFirst()
         let tblAccount = await database.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account))
 
@@ -167,8 +203,10 @@ class NCAccount: NSObject {
                 nkLog(error: "Unable to remove background upload history for account \(account): \(error)")
             }
         }
-        // Remove session in NextcloudKit
-        NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+        // Remove session in NextcloudKit, which still presents the client certificate when its removal is deferred
+        if clientIdentity != .deferred {
+            NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+        }
         // Remove session
         NCSession.shared.removeSession(account: account)
         // Remove capabilities
@@ -178,12 +216,17 @@ class NCAccount: NSObject {
         NCPreferences().setPassword(account: account, password: nil)
         NCPreferences().clearAllKeysEndToEnd(account: account)
         NCPreferences().clearAllKeysPushNotification(account: account)
+
+        // Remove or keep the client certificate
+        NCClientIdentity.store.accountRemoved(account, identity: clientIdentity)
         // Remove Account Server in Error
         NCNetworking.shared.removeServerErrorAccount(account)
         // Remove the labels found in the account's photos
         await NCMediaLabelIndex.shared.removeAccount(account)
         // Stop offering the account to other apps
         _ = await updateAppsShareAccounts()
+
+        ClientCertificateBanner.shared.dismiss(account: account)
     }
 
     func deleteAllAccounts() async {
@@ -248,17 +291,26 @@ class NCAccount: NSObject {
               remoteUserCredentialsMatch(session, token: token) else {
             return
         }
-        await NCAccount().deleteAccount(account, wipe: resultsWipe.wipe)
+        // Revoked credentials keep the client certificate for logging in again; a wipe removes it once the server got the completion.
+        await NCAccount().deleteAccount(account, wipe: resultsWipe.wipe, clientIdentity: resultsWipe.wipe ? .deferred : .keepForServer)
         if resultsWipe.wipe {
             let resultsSetWipe = await NextcloudKit.shared.setRemoteWipeCompletitionAsync(serverUrl: tblAccount.urlBase, token: token, account: tblAccount.account)
             nkLog(debug: "Set Remote Wipe Completition result: \(resultsSetWipe.error.logDescription)")
+
+            NextcloudKit.shared.nkCommonInstance.nksessions.remove(account: account)
+            NCClientIdentity.store.accountRemoved(account)
         }
 
-        if !account.isEmpty, controller == nil || controller?.account == account {
-            await switchToFirstAvailableAccount(controller: controller)
-        } else {
+        if controller == nil {
+            await switchToFirstAvailableAccount(controller: nil)
+        } else if controller?.account != account {
             // The account menu still lists the removed account until it is rebuilt.
             await (controller?.currentNavigationController() as? NCMainNavigationController)?.setNavigationLeftItems()
+        }
+
+        // deleteAccount keeps only one window, maybe not the one that noticed the removal.
+        for controller in SceneManager.shared.getControllers() where controller.account == account {
+            await switchToFirstAvailableAccount(controller: controller)
         }
     }
 
@@ -291,8 +343,10 @@ class NCAccount: NSObject {
         if let accounts,
            let account = accounts.first {
                 await changeAccount(account, userProfile: nil, controller: controller)
-        } else {
-            controller?.present(NCAccountSetupView.viewController(controller: controller), animated: true)
+        } else if let controller, !NCAccountSetupView.isShown(in: controller.window) {
+            // UIKit doesn't present on a controller that still shows a sheet.
+            controller.dismiss(animated: false)
+            controller.present(NCAccountSetupView.viewController(controller: controller), animated: true)
         }
     }
 }

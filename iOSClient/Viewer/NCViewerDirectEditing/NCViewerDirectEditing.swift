@@ -193,6 +193,8 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
         }
 
         if let url = URL(string: link) {
+            NCClientIdentity.store.allowEditorHosts(of: url, capabilities: NCNetworking.shared.capabilities[metadata.account], forAccount: metadata.account)
+
             var request = URLRequest(url: url)
             request.addValue("true", forHTTPHeaderField: "OCS-APIRequest")
             let language = NSLocale.preferredLanguages[0] as String
@@ -564,6 +566,7 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
             }
 
             browserWebViewController.urlBase = urlString
+            browserWebViewController.account = metadata.account
             browserWebViewController.isHiddenButtonExit = false
             present(browserWebViewController, animated: true)
             return
@@ -638,14 +641,9 @@ final class NCViewerDirectEditing: UIViewController, WKNavigationDelegate, WKScr
 
     // MARK: -
 
-    public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        DispatchQueue.global().async {
-            if let serverTrust = challenge.protectionSpace.serverTrust {
-                completionHandler(Foundation.URLSession.AuthChallengeDisposition.useCredential, URLCredential(trust: serverTrust))
-            } else {
-                completionHandler(URLSession.AuthChallengeDisposition.useCredential, nil)
-            }
-        }
+    public func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        // Editors trust every server certificate, including self-signed document servers.
+        await NextcloudKit.shared.answer(challenge, account: metadata.account) { _, _ in true }
     }
 
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {

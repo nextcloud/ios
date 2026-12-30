@@ -129,7 +129,7 @@ extension NCNetworking {
                                     sessionDownload)
 
         for nkSession in nkComm.nksessions.all {
-            let downloadTasks = await nkSession.sessionData.session.tasks.2
+            let downloadTasks = await NextcloudKit.shared.dataSessionTasks(account: nkSession.account).download
             for task in downloadTasks where targetTaskId == nil || (account == nkSession.account && task.taskIdentifier == targetTaskId) {
                 task.cancel()
             }
@@ -175,7 +175,7 @@ extension NCNetworking {
                                     sessionUpload)
 
         for nkSession in nkComm.nksessions.all {
-            let uploadTasks = await nkSession.sessionData.session.tasks.1
+            let uploadTasks = await NextcloudKit.shared.dataSessionTasks(account: nkSession.account).upload
             for task in uploadTasks where targetTaskId == nil || (account == nkSession.account && targetTaskId == task.taskIdentifier) {
                 task.cancel()
             }
@@ -236,10 +236,7 @@ extension NCNetworking {
         var taskArray: [URLSessionDataTask] = []
 
         for nkSession in nkSessions {
-            let tasks = await nkSession.sessionData.session.tasks
-            for task in tasks.0 {
-                taskArray.append(task)
-            }
+            taskArray += await NextcloudKit.shared.dataSessionTasks(account: nkSession.account).data
         }
         return taskArray
     }
@@ -284,15 +281,14 @@ extension NCNetworking {
             let metadatasByAccount = Dictionary(grouping: metadatas, by: \.account)
 
             for (account, accountMetadatas) in metadatasByAccount {
-                guard let nkSession = nkComm.nksessions.session(forAccount: account) else {
+                guard nkComm.nksessions.session(forAccount: account) != nil else {
                     for metadata in accountMetadatas {
                         await removeMetadataAndLocalFile(metadata)
                     }
                     continue
                 }
 
-                let tasks = await nkSession.sessionData.session.tasks
-                let taskIdentifiers = Set(tasks.1.map(\.taskIdentifier))
+                let taskIdentifiers = Set(await NextcloudKit.shared.dataSessionTasks(account: account).upload.map(\.taskIdentifier))
 
                 for metadata in accountMetadatas {
                     guard await !metadataUploadTranfersSuccess.exists(serverUrlFileName: metadata.serverUrlFileName) else {
@@ -360,15 +356,14 @@ extension NCNetworking {
             let metadatasByAccount = Dictionary(grouping: metadatas, by: \.account)
 
             for (account, accountMetadatas) in metadatasByAccount {
-                guard let nkSession = nkComm.nksessions.session(forAccount: account) else {
+                guard nkComm.nksessions.session(forAccount: account) != nil else {
                     for metadata in accountMetadatas {
                         await removeMetadataAndLocalFile(metadata)
                     }
                     continue
                 }
 
-                let tasks = await nkSession.sessionData.session.tasks
-                let taskIdentifiers = Set(tasks.2.map(\.taskIdentifier))
+                let taskIdentifiers = Set(await NextcloudKit.shared.dataSessionTasks(account: account).download.map(\.taskIdentifier))
 
                 for metadata in accountMetadatas where !taskIdentifiers.contains(metadata.sessionTaskIdentifier) {
                     guard await !metadataDownloadTranfersSuccess.exists(serverUrlFileName: metadata.serverUrlFileName) else {

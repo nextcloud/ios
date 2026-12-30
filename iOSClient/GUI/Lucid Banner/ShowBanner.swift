@@ -32,6 +32,10 @@ func showBanner(windowScene: UIWindowScene?,
     }
 
 #if !EXTENSION
+    if windowScene.showsClientCertificateBanner {
+        return(nil, nil)
+    }
+
     if let errorCode,
        let controller = SceneManager.shared.getController(scene: windowScene) {
         if await !ErrorBannerGate.shared.shouldShow(errorCode: errorCode, account: controller.account) {

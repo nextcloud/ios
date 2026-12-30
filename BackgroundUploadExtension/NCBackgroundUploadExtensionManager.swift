@@ -59,6 +59,18 @@ final class NCBackgroundUploadExtensionManager {
             return false
         }
 
+        // PhotoKit jobs can't present a client certificate, so the app takes these uploads back.
+        if let account = await database.getTableAccountAsync(predicate: NSPredicate(format: "autoUploadStart == true")),
+           !NCClientIdentity.allowsPhotoKitUpload(account: account.account, urlBase: account.urlBase),
+           PHPhotoLibrary.authorizationStatus(for: .readWrite) != .notDetermined {
+            logUploadMessage("Background upload extension unavailable for account \(account.account): it uses a client certificate")
+            await database.requestBackgroundAutoUploadCancellationAsync(account: account.account)
+            await cancelUploads(account: account.account)
+            // PhotoKit's failures before the certificate was imported no longer apply.
+            NCPreferences().setBackgroundUploadSuspended(false, account: account.account)
+            return false
+        }
+
         guard await shouldUseExtension() else {
             return false
         }
@@ -300,14 +312,16 @@ final class NCBackgroundUploadExtensionManager {
         nkLog(tag: global.logTagBackgroundUpload, message: message)
     }
 
-    /// Requests cancellation and drops transfer metadata when Auto Upload is OFF.
+    /// Requests cancellation and drops transfer metadata when Auto Upload is OFF or the account got a client certificate.
     /// Completed files remain on the server and are recovered by the next folder refresh.
     func cancelUploads(account: String) async {
         defer { NextcloudKit.flushLogger() }
         let library = PHPhotoLibrary.shared()
         let actions: [PHAssetResourceUploadJob.Action] = [.process, .retry, .acknowledge]
-        let stoppingAutoUpload = database.getTableAccount(account: account)?.autoUploadStart != true
+        let tblAccount = database.getTableAccount(account: account)
+        let stoppingAutoUpload = tblAccount?.autoUploadStart != true || !NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: tblAccount?.urlBase ?? "")
         var handled = Set<String>()
+        var unrecorded = Set<String>()
         for action in actions {
             let jobs = PHAssetResourceUploadJob.fetchJobs(action: action, options: nil)
             for index in 0..<jobs.count {
@@ -339,12 +353,15 @@ final class NCBackgroundUploadExtensionManager {
 
                 let confirmed = !(job.responseHeaderFields?["oc-fileid"] ?? "").isEmpty
                 var recorded = false
-                if !stoppingAutoUpload {
+                if tblAccount?.autoUploadStart == true {
                     if confirmed {
-                        guard await recordUploadSuccess(metadata: metadata, job: job) else { continue }
+                        guard await recordUploadSuccess(metadata: metadata, job: job) else {
+                            unrecorded.insert(metadata.ocId)
+                            continue
+                        }
                         recorded = true
                     } else if job.state == .succeeded {
-                        // Preserve the existing result handling when cancelling a single transfer.
+                        // Preserve the existing result handling while Auto Upload stays on.
                         continue
                     }
                 }
@@ -400,7 +417,7 @@ final class NCBackgroundUploadExtensionManager {
                 format: "account == %@ AND sessionSelector == %@ AND backgroundUploadCancellationRequested == true AND backgroundUploadJobIdentifier != ''",
                 account, global.selectorUploadAutoUpload
             ))
-            for metadata in cancelled {
+            for metadata in cancelled where !unrecorded.contains(metadata.ocId) {
                 if metadata.status == global.metadataStatusNormal {
                     metadata.backgroundUploadJobIdentifier = ""
                     metadata.backgroundUploadCancellationRequested = false
@@ -455,7 +472,7 @@ final class NCBackgroundUploadExtensionManager {
         }
     }
 
-    /// Disables the PhotoKit extension after the feature or Auto Upload is turned off.
+    /// Disables the PhotoKit extension after the feature or Auto Upload is turned off, or the account got a client certificate.
     /// An explicit stop forces disabling after cancellation, even if PhotoKit still exposes jobs.
     func disableIfIdle(force: Bool = false) async -> Bool {
         // Foreground cleanup must not trigger the initial Photos permission prompt.
@@ -466,7 +483,9 @@ final class NCBackgroundUploadExtensionManager {
         let featureEnabled = NCPreferences().shouldUseBackgroundUploadExtension
         let account = await database.getTableAccountAsync(predicate: NSPredicate(format: "autoUploadStart == true"))
 
-        guard !featureEnabled || account == nil else {
+        let hasEligibleAccount = account.map { NCClientIdentity.allowsPhotoKitUpload(account: $0.account, urlBase: $0.urlBase) } ?? false
+
+        guard !featureEnabled || !hasEligibleAccount else {
             return false
         }
 

@@ -483,6 +483,9 @@
 "_certificate_pn_details_"  = "Certificate Push Notification details";
 "_certificate_view_"        = "Certificate Server";
 "_certificate_pn_view_"     = "Certificate Push Notification";
+"_client_certificate_"      = "Client certificate";
+"_client_certificate_access_refused_add_message_" = "This server may need a client certificate. If your administrator gave you one, import it.";
+"_background_upload_extension_client_certificate_" = "Not available for this account: its server requires a client certificate, which PhotoKit background uploads can't present. Auto Upload uses the app instead.";
 "_save_as_scan_"            = "Save as scan";
 "_save_changes_"            = "Save changes?";
 "_modify_"                  = "Modify";
@@ -921,4 +924,6 @@
 "_error_password_incorrect_" = "The password is incorrect.";
 "_error_file_busy_" = "The file is still being transferred. Try again later.";
 "_error_login_server_not_found_" = "No server was found at this address.";
+"_error_client_certificate_required_" = "The server requires a client certificate. Import it in the app's account settings.";
+"_error_client_certificate_rejected_" = "The server didn't accept the client certificate. Replace it in the app's account settings.";
 "_preview_not_available_" = "No preview is available for this file.";

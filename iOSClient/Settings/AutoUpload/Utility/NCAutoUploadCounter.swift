@@ -83,6 +83,7 @@ final class NCAutoUploadCounter {
               NCPreferences().shouldUseBackgroundUploadExtension,
               PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized,
               let account,
+              allowsPhotoKitUpload,
               let capabilities = NCNetworking.shared.capabilities[account] else { return false }
         return NCBrandOptions.shared.isServerVersion(capabilities, greaterOrEqualTo: .v35)
     }
@@ -123,6 +124,7 @@ final class NCAutoUploadCounter {
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var account: String?
     @ObservationIgnored private var autoUploadServerUrlBase: String?
+    private var allowsPhotoKitUpload = true
     /// Selection and progress date of the last asset count; the library is only counted again when it changes.
     @ObservationIgnored private var assetCountKey: String?
 
@@ -159,6 +161,7 @@ final class NCAutoUploadCounter {
 
             self.account = account
             self.autoUploadServerUrlBase = base
+            self.allowsPhotoKitUpload = NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: urlBase)
 
             // PhotoKit can replace completed jobs without changing the queue count.
             // Refresh while the view is subscribed so the incremental date stays current too.
@@ -184,6 +187,7 @@ final class NCAutoUploadCounter {
 
         account = nil
         autoUploadServerUrlBase = nil
+        allowsPhotoKitUpload = true
         sinceDate = nil
         reachedDate = nil
         count = 0

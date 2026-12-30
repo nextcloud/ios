@@ -40,6 +40,7 @@ struct NCVideoViewerContentView: View {
     @State var hasRequestedPlayback = false
     @State var isLaunchingPlayback = false
     @State private var resolvedPlaybackURL: URL?
+    @State private var presentsClientCertificate = false
     @State private var isDirectLinkUnavailable = false
     @State private var isDownloadingPlayback = false
     @State private var playbackDownloadProgress: Double?
@@ -567,8 +568,10 @@ private extension NCVideoViewerContentView {
 
         hasRequestedPlayback = false
         resolvedPlaybackURL = url
+        // Checked once per resolved URL, as it reads the keychain.
+        presentsClientCertificate = NCClientIdentity.store.identity(for: url, account: metadata.account) != nil
 
-        if requiresUserTrustedCertificateDownload(for: url) {
+        if requiresDownloadBeforePlayback(for: url) {
             playback.stopIfCurrent(ocId: metadata.ocId)
             return
         }
@@ -596,7 +599,7 @@ private extension NCVideoViewerContentView {
 
 private extension NCVideoViewerContentView {
     /// True when the video cannot stream from the server: there is no direct link,
-    /// or AVPlayer cannot use a certificate the user trusted manually.
+    /// or AVPlayer cannot use its certificate or present the account's client certificate.
     var requiresDownloadBeforePlayback: Bool {
         guard localURL == nil else {
             return false
@@ -610,23 +613,15 @@ private extension NCVideoViewerContentView {
             return false
         }
 
-        return requiresUserTrustedCertificateDownload(for: resolvedPlaybackURL)
+        return requiresDownloadBeforePlayback(for: resolvedPlaybackURL)
     }
 
-    func requiresUserTrustedCertificateDownload(for url: URL) -> Bool {
+    func requiresDownloadBeforePlayback(for url: URL) -> Bool {
         guard !url.isFileURL else {
             return false
         }
 
-        let hosts = [
-            url.host,
-            URL(string: metadata.urlBase)?.host
-        ]
-        .compactMap { $0 }
-
-        return hosts.contains { host in
-            NCNetworking.shared.requiresUserTrustedCertificate(for: host)
-        }
+        return NCVideoURLResolver.requiresDownloadBeforePlayback(url: url, urlBase: metadata.urlBase, presentsClientCertificate: presentsClientCertificate)
     }
 
     @MainActor

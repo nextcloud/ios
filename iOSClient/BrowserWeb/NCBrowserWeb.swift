@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2019 Marino Faggiana
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import NextcloudKit
 import UIKit
 @preconcurrency import WebKit
 
@@ -12,6 +13,7 @@ import UIKit
 class NCBrowserWeb: UIViewController {
 
     var urlBase = ""
+    var account: String?
     var isHiddenButtonExit = false
     var titleBrowser: String?
     weak var delegate: NCBrowserWebDelegate?
@@ -83,14 +85,9 @@ class NCBrowserWeb: UIViewController {
 
 extension NCBrowserWeb: WKNavigationDelegate {
 
-    public func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        DispatchQueue.global().async {
-            if let serverTrust = challenge.protectionSpace.serverTrust {
-                completionHandler(Foundation.URLSession.AuthChallengeDisposition.useCredential, URLCredential(trust: serverTrust))
-            } else {
-                completionHandler(URLSession.AuthChallengeDisposition.useCredential, nil)
-            }
-        }
+    public func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        // Trusts every server certificate, as before; only the account's hosts get its client certificate.
+        await NextcloudKit.shared.answer(challenge, account: account) { _, _ in true }
     }
 
     public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

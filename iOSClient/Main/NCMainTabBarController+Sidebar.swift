@@ -315,6 +315,7 @@ extension NCMainTabBarController {
               let encodedUrl = url.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let browserController = UIStoryboard(name: "NCBrowserWeb", bundle: nil).instantiateInitialViewController() as? NCBrowserWeb else { return }
         browserController.urlBase = encodedUrl
+        browserController.account = account
         browserController.titleBrowser = title
         browserController.isHiddenButtonExit = true
         browserController.restorationIdentifier = "sidebarExternalSite-\(identifier)"

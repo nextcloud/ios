@@ -8,6 +8,20 @@ import NextcloudKit
 struct NCVideoURLResolver {
     private let utilityFileSystem = NCUtilityFileSystem()
 
+    /// AVPlayer and VLC can present neither a certificate the user trusted manually nor a client certificate, so such files download first.
+    static func requiresDownloadBeforePlayback(url: URL,
+                                               urlBase: String,
+                                               presentsClientCertificate: @autoclosure () -> Bool,
+                                               isUserTrusted: (String) -> Bool = { NCNetworking.shared.requiresUserTrustedCertificate(for: $0) }) -> Bool {
+        let hosts = [url.host, URL(string: urlBase)?.host].compactMap { $0 }
+
+        if hosts.contains(where: isUserTrusted) {
+            return true
+        }
+
+        return presentsClientCertificate()
+    }
+
     func getVideoURL(metadata: NCMediaViewerItem, isLocal: Bool) async -> (url: URL?, autoplay: Bool, error: NKError) {
         if !metadata.url.isEmpty {
             if metadata.url.hasPrefix("/") {

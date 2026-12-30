@@ -41,9 +41,20 @@ func showHudIndeterminateBanner(windowScene: UIWindowScene?,
     return(banner, token)
 }
 
+extension LucidBanner {
+    /// Shows the end of a progress banner, or drops it if it still waits behind another banner, where an update would be lost.
+    func finish(_ payload: LucidBannerPayload.Update, for token: Int) {
+        if isAlive(token) {
+            update(payload: payload, for: token)
+        } else {
+            dismiss(for: token)
+        }
+    }
+}
+
 @MainActor
 func completeHudIndeterminateBannerSuccess(token: Int?, banner: LucidBanner?) {
-    guard let banner else {
+    guard let banner, let token else {
         return
     }
 
@@ -52,22 +63,7 @@ func completeHudIndeterminateBannerSuccess(token: Int?, banner: LucidBanner?) {
         autoDismissAfter: 2
     )
 
-    banner.update(payload: payload, for: token)
-}
-
-@MainActor
-func completeHudIndeterminateBannerError(description: String, token: Int?, banner: LucidBanner?) {
-    guard let banner else {
-        return
-    }
-
-    let payload = LucidBannerPayload.Update(
-        subtitle: NSLocalizedString(description, comment: ""),
-        stage: .error,
-        autoDismissAfter: NCGlobal.shared.dismissAfterSecond
-    )
-
-    banner.update(payload: payload, for: token)
+    banner.finish(payload, for: token)
 }
 
 struct HudBannerViewIndeterminate: View {

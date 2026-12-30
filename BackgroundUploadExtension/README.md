@@ -12,6 +12,7 @@ The following diagram documents the complete background-upload flow, including a
 
 ## Routing summary
 
+- An account that uses a client certificate is never delegated to PhotoKit, as upload jobs can't present one; the host app uploads its files.
 - A regular photo or video up to 100 MB is uploaded by PhotoKit.
 - A regular resource larger than 100 MB is stored as foreground metadata and handled by the host app.
 - A complete Live Photo up to 100 MB in total creates separate PhotoKit jobs for its HEIC and MOV resources.

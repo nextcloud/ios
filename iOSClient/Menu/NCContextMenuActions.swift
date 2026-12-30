@@ -188,7 +188,7 @@ enum NCContextMenuActions {
         let results = showHudBanner(windowScene: windowScene, title: "_delete_in_progress_")
         let error = await NCNetworkingE2EEDelete().delete(metadata: metadata)
         if error == .success {
-            completeHudBannerSuccess(token: results.token, banner: results.banner)
+            completeHudIndeterminateBannerSuccess(token: results.token, banner: results.banner)
         } else {
             let message = error.userFriendlyMessage(for: context) ?? error.localizedGenericMessage
             completeHudBannerError(title: context.failureTitle, description: message, token: results.token, banner: results.banner)

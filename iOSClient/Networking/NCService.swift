@@ -4,6 +4,7 @@
 
 import UIKit
 @preconcurrency import NextcloudKit
+import NextcloudKitUI
 import RealmSwift
 
 class NCService: NSObject {
@@ -49,13 +50,19 @@ class NCService: NSObject {
     private func requestServerStatus(account: String, controller: NCMainTabBarController?) async -> Bool {
         let serverUrl = NCSession.shared.getSession(account: account).urlBase
         let userId = NCSession.shared.getSession(account: account).userId
+        let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
 
-        let resultServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl)
+        if let windowScene {
+            await ClientCertificateBanner.shared.dismissIfAccountChanged(in: windowScene)
+        }
+
+        let resultServerStatus = await NextcloudKit.shared.getServerStatusAsync(serverUrl: serverUrl, account: account)
 
         switch resultServerStatus.result {
         case .success(let serverInfo):
-            let windowScene = await SceneManager.shared.getWindowScene(controller: controller)
             if serverInfo.maintenance {
+                // The server answered, so it accepted the certificate.
+                await ClientCertificateBanner.shared.dismiss(account: account)
                 return false
             } else if serverInfo.productName.lowercased().contains("owncloud") {
                 await showWarningBanner(windowScene: windowScene,
@@ -70,6 +77,7 @@ class NCService: NSObject {
                                         imageAnimation: .none)
             }
         case .failure:
+            // NextcloudKit shows client certificate problems itself.
             return false
         }
 
@@ -81,8 +89,15 @@ class NCService: NSObject {
             await self.database.setAccountUserProfileAsync(account: resultUserProfile.account, userProfile: userProfile)
             // Keep the name shown in the Files app in step with the profile (display name, e-mail)
             try? await FileProviderDomain().ensureDomainRegistered(account: resultUserProfile.account)
+
+            await ClientCertificateBanner.shared.dismiss(account: account)
+
             return true
         } else {
+            if resultUserProfile.error.isClientCertificateError {
+                await ClientCertificateBanner.shared.show(resultUserProfile.error, account: account)
+            }
+
             return false
         }
     }

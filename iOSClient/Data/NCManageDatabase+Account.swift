@@ -116,6 +116,21 @@ class tableAccount: Object {
         self.userId = codableObject.userId
         self.urlBase = codableObject.urlBase
     }
+
+    /// The server's host, with its port when another of the accounts uses the same host on another port.
+    func serverLabel(among accounts: [tableAccount]) -> String {
+        guard let url = URL(string: urlBase), let host = url.host else { return "" }
+
+        let sharesHostOnAnotherPort = accounts.contains { other in
+            let otherURL = URL(string: other.urlBase)
+
+            return otherURL?.host == host && otherURL?.port != url.port
+        }
+
+        guard sharesHostOnAnotherPort, let port = url.port else { return host }
+
+        return "\(host):\(port)"
+    }
 }
 
 struct tableAccountCodable: Codable {
@@ -294,6 +309,10 @@ extension NCManageDatabase {
 
         await core.performRealmWriteAsync { realm in
             let results = realm.objects(tableAccount.self)
+
+            // A menu may still list an account that was removed. Without this, no account would be active.
+            guard results.contains(where: { $0.account == account }) else { return }
+
             for result in results {
                 if result.account == account {
                     result.active = true
@@ -513,16 +532,6 @@ extension NCManageDatabase {
             let results = realm.objects(tableAccount.self)
                                .sorted(by: sorted)
             return results.map { tableAccount(value: $0) } // detached copy
-        } ?? []
-    }
-
-    func getAllAccountOrderAlias() -> [tableAccount] {
-        core.performRealmRead { realm in
-            let sorted = [SortDescriptor(keyPath: "active", ascending: false),
-                          SortDescriptor(keyPath: "alias", ascending: true),
-                          SortDescriptor(keyPath: "user", ascending: true)]
-            let results = realm.objects(tableAccount.self).sorted(by: sorted)
-            return results.map { tableAccount(value: $0) }
         } ?? []
     }
 
