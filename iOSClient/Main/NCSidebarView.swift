@@ -450,7 +450,12 @@ struct NCSidebarView: View {
         guard autoUploadEnabled else { return NSLocalizedString("_disabled_", comment: "") }
         if autoUploadCounter.isLoaded,
            autoUploadCounter.count > 0 || autoUploadCounter.failedCount > 0 || autoUploadCounter.isSuspended {
-            return autoUploadCounter.itemsLeftSummary
+            // The Auto Upload screen has its own progress row; here the percentage follows the queue.
+            // Not next to the error of a suspended queue, which is not making progress.
+            guard !autoUploadCounter.isSuspended, let percentage = autoUploadCounter.assetProgressPercentage else {
+                return autoUploadCounter.itemsLeftSummary
+            }
+            return autoUploadCounter.itemsLeftSummary + " · " + percentage
         }
         return NSLocalizedString("_active_", comment: "")
     }
