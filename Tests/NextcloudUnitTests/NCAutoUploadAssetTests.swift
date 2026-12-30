@@ -285,6 +285,27 @@ struct NCAutoUploadAssetTests {
         #expect(await cache.count() == 2)
     }
 
+    @Test("Only cached uploads still in the database count as awaiting persistence")
+    func cachedSuccessAwaitingPersistence() async {
+        let cache = NCMetadataUploadTranfersSuccess()
+        let account = "test-cache-" + UUID().uuidString
+
+        // Completion recorded: the transfer metadata is already gone from the database.
+        let recorded = metadata(identifier: "recorded")
+        recorded.account = account
+        recorded.livePhotoFile = ""
+        await cache.append(metadata: recorded, ocId: "server-recorded", date: nil, etag: nil, backgroundAutoUpload: false)
+
+        // Completion not recorded yet: the transfer metadata is still "uploading" in the database.
+        let waiting = metadata(identifier: "waiting")
+        waiting.account = account
+        waiting.livePhotoFile = ""
+        await cache.append(metadata: waiting, ocId: "server-waiting", date: nil, etag: nil)
+
+        #expect(await cache.count() == 2)
+        #expect(await cache.countAwaitingPersistence() == 1)
+    }
+
     @Test("The new component table preserves existing photo-library state")
     func existingSchema() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("sqlite")

@@ -858,6 +858,7 @@
 "_autoupload_start_date_" = "Upload starting from";
 "_autoupload_completed_until_" = "Photos and videos uploaded up to";
 "_autoupload_waiting_for_uploads_" = "Waiting for the first photos and videos to upload";
+"_autoupload_progress_count_" = "%1$@ of %2$@";
 "_autoupload_set_to_now_" = "Set to now";
 "_autoupload_date_range_footer_" = "Photos and videos already uploaded to %@ are skipped. The date advances as uploads are confirmed and is preserved when automatic upload is stopped.";
 

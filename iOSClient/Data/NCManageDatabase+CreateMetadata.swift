@@ -190,6 +190,7 @@ final class NCManageDatabaseCreateMetadata {
         metadata.path = file.path
         metadata.permissions = file.permissions
         metadata.placePhotos = file.placePhotos
+        metadata.blurhash = file.blurhash
         metadata.quotaUsedBytes = file.quotaUsedBytes
         metadata.quotaAvailableBytes = file.quotaAvailableBytes
         metadata.richWorkspace = file.richWorkspace

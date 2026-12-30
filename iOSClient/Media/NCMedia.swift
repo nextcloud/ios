@@ -41,14 +41,21 @@ class NCMedia: UIViewController {
     let playImage = NCUtility().loadImage(named: "play.fill", colors: [.white])
     var pinchGesture: UIPinchGestureRecognizer = UIPinchGestureRecognizer()
 
-    /// Media pinches through the same column counts on every device, up to 8: on a phone the last
-    /// step is the densest overview. Only a narrow window (iPad or Mac) stops earlier.
+    /// Media pinches through the same column counts on every device, up to 12: on a phone the last
+    /// step is the densest overview, with cells of about 33 pt that show the 128 px preview.
+    /// Only a window narrower than a phone (iPad or Mac) stops earlier.
     var maxColumns: Int {
-        max(1, Int(collectionView.bounds.width / 40))
+        max(1, Int(collectionView.bounds.width / 32))
     }
-    let columnsPinchTransition = NCColumnsPinchTransition()
+    let columnsPinchTransition = NCColumnsPinchTransition(columnLevels: [1, 2, 3, 5, 8, 12])
     var numberOfColumns: Int = 0
     var imageLoadingTasks: [String: Task<Void, Never>] = [:]
+    /// The photos whose preview download was started for a cell on screen: `didEndDisplaying` cancels only those.
+    var previewDownloadsStarted = Set<String>()
+    /// The grid moves faster than about two screens a second: cells show what is ready and load nothing.
+    var isScrollingFast = false
+    var lastScrollSample: (offset: CGFloat, time: CFTimeInterval)?
+    var loadVisiblePreviewsWorkItem: DispatchWorkItem?
     let debouncerLoadDataSource = NCDebouncer(delay: .seconds(3), maxEventCount: 10)
     let debouncerSearch = NCDebouncer(delay: .seconds(2), maxEventCount: 10)
 
@@ -176,7 +183,7 @@ class NCMedia: UIViewController {
         collectionView.register(UINib(nibName: "NCSectionFirstHeaderEmptyData", bundle: nil), forSupplementaryViewOfKind: mediaSectionHeader, withReuseIdentifier: "sectionFirstHeaderEmptyData")
         collectionView.register(UINib(nibName: "NCMediaSectionHeader", bundle: nil), forSupplementaryViewOfKind: mediaSectionHeader, withReuseIdentifier: "sectionHeader")
         collectionView.register(UINib(nibName: "NCSectionFooter", bundle: nil), forSupplementaryViewOfKind: mediaSectionFooter, withReuseIdentifier: "sectionFooter")
-        collectionView.register(UINib(nibName: "NCMediaCell", bundle: nil), forCellWithReuseIdentifier: "mediaCell")
+        collectionView.register(NCMediaCell.self, forCellWithReuseIdentifier: "mediaCell")
         collectionView.alwaysBounceVertical = true
         collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
         collectionView.backgroundColor = .systemBackground

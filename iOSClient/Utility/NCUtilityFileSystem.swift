@@ -287,6 +287,9 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
         return fileSize > 0
     }
 
+    /// Whether the preview of a file is stored: the 1024 px one from the server and the 512 and 256 px ones made from it.
+    /// The small sizes (`NCGlobal.previewSmallSizes`) are left out on purpose: previews stored before they existed
+    /// would count as missing and be downloaded again. `NCUtility.getImage` makes them from the 256 px one instead.
     func fileProviderStorageImageExists(_ ocId: String, etag: String, userId: String, urlBase: String) -> Bool {
         if fileProviderStorageImageExists(ocId, etag: etag, ext: NCGlobal.shared.previewExt1024, userId: userId, urlBase: urlBase),
            fileProviderStorageImageExists(ocId, etag: etag, ext: NCGlobal.shared.previewExt512, userId: userId, urlBase: urlBase),
@@ -930,9 +933,7 @@ final class NCUtilityFileSystem: NSObject, @unchecked Sendable {
                modificationDate < minimumDate {
                 let fileName = fileURL.lastPathComponent
 
-                if fileName.hasSuffix(NCGlobal.shared.previewExt256) ||
-                    fileName.hasSuffix(NCGlobal.shared.previewExt512) ||
-                    fileName.hasSuffix(NCGlobal.shared.previewExt1024) {
+                if NCGlobal.shared.previewExtAll.contains(where: { fileName.hasSuffix($0) }) {
                     try? manager.removeItem(at: fileURL)
                     continue
                 }

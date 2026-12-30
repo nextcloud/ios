@@ -144,6 +144,14 @@ extension NCCollectionViewCommon: UICollectionViewDelegate {
         var viewerTransitionSource: NCMediaViewerTransitionSource?
 
         if self.isEditMode {
+            // The data source can be newer than what the collection view shows, because the view
+            // is reloaded a moment later. Then the touched cell may belong to another file, and
+            // `reloadItems` would crash on the different number of items: reload and ignore the touch.
+            guard collectionView.numberOfSections == self.dataSource.numberOfSections(),
+                  collectionView.numberOfItems(inSection: indexPath.section) == self.dataSource.numberOfItemsInSection(indexPath.section) else {
+                collectionView.reloadData()
+                return
+            }
             if let index = self.fileSelect.firstIndex(of: metadata.ocId) {
                 self.fileSelect.remove(at: index)
             } else {

@@ -284,10 +284,10 @@ actor NCNetworkingProcess {
             }
 
             // TRANSFERS DOWNLOAD SUCCESS
+            // A cached download is still "downloading" in the database, so store the finished
+            // ones at every tick: waiting for a full batch would keep them shown as in progress.
             //
-            let countTransferDownloadSuccess = await NCNetworking.shared.metadataDownloadTranfersSuccess.count()
-            let countWaitDownload = metadatas.filter { $0.status == self.global.metadataStatusWaitDownload }.count
-            if (countWaitDownload == 0 && countTransferDownloadSuccess > 0) || countTransferDownloadSuccess >= NCBrandOptions.shared.numMaximumProcess {
+            if await NCNetworking.shared.metadataDownloadTranfersSuccess.count() > 0 {
                 await NCNetworking.shared.metadataDownloadTranfersSuccess.flush()
             }
 
@@ -431,7 +431,9 @@ actor NCNetworkingProcess {
     private func runMetadataPipelineAsync(metadatas: [tableMetadata]) async {
         let database = NCManageDatabase.shared
         let countDownloadTransferSuccess = await NCNetworking.shared.metadataDownloadTranfersSuccess.count()
-        let countUploadTransferSuccess = await NCNetworking.shared.metadataUploadTranfersSuccess.count()
+        // Only cached uploads that are still "uploading" in the database free a slot here.
+        // Subtracting the whole cache would count the finished ones twice and start too many uploads.
+        let countUploadTransferSuccess = await NCNetworking.shared.metadataUploadTranfersSuccess.countAwaitingPersistence()
         let countDownloading = max(0, metadatas.filter { $0.status == self.global.metadataStatusDownloading }.count - countDownloadTransferSuccess)
         let countUploading = max(0, metadatas.filter { $0.status == self.global.metadataStatusUploading }.count - countUploadTransferSuccess)
         var availableProcess = NCBrandOptions.shared.numMaximumProcess - (countDownloading + countUploading)

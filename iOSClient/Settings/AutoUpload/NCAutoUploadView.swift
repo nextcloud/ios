@@ -221,8 +221,13 @@ struct NCAutoUploadView: View {
                         }
                     }
                 })
+            }
+            .disabled(areSettingsDisabled)
+            .opacity(areSettingsDisabled ? 0.5 : 1)
 
-                Section(content: {
+            // Dimmed row by row: the progress row is a status, not a setting, and stays readable.
+            Section(content: {
+                Group {
                     NavigationLink(destination: SelectAlbumView(model: albumModel)) {
                         Button {
                             showSelectAlbums.toggle()
@@ -251,13 +256,19 @@ struct NCAutoUploadView: View {
                             }
                         }
                     }
+                }
+                .disabled(areSettingsDisabled)
+                .opacity(areSettingsDisabled ? 0.5 : 1)
 
-                    if model.autoUploadStart {
-                        autoUploadProgressDate
-                    } else {
-                        autoUploadTimespanOptions
-                    }
+                if model.autoUploadStart {
+                    autoUploadProgress
+                } else {
+                    autoUploadTimespanOptions
+                        .disabled(areSettingsDisabled)
+                        .opacity(areSettingsDisabled ? 0.5 : 1)
+                }
 
+                Group {
                     Toggle(NSLocalizedString("_autoupload_ignore_history_", comment: ""), isOn: Binding(
                         get: { model.autoUploadForceReupload },
                         set: { model.handleAutoUploadForceReupload($0) }
@@ -265,13 +276,14 @@ struct NCAutoUploadView: View {
                     Text(NSLocalizedString("_autoupload_ignore_history_description_", comment: ""))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                }, footer: {
-                    Text(autoUploadTimespanDescription)
-                        .font(.footnote)
-                })
-            }
-            .disabled(areSettingsDisabled)
-            .opacity(areSettingsDisabled ? 0.5 : 1)
+                }
+                .disabled(areSettingsDisabled)
+                .opacity(areSettingsDisabled ? 0.5 : 1)
+            }, footer: {
+                Text(autoUploadTimespanDescription)
+                    .font(.footnote)
+                    .opacity(areSettingsDisabled ? 0.5 : 1)
+            })
 
             Group {
                 Section(content: {
@@ -544,20 +556,45 @@ struct NCAutoUploadView: View {
         }
     }
 
-    private var autoUploadProgressDate: some View {
-        LabeledContent {
-            if let date = model.autoUploadSinceDate {
-                Text(date.formatted(date: .abbreviated, time: .shortened))
-                    .multilineTextAlignment(.trailing)
-            } else {
-                Text("_autoupload_waiting_for_uploads_")
+    /// Where the upload has got to: the month it reached, and how far it is through the selection.
+    private var autoUploadProgress: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LabeledContent {
+                if let date = autoUploadCounter.reachedDate ?? model.autoUploadSinceDate {
+                    // Month and year only: the exact time would change with every photo.
+                    Text(date.formatted(.dateTime.month(.abbreviated).year()))
+                        .multilineTextAlignment(.trailing)
+                } else {
+                    Text("_autoupload_waiting_for_uploads_")
+                }
+            } label: {
+                Text("_autoupload_completed_until_")
             }
-        } label: {
-            Text("_autoupload_completed_until_")
+            .font(.body)
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("AutoUploadProgressDate")
+
+            // The bar needs the size of the whole selection, which is only known for "All photos and videos".
+            if let progress = autoUploadCounter.assetProgress {
+                ProgressView(value: progress)
+                    .tint(Color(NCBrandColor.shared.getElement(account: model.session.account)))
+            }
+
+            if let message = autoUploadCounter.assetProgressMessage {
+                HStack {
+                    Text(message)
+                    Spacer()
+                    if let percentage = autoUploadCounter.assetProgressPercentage {
+                        Text(percentage)
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("AutoUploadAssetProgress")
+            }
         }
-        .font(.body)
-        .foregroundStyle(.primary)
-        .accessibilityIdentifier("AutoUploadProgressDate")
     }
 
     @ViewBuilder
