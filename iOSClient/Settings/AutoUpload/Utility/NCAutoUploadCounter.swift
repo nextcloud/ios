@@ -236,9 +236,14 @@ final class NCAutoUploadCounter {
         // Publish only after all reads finish, keeping the previous message visible across awaits.
         guard !Task.isCancelled, self.account == account, self.autoUploadServerUrlBase == autoUploadServerUrlBase else { return }
         if sinceDate != currentSinceDate { sinceDate = currentSinceDate }
-        // The app's own upload only moves the stored date on its next library scan, while its queue
-        // shrinks from the oldest photo on: the oldest one still waiting is where it has got to.
-        let currentReachedDate = usesPhotoKitAutoUpload ? currentSinceDate : counts.oldestPending ?? currentSinceDate
+        // The app's own upload only moves the stored date on its next library scan, while it works
+        // through its queue from the oldest photo on: the newest one being sent is where it has got to.
+        // It never moves back, so a retried old file or a pause between files leaves the label alone.
+        var currentReachedDate = usesPhotoKitAutoUpload ? currentSinceDate : counts.newestUploading ?? currentSinceDate
+        if let reachedDate, let candidate = currentReachedDate,
+           candidate.timeIntervalSinceReferenceDate < reachedDate.timeIntervalSinceReferenceDate {
+            currentReachedDate = reachedDate
+        }
         // Within the same month the published value stays, so the label is not redrawn for every photo.
         let sameMonth = reachedDate.flatMap { reached in
             currentReachedDate.map { Calendar.current.isDate(reached, equalTo: $0, toGranularity: .month) }

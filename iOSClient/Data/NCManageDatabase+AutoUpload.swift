@@ -225,12 +225,12 @@ extension NCManageDatabase {
     }
 
     func countAutoUploadMetadatasAsync(account: String,
-                                       autoUploadServerUrlBase: String) async -> (pending: Int, failed: Int, oldestPending: Date?) {
+                                       autoUploadServerUrlBase: String) async -> (pending: Int, failed: Int, newestUploading: Date?) {
         let global = NCGlobal.shared
         let pendingStatuses = global.metadatasStatusInWaitingDownloadUpload + global.metadatasStatusDownloadingUploading
         let failedStatuses = [global.metadataStatusUploadError]
 
-        let result = await core.performRealmReadAsync { realm -> (pending: Int, failed: Int, oldestPending: Date?) in
+        let result = await core.performRealmReadAsync { realm -> (pending: Int, failed: Int, newestUploading: Date?) in
             let scope = realm.objects(tableMetadata.self)
                 .filter("account == %@ AND autoUploadServerUrlBase == %@ AND directory == false AND sessionSelector == %@",
                         account,
@@ -239,13 +239,14 @@ extension NCManageDatabase {
 
             let pending = scope.filter("status IN %@", pendingStatuses)
             let failedCount = scope.filter("status IN %@", failedStatuses).count
-            // Capture date of the oldest photo or video still waiting: where the upload has got to.
-            let oldestPending: Date? = pending.min(ofProperty: "creationDate")
+            // Capture date of the newest photo or video being sent: where the upload has got to.
+            // The newest, because an old file that keeps being retried would hold the oldest one back.
+            let newestUploading: Date? = scope.filter("status == %d", global.metadataStatusUploading).max(ofProperty: "creationDate")
 
-            return (pending: pending.count, failed: failedCount, oldestPending: oldestPending)
+            return (pending: pending.count, failed: failedCount, newestUploading: newestUploading)
         }
 
-        return result ?? (pending: 0, failed: 0, oldestPending: nil)
+        return result ?? (pending: 0, failed: 0, newestUploading: nil)
     }
 
     func existsAutoUpload(account: String,
