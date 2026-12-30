@@ -535,16 +535,6 @@ extension NCManageDatabase {
         } ?? []
     }
 
-    func getAllAccountOrderAlias() -> [tableAccount] {
-        core.performRealmRead { realm in
-            let sorted = [SortDescriptor(keyPath: "active", ascending: false),
-                          SortDescriptor(keyPath: "alias", ascending: true),
-                          SortDescriptor(keyPath: "user", ascending: true)]
-            let results = realm.objects(tableAccount.self).sorted(by: sorted)
-            return results.map { tableAccount(value: $0) }
-        } ?? []
-    }
-
     /// Reads all accounts ordered by active descending, alias ascending, and user ascending.
     func getAllAccountOrderAliasAsync() async -> [tableAccount] {
         await core.performRealmReadAsync { realm in
