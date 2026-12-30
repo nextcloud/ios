@@ -321,6 +321,7 @@ final class NCBackgroundUploadExtensionManager {
         let tblAccount = database.getTableAccount(account: account)
         let stoppingAutoUpload = tblAccount?.autoUploadStart != true || !NCClientIdentity.allowsPhotoKitUpload(account: account, urlBase: tblAccount?.urlBase ?? "")
         var handled = Set<String>()
+        var unrecorded = Set<String>()
         for action in actions {
             let jobs = PHAssetResourceUploadJob.fetchJobs(action: action, options: nil)
             for index in 0..<jobs.count {
@@ -352,12 +353,15 @@ final class NCBackgroundUploadExtensionManager {
 
                 let confirmed = !(job.responseHeaderFields?["oc-fileid"] ?? "").isEmpty
                 var recorded = false
-                if !stoppingAutoUpload {
+                if tblAccount?.autoUploadStart == true {
                     if confirmed {
-                        guard await recordUploadSuccess(metadata: metadata, job: job) else { continue }
+                        guard await recordUploadSuccess(metadata: metadata, job: job) else {
+                            unrecorded.insert(metadata.ocId)
+                            continue
+                        }
                         recorded = true
                     } else if job.state == .succeeded {
-                        // Preserve the existing result handling when cancelling a single transfer.
+                        // Preserve the existing result handling while Auto Upload stays on.
                         continue
                     }
                 }
@@ -413,7 +417,7 @@ final class NCBackgroundUploadExtensionManager {
                 format: "account == %@ AND sessionSelector == %@ AND backgroundUploadCancellationRequested == true AND backgroundUploadJobIdentifier != ''",
                 account, global.selectorUploadAutoUpload
             ))
-            for metadata in cancelled {
+            for metadata in cancelled where !unrecorded.contains(metadata.ocId) {
                 if metadata.status == global.metadataStatusNormal {
                     metadata.backgroundUploadJobIdentifier = ""
                     metadata.backgroundUploadCancellationRequested = false
