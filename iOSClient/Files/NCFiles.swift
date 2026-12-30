@@ -443,7 +443,9 @@ class NCFiles: NCCollectionViewCommon {
         let currentAccount = session.account
 
         if database.getAllTableAccount().isEmpty {
-            UIApplication.shared.mainAppWindow?.rootViewController = NCAccountSetupView.viewController()
+            if !NCAccountSetupView.isShown(in: UIApplication.shared.mainAppWindow) {
+                UIApplication.shared.mainAppWindow?.rootViewController = NCAccountSetupView.viewController()
+            }
         } else if let account = tblAccount?.account, account != currentAccount {
             Task {
                 await NCAccount().changeAccount(account, userProfile: nil, controller: controller)

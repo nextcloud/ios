@@ -62,7 +62,7 @@ class NCAccount: NSObject {
                                           httpMaximumConnectionsPerHostInUpload: NCBrandOptions.shared.httpMaximumConnectionsPerHostInUpload,
                                           groupIdentifier: NCBrandOptions.shared.capabilitiesGroup)
 
-        // An account added again presents the certificate of this login instead of the one bound to it before.
+        // An account added again presents the certificate this login imported, if any, instead of the one bound to it before.
         await bindClientCertificate(of: context, account: account)
 
         let resultsGetUserProfile = await NextcloudKit.shared.getUserProfileAsync(account: account)
@@ -331,8 +331,10 @@ class NCAccount: NSObject {
         if let accounts,
            let account = accounts.first {
                 await changeAccount(account, userProfile: nil, controller: controller)
-        } else {
-            controller?.present(NCAccountSetupView.viewController(controller: controller), animated: true)
+        } else if let controller, !NCAccountSetupView.isShown(in: controller.window) {
+            // UIKit doesn't present on a controller that still shows a sheet.
+            controller.dismiss(animated: false)
+            controller.present(NCAccountSetupView.viewController(controller: controller), animated: true)
         }
     }
 }
