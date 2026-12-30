@@ -11,6 +11,8 @@ import NextcloudKit
 /// the best copy of a picture and deletes the others, as the Duplicates album of Photos does.
 struct MediaDuplicatesScreen: View {
     let account: String
+    /// The width of the window, which the tab bar is centered in; 0 when it is not known.
+    let windowWidth: () -> CGFloat
     let onGroupClicked: (_ title: String, _ photos: [AlbumPhoto]) -> Void
 
     /// The copies of each picture, the newest picture first.
@@ -77,18 +79,6 @@ struct MediaDuplicatesScreen: View {
             }
         } else {
             List {
-                // The photos are being compared again behind the pictures already known.
-                if isLoading {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text(total > 0 && done < total
-                             ? "\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)"
-                             : NSLocalizedString("_media_labels_analyzing_", comment: ""))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                }
                 Section {
                     ForEach(groups, id: \.first?.id) { group in
                         Button {
@@ -110,6 +100,12 @@ struct MediaDuplicatesScreen: View {
                     Text(NSLocalizedString("_media_duplicates_footer_", comment: ""))
                 }
             }
+            // The photos are being compared again behind the pictures already known, as in "Objects and scenes".
+            .mediaAnalyzingBar(isShown: isLoading,
+                               text: total > 0 && done < total
+                                   ? "\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)"
+                                   : NSLocalizedString("_media_labels_analyzing_", comment: ""),
+                               windowWidth: windowWidth)
         }
     }
 

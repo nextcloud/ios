@@ -144,28 +144,10 @@ struct MediaLabelsScreen: View {
                 }
                 .padding()
             }
-            .safeAreaInset(edge: .bottom) {
-                // New photos are being analyzed behind the labels already known.
-                if isLoading, total > 0 {
-                    // Centered in the window as the tab bar below it, not in this view,
-                    // which is off center when the sidebar column is beside it.
-                    GeometryReader { bar in
-                        let width = windowWidth()
-                        HStack(spacing: 8) {
-                            ProgressView()
-                            Text("\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)")
-                                .font(.footnote)
-                                .monospacedDigit()
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .mediaLabelsGlassBackground()
-                        .position(x: width > 0 ? width / 2 - bar.frame(in: .global).minX : bar.size.width / 2,
-                                  y: bar.size.height / 2)
-                    }
-                    .frame(height: 44)
-                }
-            }
+            // New photos are being analyzed behind the labels already known.
+            .mediaAnalyzingBar(isShown: isLoading && total > 0,
+                               text: "\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)",
+                               windowWidth: windowWidth)
         }
     }
 
@@ -235,6 +217,34 @@ struct MediaLabelsScreen: View {
         return await NCManageDatabase.shared.getMetadatasAsync(
             predicate: NSPredicate(format: "account == %@ AND ocId IN %@", account, ocIds)
         ).map { AlbumPhoto(metadata: $0) }
+    }
+}
+
+extension View {
+    /// A capsule above the tab bar that tells the photos are being analyzed behind what is shown;
+    /// the screens of what is found on the device share it.
+    func mediaAnalyzingBar(isShown: Bool, text: String, windowWidth: @escaping () -> CGFloat) -> some View {
+        safeAreaInset(edge: .bottom) {
+            if isShown {
+                // Centered in the window as the tab bar below it, not in this view,
+                // which is off center when the sidebar column is beside it.
+                GeometryReader { bar in
+                    let width = windowWidth()
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text(text)
+                            .font(.footnote)
+                            .monospacedDigit()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .mediaLabelsGlassBackground()
+                    .position(x: width > 0 ? width / 2 - bar.frame(in: .global).minX : bar.size.width / 2,
+                              y: bar.size.height / 2)
+                }
+                .frame(height: 44)
+            }
+        }
     }
 }
 
