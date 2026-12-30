@@ -47,7 +47,7 @@ func showHudBanner(windowScene: UIWindowScene?,
 
 @MainActor
 func completeHudBannerSuccess(token: Int?, banner: LucidBanner?) {
-    guard let banner else {
+    guard let banner, let token else {
         return
     }
 
@@ -56,12 +56,12 @@ func completeHudBannerSuccess(token: Int?, banner: LucidBanner?) {
         autoDismissAfter: 2
     )
 
-    banner.update(payload: payload, for: token)
+    banner.finish(payload, for: token)
 }
 
 @MainActor
 func completeHudBannerError(title: String? = nil, description: String, token: Int?, banner: LucidBanner?) {
-    guard let banner else {
+    guard let banner, let token else {
         return
     }
 
@@ -72,7 +72,7 @@ func completeHudBannerError(title: String? = nil, description: String, token: In
         autoDismissAfter: NCGlobal.shared.dismissAfterSecond
     )
 
-    banner.update(payload: payload, for: token)
+    banner.finish(payload, for: token)
 }
 
 // MARK: - SwiftUI
