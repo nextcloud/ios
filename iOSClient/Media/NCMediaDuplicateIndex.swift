@@ -17,7 +17,7 @@ import Vision
 ///
 /// Videos are left out: a preview shows one frame of them, too little to call two videos the same.
 ///
-/// The picture of each compared photo is kept as a "feature print" in a JSON file per account,
+/// The picture of each compared photo is kept as a "feature print" in a file per account,
 /// so a photo is analyzed only once, and again when its etag changes. The index knows nothing
 /// about the database: it gets the photos as plain values.
 actor NCMediaDuplicateIndex {
@@ -42,8 +42,9 @@ actor NCMediaDuplicateIndex {
     /// 0.10 apart on average and at most 0.22, while two different photos are about 1.0 apart.
     static let maximumDistance: Float = 0.25
 
-    /// How many analyzed photos are saved at a time.
-    static let saveInterval = 200
+    /// How many analyzed photos are saved at a time. A feature print takes about 3 KB and the whole
+    /// file is written again each time, so this is not done often.
+    static let saveInterval = 1000
 
     private var entries: [String: [String: Entry]] = [:]
 
@@ -73,6 +74,8 @@ actor NCMediaDuplicateIndex {
                 save(accountEntries, account: account)
             }
         }
+        // Every photo is analyzed: what follows, saving and comparing, has no count to show.
+        progress(pending.count, pending.count)
         entries[account] = accountEntries
         if !pending.isEmpty || accountEntries.count != known.count {
             save(accountEntries, account: account)
@@ -180,16 +183,19 @@ actor NCMediaDuplicateIndex {
 
     func fileURL(account: String) -> URL {
         let name = account.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "-" }.joined()
-        return URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData).appendingPathComponent("mediaDuplicates-\(name).json")
+        return URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData).appendingPathComponent("mediaDuplicates-\(name).plist")
     }
 
     private func load(account: String) -> [String: Entry] {
         guard let data = try? Data(contentsOf: fileURL(account: account)) else { return [:] }
-        return (try? JSONDecoder().decode([String: Entry].self, from: data)) ?? [:]
+        return (try? PropertyListDecoder().decode([String: Entry].self, from: data)) ?? [:]
     }
 
     private func save(_ entries: [String: Entry], account: String) {
-        guard let data = try? JSONEncoder().encode(entries) else { return }
+        // A binary property list keeps the feature prints as they are; JSON would write them as text.
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        guard let data = try? encoder.encode(entries) else { return }
         try? data.write(to: fileURL(account: account), options: .atomic)
     }
 }

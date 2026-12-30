@@ -844,7 +844,7 @@
 "_media_duplicates_"                                = "Duplicates";
 "_media_duplicates_empty_"                          = "No duplicates found";
 "_media_duplicates_empty_desc_"                     = "Photos taken at the same moment are compared on this device once Media has loaded their previews.";
-"_media_duplicates_footer_"                         = "These look the same and were taken at the same moment. Shots of a burst can look the same too: check before you merge or delete.";
+"_media_duplicates_footer_"                         = "These look the same and were taken at the same moment. Shots of a burst can look the same too: check before you merge or delete. Swipe a row to merge its copies.";
 "_media_duplicates_merge_"                          = "Merge";
 "_media_duplicates_merge_message_"                  = "The best copy is kept, a Live Photo before a still one, and the others are deleted.";
 "_shared_with_you_"            = "Shared with you";

@@ -7,7 +7,7 @@ import NextcloudKit
 
 /// The photos of the account that look the same and were taken at the same moment,
 /// one row per picture. Found on the device; only the photos whose preview is already saved
-/// are compared. A row opens its copies, where each can be looked at and deleted; "Merge" keeps
+/// are compared. A row opens its copies, where each can be looked at and deleted; swiping it shows "Merge", which keeps
 /// the best copy of a picture and deletes the others, as the Duplicates album of Photos does.
 struct MediaDuplicatesScreen: View {
     let account: String
@@ -54,11 +54,14 @@ struct MediaDuplicatesScreen: View {
                         .foregroundStyle(.tint)
                 }
             } description: {
-                if total > 0 {
+                if total > 0, done < total {
                     ProgressView(value: Double(done), total: Double(total)) {
                         Text("\(done) / \(total)")
                     }
                     .padding(.horizontal, 40)
+                } else {
+                    // Reading the photos before the count, saving and comparing after it: the work goes on.
+                    ProgressView()
                 }
             }
         } else if groups.isEmpty {
@@ -76,18 +79,19 @@ struct MediaDuplicatesScreen: View {
             List {
                 Section {
                     ForEach(groups, id: \.first?.id) { group in
-                        HStack(spacing: 8) {
+                        Button {
+                            onGroupClicked(title(group), group)
+                        } label: {
+                            row(group)
+                        }
+                        // Not a full swipe: merging deletes files, so it takes the tap on the action and the confirmation.
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button {
-                                onGroupClicked(title(group), group)
-                            } label: {
-                                row(group)
-                            }
-                            // Each button of a row needs a style of its own to get its own taps.
-                            .buttonStyle(.plain)
-                            Button(NSLocalizedString("_media_duplicates_merge_", comment: "")) {
                                 groupToMerge = group
+                            } label: {
+                                Label(NSLocalizedString("_media_duplicates_merge_", comment: ""), systemImage: "arrow.triangle.merge")
                             }
-                            .buttonStyle(.bordered)
+                            .tint(.accentColor)
                         }
                     }
                 } footer: {
@@ -114,15 +118,17 @@ struct MediaDuplicatesScreen: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
-        // The whole row opens the copies, not only its pictures and text.
-        .contentShape(Rectangle())
     }
 
-    /// When the picture was taken, which is what its copies have in common.
+    /// When the picture was taken, which is what its copies have in common. With the seconds:
+    /// shots taken one after the other look the same and are told apart by them.
     private func title(_ group: [AlbumPhoto]) -> String {
         guard let first = group.first else { return "" }
-        return (first.metadata.datePhotosOriginal as Date).formatted(date: .abbreviated, time: .shortened)
+        return (first.metadata.datePhotosOriginal as Date).formatted(date: .abbreviated, time: .standard)
     }
 
     private func load() async {
