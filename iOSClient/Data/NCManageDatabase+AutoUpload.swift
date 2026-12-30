@@ -237,13 +237,13 @@ extension NCManageDatabase {
                         autoUploadServerUrlBase,
                         global.selectorUploadAutoUpload)
 
-            let pending = scope.filter("status IN %@", pendingStatuses)
+            let pendingCount = scope.filter("status IN %@", pendingStatuses).count
             let failedCount = scope.filter("status IN %@", failedStatuses).count
             // Capture date of the newest photo or video being sent: where the upload has got to.
             // The newest, because an old file that keeps being retried would hold the oldest one back.
             let newestUploading: Date? = scope.filter("status == %d", global.metadataStatusUploading).max(ofProperty: "creationDate")
 
-            return (pending: pending.count, failed: failedCount, newestUploading: newestUploading)
+            return (pending: pendingCount, failed: failedCount, newestUploading: newestUploading)
         }
 
         return result ?? (pending: 0, failed: 0, newestUploading: nil)
