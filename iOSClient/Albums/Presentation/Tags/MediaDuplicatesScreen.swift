@@ -79,14 +79,7 @@ struct MediaDuplicatesScreen: View {
     @ViewBuilder
     private var content: some View {
         if isLoading && groups.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_media_labels_analyzing_", comment: ""))
-                } icon: {
-                    Image(systemName: "square.on.square")
-                        .foregroundStyle(.tint)
-                }
-            } description: {
+            NCEmptyStateView(NSLocalizedString("_media_labels_analyzing_", comment: ""), systemImage: "square.on.square", account: account) {
                 if total > 0, done < total {
                     ProgressView(value: Double(done), total: Double(total)) {
                         Text("\(done) / \(total)")
@@ -98,16 +91,7 @@ struct MediaDuplicatesScreen: View {
                 }
             }
         } else if groups.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_media_duplicates_empty_", comment: ""))
-                } icon: {
-                    Image(systemName: "square.on.square")
-                        .foregroundStyle(.tint)
-                }
-            } description: {
-                Text(NSLocalizedString("_media_duplicates_empty_desc_", comment: ""))
-            }
+            NCEmptyStateView(NSLocalizedString("_media_duplicates_empty_", comment: ""), systemImage: "square.on.square", description: NSLocalizedString("_media_duplicates_empty_desc_", comment: ""), account: account)
         } else {
             List(selection: $selection) {
                 Section {

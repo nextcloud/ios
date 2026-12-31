@@ -23,15 +23,7 @@ struct NCLogFilesView: View {
 
             Section {
                 if model.logFiles.isEmpty {
-                    ContentUnavailableView {
-                        Label {
-                            Text(NSLocalizedString("_no_log_files_", comment: ""))
-                        } icon: {
-                            // In the colour of the account's theme, as the other empty screens: by default the symbol is gray.
-                            Image(systemName: "doc.text.magnifyingglass")
-                                .foregroundStyle(Color(NCBrandColor.shared.getElement(account: model.session.account)))
-                        }
-                    }
+                    NCEmptyStateView(NSLocalizedString("_no_log_files_", comment: ""), systemImage: "doc.text.magnifyingglass", account: model.session.account)
                 } else {
                     ForEach(model.logFiles, id: \.self) { logFile in
                         HStack(spacing: 12) {

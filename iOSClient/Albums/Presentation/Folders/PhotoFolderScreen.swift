@@ -53,29 +53,14 @@ struct PhotoFolderScreen: View {
     @ViewBuilder
     private var content: some View {
         if isLoading && folders.isEmpty && photos.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
-                } icon: {
-                    Image(systemName: "folder")
-                        .foregroundStyle(.tint)
-                }
-            }
+            NCEmptyStateView(NSLocalizedString("_search_in_progress_", comment: ""), systemImage: "folder", account: controller.account)
         } else if folders.isEmpty && photos.isEmpty {
             GeometryReader { proxy in
                 ScrollView {
-                    ContentUnavailableView {
-                        Label {
-                            Text(errorMessage ?? NSLocalizedString("_photo_folder_empty_", comment: ""))
-                        } icon: {
-                            Image(systemName: errorMessage == nil ? "folder" : "exclamationmark.triangle")
-                                .foregroundStyle(.tint)
-                        }
-                    } description: {
-                        if errorMessage == nil {
-                            Text(NSLocalizedString("_photo_folder_empty_desc_", comment: ""))
-                        }
-                    }
+                    NCEmptyStateView(errorMessage ?? NSLocalizedString("_photo_folder_empty_", comment: ""),
+                                     systemImage: errorMessage == nil ? "folder" : "exclamationmark.triangle",
+                                     description: errorMessage == nil ? NSLocalizedString("_photo_folder_empty_desc_", comment: "") : nil,
+                                     account: controller.account)
                     .frame(minHeight: proxy.size.height)
                 }
                 .refreshable { await load() }

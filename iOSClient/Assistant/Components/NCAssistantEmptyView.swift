@@ -9,24 +9,10 @@ struct NCAssistantEmptyView: View {
     let titleKey, subtitleKey: String
 
     var body: some View {
-        VStack {
-            Image(systemName: "sparkles")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(Color(NCBrandColor.shared.getElement(account: assistantModel.controller?.account)))
-                .font(Font.system(.body).weight(.light))
-                .frame(height: 100)
-
-            Text(NSLocalizedString(titleKey, comment: ""))
-                .cappedFont(.body, maxDynamicType: .accessibility2)
-                .fontWeight(.bold)
-                .padding(.bottom, 5)
-
-            Text(NSLocalizedString(subtitleKey, comment: ""))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
+        NCEmptyStateView(NSLocalizedString(titleKey, comment: ""),
+                         systemImage: "sparkles",
+                         description: NSLocalizedString(subtitleKey, comment: ""),
+                         account: assistantModel.controller?.account)
     }
 }
 

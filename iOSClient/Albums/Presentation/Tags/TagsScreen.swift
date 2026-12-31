@@ -35,14 +35,7 @@ struct TagsScreen: View {
     private var content: some View {
         if isLoading && tags.isEmpty {
             // The same message Media shows while it searches.
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
-                } icon: {
-                    Image(systemName: "tag")
-                        .foregroundStyle(.tint)
-                }
-            }
+            NCEmptyStateView(NSLocalizedString("_search_in_progress_", comment: ""), systemImage: "tag", account: account)
         } else if let errorMessage, tags.isEmpty {
             message(errorMessage, systemImage: "exclamationmark.triangle")
         } else if tags.isEmpty {
@@ -89,18 +82,7 @@ struct TagsScreen: View {
     private func message(_ title: String, description: String? = nil, systemImage: String) -> some View {
         GeometryReader { proxy in
             ScrollView {
-                ContentUnavailableView {
-                    Label {
-                        Text(title)
-                    } icon: {
-                        Image(systemName: systemImage)
-                            .foregroundStyle(.tint)
-                    }
-                } description: {
-                    if let description {
-                        Text(description)
-                    }
-                }
+                NCEmptyStateView(title, systemImage: systemImage, description: description, account: account)
                 .frame(minHeight: proxy.size.height)
             }
             .refreshable { await load() }

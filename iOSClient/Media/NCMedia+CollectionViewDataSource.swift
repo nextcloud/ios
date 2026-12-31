@@ -17,34 +17,19 @@ extension NCMedia: UICollectionViewDataSource {
                 ) as? NCSectionFirstHeaderEmptyData else {
                     return NCSectionFirstHeaderEmptyData()
                 }
-                header.emptyImage.isHidden = false
-                header.emptyDescription.isHidden = false
                 header.isUserInteractionEnabled = false
 
-                header.emptyImage.image = utility.loadImage(
-                    named: "photo",
-                    colors: [
-                        NCBrandColor.shared.getElement(
-                            account: session.account
-                        )
-                    ]
-                )
-
+                let emptyTitle: String
                 if searchMediaInProgress || datasourceMediaInProgress {
-                    header.emptyTitle.text = NSLocalizedString(
-                        "_search_in_progress_",
-                        comment: ""
-                    )
+                    emptyTitle = "_search_in_progress_"
                 } else {
-                    let emptyTitle = switch filter {
+                    emptyTitle = switch filter {
                     case .favorites: "_favorite_no_files_"
                     case .onThisDay: "_media_on_this_day_empty_"
                     default: "_tutorial_photo_view_"
                     }
-                    header.emptyTitle.text = NSLocalizedString(emptyTitle, comment: "")
                 }
-
-                header.emptyDescription.text = ""
+                header.setContent(systemImage: "photo", title: NSLocalizedString(emptyTitle, comment: ""), account: session.account)
 
                 return header
             }

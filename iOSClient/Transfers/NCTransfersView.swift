@@ -82,17 +82,7 @@ struct TransfersView: View {
 
                     Spacer()
 
-                    ContentUnavailableView {
-                        Label {
-                            Text(emptyFilterTitle)
-                        } icon: {
-                            // In the colour of the account's theme, as the other empty screens: by default the symbol is gray.
-                            Image(systemName: emptyFilterSymbol)
-                                .foregroundStyle(Color(NCBrandColor.shared.getElement(account: model.session.account)))
-                        }
-                    } description: {
-                        Text(emptyFilterDescription)
-                    }
+                    NCEmptyStateView(emptyFilterTitle, systemImage: emptyFilterSymbol, description: emptyFilterDescription, account: model.session.account)
 
                     Spacer()
                 }
@@ -219,31 +209,12 @@ struct EmptyTransfersView: View {
     @State private var flash = false
 
     var body: some View {
-        VStack(spacing: 16) {
-            ZStack(alignment: .topTrailing) {
-                Image(systemName: flash ? "checkmark.circle" : "arrow.left.arrow.right.circle")
-                    .font(.icon(48))
-                    // In the colour of the account's theme, as the other empty screens.
-                    .foregroundStyle(flash ? Color.green : Color(NCBrandColor.shared.getElement(account: model.session.account)))
-                    .symbolEffect(.bounce, value: flash)
-            }
-
-            if flash {
-                Text("_update_in_progress_")
-                    .font(.headline)
-                    .multilineTextAlignment(.center)
-            } else {
-                Text("_no_transfer_")
-                    .font(.headline)
-                    .multilineTextAlignment(.center)
-
-                Text("_no_transfer_sub_")
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 24)
-            }
-        }
+        // The queue has just been emptied: a check that bounces, then the usual empty screen.
+        NCEmptyStateView(NSLocalizedString(flash ? "_update_in_progress_" : "_no_transfer_", comment: ""),
+                         systemImage: flash ? "checkmark.circle" : "arrow.left.arrow.right.circle",
+                         description: flash ? nil : NSLocalizedString("_no_transfer_sub_", comment: ""),
+                         account: model.session.account)
+        .symbolEffect(.bounce, value: flash)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: model.showFlushMessage) {
             withAnimation(flash ? .easeInOut(duration: 0.25) : .spring(response: 0.35, dampingFraction: 0.82)) {

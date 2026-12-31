@@ -123,16 +123,7 @@ struct AddToAlbumsListView: View {
         } else if let error = viewModel.errorMessage {
             // Centered like the errors of the other Media and Albums screens.
             ScrollView(.vertical) {
-                ContentUnavailableView {
-                    Label {
-                        Text(NSLocalizedString("_albums_", comment: ""))
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(.tint)
-                    }
-                } description: {
-                    Text(error)
-                }
+                NCEmptyStateView(NSLocalizedString("_albums_", comment: ""), systemImage: "exclamationmark.triangle", description: error, account: localAccount)
                 .containerRelativeFrame(.vertical)
             }
             .refreshable {

@@ -213,9 +213,10 @@ extension NCTrash: UICollectionViewDataSource {
         if kind == UICollectionView.elementKindSectionHeader {
             guard let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: "sectionFirstHeaderEmptyData", for: indexPath) as? NCSectionFirstHeaderEmptyData
             else { return NCSectionFirstHeaderEmptyData() }
-            header.emptyImage.image = utility.loadImage(named: "trash", colors: [NCBrandColor.shared.getElement(account: session.account)])
-            header.emptyTitle.text = NSLocalizedString("_trash_no_trash_", comment: "")
-            header.emptyDescription.text = NSLocalizedString("_trash_no_trash_description_", comment: "")
+            header.setContent(systemImage: "trash",
+                              title: NSLocalizedString("_trash_no_trash_", comment: ""),
+                              description: NSLocalizedString("_trash_no_trash_description_", comment: ""),
+                              account: session.account)
             return header
         } else {
             guard let footer = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: "sectionFooter", for: indexPath) as? NCSectionFooter

@@ -35,41 +35,16 @@ struct PlacesScreen: View {
     private var content: some View {
         if isLoading && places.isEmpty {
             // The same message Media shows while it searches.
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
-                } icon: {
-                    Image(systemName: "mappin.and.ellipse")
-                        .foregroundStyle(.tint)
-                }
-            }
+            NCEmptyStateView(NSLocalizedString("_search_in_progress_", comment: ""), systemImage: "mappin.and.ellipse", account: account)
         } else if let errorMessage, places.isEmpty {
             // Pull to refresh needs a scroll view, also when there is nothing to scroll.
             ScrollView {
-                ContentUnavailableView {
-                    Label {
-                        Text(NSLocalizedString("_places_", comment: ""))
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(.tint)
-                    }
-                } description: {
-                    Text(errorMessage)
-                }
+                NCEmptyStateView(NSLocalizedString("_places_", comment: ""), systemImage: "exclamationmark.triangle", description: errorMessage, account: account)
             }
             .refreshable { await load() }
         } else if places.isEmpty {
             ScrollView {
-                ContentUnavailableView {
-                    Label {
-                        Text(NSLocalizedString("_places_empty_", comment: ""))
-                    } icon: {
-                        Image(systemName: "mappin.and.ellipse")
-                            .foregroundStyle(.tint)
-                    }
-                } description: {
-                    Text(NSLocalizedString("_places_empty_desc_", comment: ""))
-                }
+                NCEmptyStateView(NSLocalizedString("_places_empty_", comment: ""), systemImage: "mappin.and.ellipse", description: NSLocalizedString("_places_empty_desc_", comment: ""), account: account)
             }
             .refreshable { await load() }
         } else {
