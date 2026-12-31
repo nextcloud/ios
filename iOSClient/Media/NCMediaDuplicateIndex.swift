@@ -93,13 +93,28 @@ actor NCMediaDuplicateIndex {
         }
 
         let analysis = Date().timeIntervalSince(start)
+        // The moment with the most photos, for the log: photos without a capture date end up in one.
+        let crowded = candidates.max { $0.count < $1.count }
+        var crowdedPictures = 0
         var result: [[String]] = []
         defer {
             saveGroups(result, account: account)
-            lastUpdate = "photos \(photos.count), same second \(ids.count), most in one second \(candidates.map(\.count).max() ?? 0), "
-                + "known \(known.count), to analyze \(pending.count), tried \(tried), analyzed \(analyzed), failed \(tried - analyzed), "
-                + "analysis \(String(format: "%.1f", analysis)) s, comparison \(String(format: "%.1f", Date().timeIntervalSince(start) - analysis)) s, "
-                + "pictures \(result.count)"
+            let crowdedDate: String = crowded?.first?.date.formatted(.iso8601) ?? "-"
+            let comparison: TimeInterval = Date().timeIntervalSince(start) - analysis
+            let parts: [String] = [
+                "photos \(photos.count)",
+                "same second \(ids.count)",
+                "most in one second \(crowded?.count ?? 0) (\(crowdedDate), pictures \(crowdedPictures))",
+                "known \(known.count)",
+                "to analyze \(pending.count)",
+                "tried \(tried)",
+                "analyzed \(analyzed)",
+                "failed \(tried - analyzed)",
+                "analysis \(String(format: "%.1f", analysis)) s",
+                "comparison \(String(format: "%.1f", comparison)) s",
+                "pictures \(result.count)"
+            ]
+            lastUpdate = parts.joined(separator: ", ")
         }
         for candidate in candidates {
             // A changed photo that could not be analyzed again is left out: its print is of the old picture.
@@ -108,7 +123,11 @@ actor NCMediaDuplicateIndex {
                 guard let entry = accountEntries[photo.ocId], entry.etag == photo.etag else { continue }
                 prints[photo.ocId] = Self.numbers(entry.featurePrint)
             }
-            result.append(contentsOf: Self.groups(candidate.map(\.ocId), prints: prints))
+            let found = Self.groups(candidate.map(\.ocId), prints: prints)
+            if candidate.first?.ocId == crowded?.first?.ocId {
+                crowdedPictures = found.count
+            }
+            result.append(contentsOf: found)
         }
         return result
     }

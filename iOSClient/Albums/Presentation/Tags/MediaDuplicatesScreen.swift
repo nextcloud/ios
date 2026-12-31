@@ -168,11 +168,14 @@ struct MediaDuplicatesScreen: View {
         let identical = groups.filter(Self.isIdentical)
         let selected = groups.filter { selection.contains(Self.id($0)) }
         return HStack(spacing: 10) {
+            // A second tap takes them out again, leaving the rows selected by hand.
+            let identicalIds = Set(identical.map(Self.id))
+            let areSelected = !identicalIds.isEmpty && identicalIds.isSubset(of: selection)
             Button {
-                selection = Set(identical.map(Self.id))
+                selection = areSelected ? selection.subtracting(identicalIds) : selection.union(identicalIds)
             } label: {
                 tile(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_select_identical_", comment: ""), identical.count),
-                     systemImage: "checkmark.circle")
+                     systemImage: areSelected ? "checkmark.circle.fill" : "checkmark.circle")
             }
             .disabled(identical.isEmpty)
             Button {
@@ -181,6 +184,8 @@ struct MediaDuplicatesScreen: View {
                 tile(NSLocalizedString("_media_duplicates_merge_", comment: ""), systemImage: "arrow.triangle.merge")
             }
             .disabled(selected.isEmpty)
+            // Each tile as wide as its text, from the left: on a narrow screen the names stay whole.
+            Spacer(minLength: 0)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
@@ -197,45 +202,50 @@ struct MediaDuplicatesScreen: View {
                 .foregroundStyle(Color(.label))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, minHeight: 44)
+        .frame(minHeight: 44)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
         .contentShape(RoundedRectangle(cornerRadius: 10))
     }
 
+    /// The date, then every copy on as many lines as the width takes, then how many they are.
     private func row(_ group: [AlbumPhoto]) -> some View {
         HStack(spacing: 8) {
-            // The first copies side by side, to see at a glance that they are the same picture.
-            let shown = Array(group.prefix(3))
-            ForEach(shown) { photo in
-                PhotoGridItemView(photo: photo, showsMediaTypeIcon: false)
-                    .frame(width: 64, height: 64)
-                    .overlay {
-                        // The copies that have no room are counted on the last one shown.
-                        if group.count > shown.count, photo.id == shown.last?.id {
-                            Color.black.opacity(0.55)
-                            Text("+\(group.count - shown.count)")
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    .clipped()
-                    .cornerRadius(6)
-            }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 // The label colors by name: inside a button, `.primary` is the tint.
                 Text(title(group))
                     .foregroundStyle(Color(.label))
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 64, maximum: 64), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
+                    thumbnails(group)
+                }
                 Text(subtitle(group))
                     .font(.footnote)
                     .foregroundStyle(Color(.secondaryLabel))
             }
-            Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color(.tertiaryLabel))
+        }
+    }
+
+    /// The copies side by side, to see at a glance that they are the same picture. A picture with
+    /// more copies than a screen can hold counts the rest on the last one shown.
+    private func thumbnails(_ group: [AlbumPhoto]) -> some View {
+        let shown = Array(group.prefix(24))
+        return ForEach(shown) { photo in
+            PhotoGridItemView(photo: photo, showsMediaTypeIcon: false)
+                .frame(width: 64, height: 64)
+                .overlay {
+                    if group.count > shown.count, photo.id == shown.last?.id {
+                        Color.black.opacity(0.55)
+                        Text("+\(group.count - shown.count)")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                    }
+                }
+                .clipped()
+                .cornerRadius(6)
         }
     }
 
