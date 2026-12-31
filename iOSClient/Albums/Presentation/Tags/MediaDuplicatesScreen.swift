@@ -29,6 +29,10 @@ struct MediaDuplicatesScreen: View {
     /// Whether the app is in front, from UIKit: this screen is hosted in a UIKit navigation
     /// controller, where the scene phase of SwiftUI is not to be trusted.
     @State private var isActive = UIApplication.shared.applicationState != .background
+    /// Whether the photos were read and compared since the screen was opened. Coming back from a
+    /// picture's copies does not do it again: it reads every photo of the account, while the copies
+    /// deleted there are left out by `removeDeleted`.
+    @State private var isCompared = false
 
     var body: some View {
         content
@@ -247,7 +251,7 @@ struct MediaDuplicatesScreen: View {
     private var waitDelete: Int { NCGlobal.shared.metadataStatusWaitDelete }
 
     private func load() async {
-        guard isActive else { return }
+        guard isActive, !isCompared else { return }
         let start = Date()
         isLoading = true
         done = 0
@@ -287,6 +291,7 @@ struct MediaDuplicatesScreen: View {
         let summary = await NCMediaDuplicateIndex.shared.lastUpdate
         nkLog(debug: "Media duplicates: saved result \(String(format: "%.1f", shown.timeIntervalSince(start))) s, database \(String(format: "%.1f", read.timeIntervalSince(shown))) s, \(summary)\(Task.isCancelled ? ", stopped" : "")")
         guard !Task.isCancelled else { return }
+        isCompared = true
         show(result, metadatas: metadatas)
     }
 
