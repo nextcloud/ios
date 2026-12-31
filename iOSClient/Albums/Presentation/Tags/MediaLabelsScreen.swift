@@ -69,6 +69,8 @@ struct MediaLabelsScreen: View {
                 Task { await NCMediaLabelIndex.shared.addNames([label: name], language: language) }
             }
             .task { await load() }
+            // Back from the photos of a label, where some may have been deleted.
+            .onAppear { Task { await removeDeleted() } }
     }
 
     @ViewBuilder
@@ -204,6 +206,18 @@ struct MediaLabelsScreen: View {
         for photo in await photos(ocIds: Array(missing)) {
             covers[photo.metadata.ocId] = photo
         }
+    }
+
+    /// Leaves out the photos deleted since the labels were shown, and the labels left without any.
+    private func removeDeleted() async {
+        let ocIds = Set(labels.flatMap(\.ocIds))
+        guard !ocIds.isEmpty else { return }
+        let existing = Set(await NCManageDatabase.shared.getMetadatasAsync(
+            predicate: NSPredicate(format: "account == %@ AND ocId IN %@ AND status != %d", account, Array(ocIds), NCGlobal.shared.metadataStatusWaitDelete)
+        ).map(\.ocId))
+        guard existing.count != ocIds.count else { return }
+        let left = labels.map { ($0.name, $0.ocIds.filter(existing.contains)) }.filter { !$0.1.isEmpty }
+        await show(Dictionary(uniqueKeysWithValues: left))
     }
 
     /// Opens the photos of a label, read from the database when it is clicked.

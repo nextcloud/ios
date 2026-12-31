@@ -38,7 +38,8 @@ struct PhotoFolderScreen: View {
 
     var body: some View {
         content
-            .task { await load() }
+            // On every appearance, not once: back from a subfolder, some of its photos may have been deleted.
+            .onAppear { Task { await load() } }
     }
 
     @ViewBuilder

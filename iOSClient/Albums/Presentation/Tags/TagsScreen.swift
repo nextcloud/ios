@@ -16,7 +16,8 @@ struct TagsScreen: View {
 
     var body: some View {
         content
-            .task { await load() }
+            // On every appearance, not once: back from the photos of a tag, some may have been deleted.
+            .onAppear { Task { await load() } }
     }
 
     @ViewBuilder
