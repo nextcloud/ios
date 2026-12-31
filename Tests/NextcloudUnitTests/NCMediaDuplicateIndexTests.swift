@@ -10,11 +10,11 @@ import Testing
 /// them. The feature prints come from Vision, which needs real pictures.
 @Suite("Media duplicate index")
 struct NCMediaDuplicateIndexTests {
-    private func photo(_ ocId: String, seconds: TimeInterval) -> NCMediaDuplicateIndex.Photo {
-        NCMediaDuplicateIndex.Photo(ocId: ocId, etag: "1", date: Date(timeIntervalSince1970: seconds), previewPath: "/nonexistent/\(ocId).jpg")
+    private func photo(_ ocId: String, seconds: TimeInterval, size: Int64 = 0) -> NCMediaDuplicateIndex.Photo {
+        NCMediaDuplicateIndex.Photo(ocId: ocId, etag: "1", date: Date(timeIntervalSince1970: seconds), size: size, previewPath: "/nonexistent/\(ocId).jpg")
     }
 
-    @Test("Only photos taken in the same second are compared")
+    @Test("Photos taken in the same second are compared")
     func candidatesShareTheSecond() {
         let candidates = NCMediaDuplicateIndex.candidates([
             photo("a", seconds: 100.2),
@@ -25,6 +25,20 @@ struct NCMediaDuplicateIndexTests {
         ])
         // The newest moment first.
         #expect(candidates.map { $0.map(\.ocId) } == [["e", "f"], ["a", "b"]])
+    }
+
+    @Test("Photos whose files have the same size are compared, whatever their date")
+    func candidatesShareTheSize() {
+        let candidates = NCMediaDuplicateIndex.candidates([
+            photo("a", seconds: 100, size: 221),
+            photo("b", seconds: 9000, size: 221),
+            photo("c", seconds: 9000, size: 300),
+            photo("d", seconds: 200, size: 0),
+            photo("e", seconds: 300, size: 0),
+            photo("f", seconds: 400, size: 77)
+        ])
+        // "c" shares its second with "b", which shares its size with "a"; an unknown size joins nothing.
+        #expect(candidates.map { $0.map(\.ocId) } == [["a", "b", "c"]])
     }
 
     @Test("Photos that look the same are grouped, the others are left out")

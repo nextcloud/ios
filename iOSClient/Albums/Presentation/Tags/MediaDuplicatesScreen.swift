@@ -5,7 +5,7 @@
 import SwiftUI
 import NextcloudKit
 
-/// The photos of the account that look the same and were taken at the same moment,
+/// The photos of the account that look the same and were taken at the same moment or have files of the same size,
 /// one row per picture. Found on the device; only the photos whose preview is already saved
 /// are compared. A row opens its copies, where each can be looked at and deleted; swiping it shows "Merge", which keeps
 /// the best copy of a picture and deletes the others, as the Duplicates album of Photos does.
@@ -301,7 +301,7 @@ struct MediaDuplicatesScreen: View {
         // Built by hand: the file system helper would create a folder for every photo.
         let storage = NCUtilityFileSystem().getDocumentStorage(userId: first.userId, urlBase: first.urlBase)
         let photos = metadatas.map {
-            NCMediaDuplicateIndex.Photo(ocId: $0.ocId, etag: $0.etag, date: $0.datePhotosOriginal as Date,
+            NCMediaDuplicateIndex.Photo(ocId: $0.ocId, etag: $0.etag, date: $0.datePhotosOriginal as Date, size: $0.size,
                                         previewPath: "\(storage)/\($0.ocId)/\($0.etag)\(NCGlobal.shared.previewExt512)")
         }
         let read = Date()

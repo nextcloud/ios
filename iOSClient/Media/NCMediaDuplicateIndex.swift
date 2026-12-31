@@ -11,7 +11,10 @@ import Vision
 ///
 /// Comparing every photo with every other would take too long, so only the photos
 /// taken in the same second are compared: a file uploaded twice keeps its capture date, whatever
-/// its name and format. Vision then tells whether their pictures are the same.
+/// its name and format. Photos whose files have the same size are compared too, whatever their
+/// date: a picture without a capture date in it, such as a screenshot, gets the date its file
+/// has on the server, and that differs between two uploads of the same file.
+/// Vision then tells whether their pictures are the same.
 ///
 /// The result is a suggestion, not a certainty: two shots of a burst are taken in the same second
 /// and look almost the same. Nothing is deleted here.
@@ -24,11 +27,13 @@ import Vision
 actor NCMediaDuplicateIndex {
     static let shared = NCMediaDuplicateIndex()
 
-    /// A photo to compare: when it was taken and where its saved preview is, if there is one.
+    /// A photo to compare: when it was taken, how many bytes its file has (0 when unknown)
+    /// and where its saved preview is, if there is one.
     struct Photo: Sendable {
         let ocId: String
         let etag: String
         let date: Date
+        let size: Int64
         let previewPath: String
     }
 
@@ -52,13 +57,13 @@ actor NCMediaDuplicateIndex {
     /// What the last `update` did, in numbers and seconds, for the log.
     private(set) var lastUpdate = ""
 
-    /// Analyzes the photos taken in the same second as another one, then returns the ids of the
+    /// Analyzes the photos that share their second or their size with another one, then returns the ids of the
     /// photos that look the same, one array per picture. `progress` gets how many of the photos
     /// to analyze are done.
     func update(photos: [Photo], account: String, progress: @Sendable (_ done: Int, _ total: Int) -> Void) -> [[String]] {
         let known = entries[account] ?? load(account: account)
         let candidates = Self.candidates(photos)
-        // Only the photos that still have one taken in the same second are kept.
+        // Only the photos that still have another one to be compared with are kept.
         let ids = Set(candidates.joined().map(\.ocId))
         var accountEntries = known.filter { ids.contains($0.key) }
 
@@ -93,7 +98,7 @@ actor NCMediaDuplicateIndex {
         }
 
         let analysis = Date().timeIntervalSince(start)
-        // The moment with the most photos, for the log: photos without a capture date end up in one.
+        // The largest set of photos to compare, for the log: photos without a capture date end up in one.
         let crowded = candidates.max { $0.count < $1.count }
         var crowdedPictures = 0
         var result: [[String]] = []
@@ -103,8 +108,8 @@ actor NCMediaDuplicateIndex {
             let comparison: TimeInterval = Date().timeIntervalSince(start) - analysis
             let parts: [String] = [
                 "photos \(photos.count)",
-                "same second \(ids.count)",
-                "most in one second \(crowded?.count ?? 0) (\(crowdedDate), pictures \(crowdedPictures))",
+                "to compare \(ids.count)",
+                "most together \(crowded?.count ?? 0) (\(crowdedDate), pictures \(crowdedPictures))",
                 "known \(known.count)",
                 "to analyze \(pending.count)",
                 "tried \(tried)",
@@ -139,15 +144,44 @@ actor NCMediaDuplicateIndex {
         return (try? PropertyListDecoder().decode([[String]].self, from: data)) ?? []
     }
 
-    /// The photos taken in the same second, where there is more than one, the newest moment first.
+    /// The photos to compare with each other, the set with the newest photo first: those taken in
+    /// the same second and those whose files have the same size. The two are joined, so a photo
+    /// is in one set only: three photos end up together when the first shares its second with the
+    /// next and that one its size with the last.
     static func candidates(_ photos: [Photo]) -> [[Photo]] {
-        Dictionary(grouping: photos) { Int($0.date.timeIntervalSince1970.rounded(.down)) }
-            .filter { $0.value.count > 1 }
-            .sorted { $0.key > $1.key }
-            .map { $0.value.sorted { $0.ocId < $1.ocId } }
+        // Each photo points to another one of its set, the first of a set to itself.
+        var parent = Array(photos.indices)
+        func root(_ index: Int) -> Int {
+            var index = index
+            while parent[index] != index {
+                parent[index] = parent[parent[index]]
+                index = parent[index]
+            }
+            return index
+        }
+        var bySecond: [Int: Int] = [:]
+        var bySize: [Int64: Int] = [:]
+        for (index, photo) in photos.enumerated() {
+            let second = Int(photo.date.timeIntervalSince1970.rounded(.down))
+            if let other = bySecond[second] {
+                parent[root(index)] = root(other)
+            } else {
+                bySecond[second] = index
+            }
+            guard photo.size > 0 else { continue }
+            if let other = bySize[photo.size] {
+                parent[root(index)] = root(other)
+            } else {
+                bySize[photo.size] = index
+            }
+        }
+        return Dictionary(grouping: photos.indices) { root($0) }.values
+            .filter { $0.count > 1 }
+            .map { $0.map { photos[$0] }.sorted { $0.ocId < $1.ocId } }
+            .sorted { ($0.map(\.date).max() ?? .distantPast, $0[0].ocId) > ($1.map(\.date).max() ?? .distantPast, $1[0].ocId) }
     }
 
-    /// Splits photos taken in the same second into those that look the same. A photo belongs to a
+    /// Splits photos that are compared with each other into those that look the same. A photo belongs to a
     /// group when it is close enough to any photo of it; a photo close to none is left out, and so
     /// is one without a feature print.
     static func groups(_ ocIds: [String], prints: [String: [Float]], maximumDistance: Float = maximumDistance) -> [[String]] {
