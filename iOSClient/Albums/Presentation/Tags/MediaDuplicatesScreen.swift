@@ -146,11 +146,10 @@ struct MediaDuplicatesScreen: View {
                     selectionBar
                 }
             }
-            // The photos are being compared again behind the pictures already known, as in "Objects and scenes".
-            .mediaAnalyzingBar(isShown: isLoading,
-                               text: total > 0 && done < total
-                                   ? "\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)"
-                                   : NSLocalizedString("_media_labels_analyzing_", comment: ""),
+            // New photos are being analyzed behind the pictures already known, as in "Objects and scenes":
+            // told only while there are photos to analyze, not for the reading and comparing of every time.
+            .mediaAnalyzingBar(isShown: isLoading && total > 0 && done < total,
+                               text: "\(NSLocalizedString("_media_labels_analyzing_", comment: "")) \(done) / \(total)",
                                windowWidth: windowWidth)
         }
     }
