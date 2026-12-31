@@ -82,11 +82,17 @@ struct TransfersView: View {
 
                     Spacer()
 
-                    ContentUnavailableView(
-                        emptyFilterTitle,
-                        systemImage: emptyFilterSymbol,
-                        description: Text(emptyFilterDescription)
-                    )
+                    ContentUnavailableView {
+                        Label {
+                            Text(emptyFilterTitle)
+                        } icon: {
+                            // In the colour of the account's theme, as the other empty screens: by default the symbol is gray.
+                            Image(systemName: emptyFilterSymbol)
+                                .foregroundStyle(Color(NCBrandColor.shared.getElement(account: model.session.account)))
+                        }
+                    } description: {
+                        Text(emptyFilterDescription)
+                    }
 
                     Spacer()
                 }
