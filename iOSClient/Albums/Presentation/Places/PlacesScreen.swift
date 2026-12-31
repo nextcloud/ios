@@ -13,8 +13,9 @@ struct PlacesScreen: View {
     @State private var places: [Album] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
-    /// Counts the files the server has deleted while the screen is open; each one has it read again.
-    @State private var deletions = 0
+    /// Gathers the deletions the server confirms while the screen is open, as Media and Files do:
+    /// the list is read again after a moment, or at once when a whole pass of the queue is done.
+    @State private var reloadDebouncer = NCDebouncer(maxEventCount: NCBrandOptions.shared.numMaximumProcess * 4)
     @State private var transferDelegate: NCMediaViewerTransferDelegate?
 
     var body: some View {
@@ -24,11 +25,10 @@ struct PlacesScreen: View {
             // A deletion is queued: when the screen reappears the server may not have done it yet.
             .task {
                 // The dispatcher keeps its delegates weakly: the screen holds this one for as long as it is shown.
-                let delegate = NCMediaViewerTransferDelegate(onDeletedOcId: { _ in deletions += 1 }, onReloadDataSource: { })
+                let delegate = NCMediaViewerTransferDelegate(onDeletedOcId: { _ in Task { await reloadDebouncer.call { await load() } } }, onReloadDataSource: { })
                 transferDelegate = delegate
                 await NCNetworking.shared.transferDispatcher.addDelegate(delegate)
             }
-            .onChange(of: deletions) { Task { await load() } }
     }
 
     @ViewBuilder
