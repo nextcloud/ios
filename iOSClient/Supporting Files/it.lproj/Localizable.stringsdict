@@ -182,6 +182,22 @@
 			<string>%ld file</string>
 		</dict>
 	</dict>
+	<key>_autoupload_assets_left_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@assets@</string>
+		<key>assets</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d photo or video left</string>
+			<key>other</key>
+			<string>%d photos and videos left</string>
+		</dict>
+	</dict>
 	<key>_media_duplicates_copies_</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -198,24 +214,6 @@
 			<string>%d foto</string>
 			<key>other</key>
 			<string>%d foto</string>
-		</dict>
-	</dict>
-	<key>_autoupload_assets_left_</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@assets@</string>
-		<key>assets</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d foto o video rimanente</string>
-			<key>many</key>
-			<string>%d foto e video rimanenti</string>
-			<key>other</key>
-			<string>%d foto e video rimanenti</string>
 		</dict>
 	</dict>
 </dict>
