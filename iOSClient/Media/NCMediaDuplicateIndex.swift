@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Marino Faggiana
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Accelerate
 import Foundation
 import Vision
 
@@ -48,7 +49,7 @@ actor NCMediaDuplicateIndex {
 
     private var entries: [String: [String: Entry]] = [:]
 
-    /// What the last `update` did, in numbers, for the log.
+    /// What the last `update` did, in numbers and seconds, for the log.
     private(set) var lastUpdate = ""
 
     /// Analyzes the photos taken in the same second as another one, then returns the ids of the
@@ -95,9 +96,10 @@ actor NCMediaDuplicateIndex {
         var result: [[String]] = []
         defer {
             saveGroups(result, account: account)
-            lastUpdate = "photos \(photos.count), same second \(ids.count), known \(known.count), to analyze \(pending.count), "
-                + "tried \(tried), analyzed \(analyzed), failed \(tried - analyzed), analysis \(String(format: "%.1f", analysis)) s, "
-                + "comparison \(String(format: "%.1f", Date().timeIntervalSince(start) - analysis)) s, pictures \(result.count)"
+            lastUpdate = "photos \(photos.count), same second \(ids.count), most in one second \(candidates.map(\.count).max() ?? 0), "
+                + "known \(known.count), to analyze \(pending.count), tried \(tried), analyzed \(analyzed), failed \(tried - analyzed), "
+                + "analysis \(String(format: "%.1f", analysis)) s, comparison \(String(format: "%.1f", Date().timeIntervalSince(start) - analysis)) s, "
+                + "pictures \(result.count)"
         }
         for candidate in candidates {
             // A changed photo that could not be analyzed again is left out: its print is of the old picture.
@@ -155,12 +157,9 @@ actor NCMediaDuplicateIndex {
     /// Prints of different lengths come from different Vision revisions and cannot be compared.
     static func distance(_ lhs: [Float], _ rhs: [Float]) -> Float {
         guard lhs.count == rhs.count, !lhs.isEmpty else { return .greatestFiniteMagnitude }
-        var sum: Float = 0
-        for index in lhs.indices {
-            let difference = lhs[index] - rhs[index]
-            sum += difference * difference
-        }
-        return sum.squareRoot()
+        // With Accelerate: photos without a capture date share one moment by the hundreds, and each
+        // is compared with all the others.
+        return vDSP.distanceSquared(lhs, rhs).squareRoot()
     }
 
     /// The feature print Vision makes of an image; nil when the image could not be analyzed,
@@ -206,7 +205,7 @@ actor NCMediaDuplicateIndex {
 
     // MARK: - File
 
-    func fileURL(account: String) -> URL {
+    private func fileURL(account: String) -> URL {
         let name = account.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? String($0) : "-" }.joined()
         return URL(fileURLWithPath: NCUtilityFileSystem().directoryUserData).appendingPathComponent("mediaDuplicates-\(name).plist")
     }

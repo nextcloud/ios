@@ -232,6 +232,10 @@ struct MediaDuplicatesScreen: View {
         return (first.metadata.datePhotosOriginal as Date).formatted(date: .abbreviated, time: .standard)
     }
 
+    /// A merged copy stays in the database until the server has deleted it: it is no longer a
+    /// duplicate to show, and merging it again would be refused as a file that is busy.
+    private var waitDelete: Int { NCGlobal.shared.metadataStatusWaitDelete }
+
     private func load() async {
         guard isActive else { return }
         let start = Date()
@@ -245,7 +249,7 @@ struct MediaDuplicatesScreen: View {
             let saved = await NCMediaDuplicateIndex.shared.saved(account: account)
             let ocIds = Array(saved.joined())
             if !ocIds.isEmpty {
-                let known = await NCManageDatabase.shared.getMetadatasAsync(predicate: NSPredicate(format: "account == %@ AND ocId IN %@", account, ocIds))
+                let known = await NCManageDatabase.shared.getMetadatasAsync(predicate: NSPredicate(format: "account == %@ AND ocId IN %@ AND status != %d", account, ocIds, waitDelete))
                 show(saved, metadatas: known)
             }
         }
@@ -254,7 +258,7 @@ struct MediaDuplicatesScreen: View {
         let shown = Date()
         let metadatas = await NCManageDatabase.shared.getMetadatasAsync(
             // Images only, so the movie of a Live Photo is never compared with its own image.
-            predicate: NSPredicate(format: "account == %@ AND classFile == %@ AND hasPreview == true", account, NKTypeClassFile.image.rawValue)
+            predicate: NSPredicate(format: "account == %@ AND classFile == %@ AND hasPreview == true AND status != %d", account, NKTypeClassFile.image.rawValue, waitDelete)
         )
         guard let first = metadatas.first, !Task.isCancelled else { return }
         // Built by hand: the file system helper would create a folder for every photo.
@@ -319,7 +323,7 @@ struct MediaDuplicatesScreen: View {
         let ids = Set(merged.map(Self.id))
         groups.removeAll { ids.contains(Self.id($0)) }
         selection = []
-        if groups.isEmpty { editMode = .inactive }
+        editMode = .inactive
     }
 
     /// Leaves out the copies that are no longer in the database, and the pictures left with one copy.
@@ -327,7 +331,7 @@ struct MediaDuplicatesScreen: View {
         let ocIds = groups.joined().map(\.metadata.ocId)
         guard !ocIds.isEmpty else { return }
         let existing = Set(await NCManageDatabase.shared.getMetadatasAsync(
-            predicate: NSPredicate(format: "account == %@ AND ocId IN %@", account, ocIds)
+            predicate: NSPredicate(format: "account == %@ AND ocId IN %@ AND status != %d", account, ocIds, waitDelete)
         ).map(\.ocId))
         guard existing.count != ocIds.count else { return }
         groups = groups.map { $0.filter { existing.contains($0.metadata.ocId) } }.filter { $0.count > 1 }
