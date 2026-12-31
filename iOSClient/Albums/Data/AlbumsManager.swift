@@ -29,6 +29,8 @@ final class AlbumsManager: @unchecked Sendable {
     @MainActor private var listedAlbums: [String: NKPhotoAlbum] = [:]
     /// The last listing of each folder of the Folders view, shown at once when it opens again.
     @MainActor private var photoFolders: [String: (folders: [NKPhotoFolderItem], photos: [AlbumPhoto])] = [:]
+    /// By account, the tags, places and folders emptied on this device while the deletions wait in the queue.
+    @MainActor private var emptied: [String: Set<String>] = [:]
 
     private init() {
         // Others may add photos while the app sits in the background: read albums again after it.
@@ -364,8 +366,35 @@ final class AlbumsManager: @unchecked Sendable {
 
     /// The photo the server picks as a tag's cover, from the cache or else from the server.
     func tagCover(_ tag: NKTag, account: String) async -> tableMetadata? {
-        guard let fileId = tag.referenceFileId else { return nil }
-        return await cachedMetadata(fileId: fileId, account: account)
+        guard let fileId = tag.referenceFileId,
+              let metadata = await cachedMetadata(fileId: fileId, account: account),
+              // A photo deleted here is no cover, also while the server still names it.
+              metadata.status != NCGlobal.shared.metadataStatusWaitDelete else { return nil }
+        return metadata
+    }
+
+    // MARK: - Emptied on this device
+
+    /// Remembers that the last photo of a tag, a place or a folder was deleted here. A deletion is queued,
+    /// so that it also works offline: until it is done, the server still lists what was emptied.
+    @MainActor
+    func markEmptied(_ key: String, account: String) {
+        emptied[account, default: []].insert(key)
+    }
+
+    /// What the lists leave out although the server names it. Forgotten once no deletion of the account
+    /// waits in the queue, when the server's answer is right again.
+    @MainActor
+    func emptiedKeys(account: String) async -> Set<String> {
+        guard let keys = emptied[account], !keys.isEmpty else { return [] }
+        let queued = await NCManageDatabase.shared.getMetadatasAsync(
+            predicate: NSPredicate(format: "account == %@ AND status == %d", account, NCGlobal.shared.metadataStatusWaitDelete)
+        )
+        guard !queued.isEmpty else {
+            emptied[account] = nil
+            return []
+        }
+        return keys
     }
 
     // MARK: - Folders

@@ -213,13 +213,6 @@ class NCMediaNavigationController: NCMainNavigationController {
         let screen = PhotoFolderScreen(controller: controller, path: path, shared: shared, title: title) { [weak self, weak controller] folder in
             guard let self, let controller, controller.account == account else { return }
             self.showFolder(path: folder.path, shared: shared, title: folder.name)
-        } onUseAsMediaFolder: { [weak self, weak controller] folder in
-            guard let self, let controller, controller.account == account,
-                  let media = self.viewControllers.first as? NCMedia else { return }
-            Task {
-                await media.setMediaPath(folder.path, account: account)
-                self.popToRootViewController(animated: true)
-            }
         }
         pushViewController(hostingController(screen, title: title, account: account), animated: true)
     }

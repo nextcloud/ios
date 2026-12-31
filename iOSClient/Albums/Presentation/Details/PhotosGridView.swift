@@ -38,6 +38,8 @@ struct PhotosGridView: View {
     /// Called when the last photo was deleted, as in an album, which stays open to get new photos.
     /// nil closes the screen instead: a label, a tag or a place without photos no longer exists.
     private let onEmptied: (() -> Void)?
+    /// Names what the grid shows to the list it was opened from, which leaves it out once it is emptied.
+    private let emptiedKey: String?
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -47,6 +49,7 @@ struct PhotosGridView: View {
         onRemovePhoto: ((AlbumPhoto) -> Void)?,
         showsMapInViewer: Bool = false,
         onEmptied: (() -> Void)? = nil,
+        emptiedKey: String? = nil,
         header: AnyView? = nil
     ) {
         self.controller = controller
@@ -55,6 +58,7 @@ struct PhotosGridView: View {
         self.onRemovePhoto = onRemovePhoto
         self.showsMapInViewer = showsMapInViewer
         self.onEmptied = onEmptied
+        self.emptiedKey = emptiedKey
         self.dateSort = NCMediaNetwork.DateSort.chosen(account: controller.account)
         self.header = header
     }
@@ -174,6 +178,9 @@ struct PhotosGridView: View {
         .onChange(of: deletedOcIds) {
             // A folder left with subfolders alone still has something to show.
             guard sortedPhotos.isEmpty, header == nil else { return }
+            if let emptiedKey {
+                AlbumsManager.shared.markEmptied(emptiedKey, account: controller.account)
+            }
             if let onEmptied {
                 onEmptied()
             } else {

@@ -31,6 +31,15 @@ struct PhotoFolderGridItemView: View {
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.width)
                         .clipped()
+                        // The cover is a photo of the folder: the symbol tells the tile from a photo.
+                        .overlay(alignment: .bottomLeading) {
+                            Image(systemName: "folder.fill")
+                                .font(.system(size: 18))
+                                .foregroundStyle(.white)
+                                .shadow(color: .black.opacity(0.5), radius: 2)
+                                .padding(8)
+                                .accessibilityHidden(true)
+                        }
                 } else {
                     Rectangle()
                         .fill(Color.gray.opacity(0.15))

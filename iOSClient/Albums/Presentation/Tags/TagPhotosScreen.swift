@@ -51,7 +51,7 @@ struct TagPhotosScreen: View {
                 .refreshable { await load() }
             }
         } else {
-            PhotosGridView(controller: controller, photos: photos, albumTitle: tag.name, onRemovePhoto: nil)
+            PhotosGridView(controller: controller, photos: photos, albumTitle: tag.name, onRemovePhoto: nil, emptiedKey: "tag-\(tag.id)")
                 .refreshable { await load() }
         }
     }

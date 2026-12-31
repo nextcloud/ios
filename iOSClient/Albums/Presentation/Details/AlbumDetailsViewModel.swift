@@ -19,6 +19,8 @@ class AlbumDetailsViewModel: ObservableObject {
     var isShared: Bool { album.isShared }
     /// Places are filled by the server from the photos' location: they cannot be edited.
     var isPlace: Bool { album.collection == .places }
+    /// Names a place to the list of places, which leaves it out once its last photo is deleted.
+    var emptiedKey: String? { isPlace ? "place-\(album.id)" : nil }
     @Published private(set) var photos: [AlbumPhoto] = []
     @Published private(set) var isLoading: Bool = false
     private var loadGeneration = 0

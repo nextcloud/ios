@@ -35,7 +35,11 @@ struct TagGridItemView: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .task(id: tag.referenceFileId) {
-            guard let metadata = await AlbumsManager.shared.tagCover(tag, account: account), metadata.hasPreview else { return }
+            guard let metadata = await AlbumsManager.shared.tagCover(tag, account: account), metadata.hasPreview else {
+                // Not the cover of before, which may be a photo that was deleted.
+                image = nil
+                return
+            }
             image = await PhotoGridItemView.loadPreview(for: AlbumPhoto(metadata: metadata), account: account)
         }
     }
