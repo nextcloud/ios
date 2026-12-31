@@ -173,25 +173,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d copy</string>
+			<string>%d photo</string>
 			<key>other</key>
-			<string>%d copies</string>
-		</dict>
-	</dict>
-	<key>_media_duplicates_delete_copies_</key>
-	<dict>
-		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@copies@</string>
-		<key>copies</key>
-		<dict>
-			<key>NSStringFormatSpecTypeKey</key>
-			<string>NSStringPluralRuleType</string>
-			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>Delete %d copy</string>
-			<key>other</key>
-			<string>Delete %d copies</string>
+			<string>%d photos</string>
 		</dict>
 	</dict>
 	<key>_autoupload_assets_left_</key>

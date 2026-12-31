@@ -44,12 +44,11 @@ struct MediaDuplicatesScreen: View {
             .onAppear { Task { await removeDeleted() } }
             // An alert, not a confirmation dialog: on a wide window that one is a popover, which has
             // nothing to point at when the selection is merged and no way to say "Cancel".
-            .alert(NSLocalizedString("_media_duplicates_merge_", comment: ""),
+            .alert(NSLocalizedString("_media_duplicates_merge_title_", comment: ""),
                    isPresented: Binding(get: { groupsToMerge != nil }, set: { if !$0 { groupsToMerge = nil } }),
                    presenting: groupsToMerge) { groups in
-                // Every copy but the one kept of each picture.
-                let copies = groups.reduce(0) { $0 + $1.count - 1 }
-                Button(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_delete_copies_", comment: ""), copies), role: .destructive) {
+                // Not "Delete", which reads as losing the photo: what stays and what goes is in the message.
+                Button(NSLocalizedString("_media_duplicates_merge_", comment: "")) {
                     Task { await merge(groups) }
                 }
                 Button(NSLocalizedString("_cancel_", comment: ""), role: .cancel) { }
@@ -140,8 +139,7 @@ struct MediaDuplicatesScreen: View {
                         // How many pictures were found and how many of them can be merged without a look.
                         Text(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_counters_", comment: ""),
                                                               groups.count,
-                                                              groups.filter(Self.isIdentical).count,
-                                                              groups.reduce(0) { $0 + $1.count - 1 }))
+                                                              groups.filter(Self.isIdentical).count))
                             .fontWeight(.semibold)
                             .monospacedDigit()
                         Text(NSLocalizedString("_media_duplicates_footer_", comment: ""))
@@ -249,17 +247,13 @@ struct MediaDuplicatesScreen: View {
         }
     }
 
-    /// How many copies there are, and whether they are the same file or files that only look the same:
-    /// "4 copies · identical" can be merged unseen, "4 copies · 2 different" may be two shots of a burst.
+    /// How many photos there are, and whether they are the same file or files that only look the same:
+    /// "4 photos · identical" can be merged unseen, "4 photos · similar" may be two shots of a burst.
     private func subtitle(_ group: [AlbumPhoto]) -> String {
-        let copies = String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_copies_", comment: ""), group.count)
-        if Self.isIdentical(group) {
-            return copies + " · " + NSLocalizedString("_media_duplicates_identical_", comment: "")
-        }
+        let photos = String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_copies_", comment: ""), group.count)
         // Told apart by their size in bytes; a size that is not known says nothing.
-        let sizes = Set(group.map(\.metadata.size))
-        guard sizes.count > 1, !sizes.contains(0) else { return copies }
-        return copies + " · " + String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_different_", comment: ""), sizes.count)
+        guard !group.contains(where: { $0.metadata.size == 0 }) else { return photos }
+        return photos + " · " + NSLocalizedString(Self.isIdentical(group) ? "_media_duplicates_identical_" : "_media_duplicates_similar_", comment: "")
     }
 
     /// When the picture was taken, which is what its copies have in common. With the seconds:
