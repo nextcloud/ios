@@ -181,16 +181,17 @@ struct MediaDuplicatesScreen: View {
                     .cornerRadius(6)
             }
             VStack(alignment: .leading, spacing: 4) {
+                // The label colors by name: inside a button, `.primary` is the tint.
                 Text(title(group))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color(.label))
                 Text(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_copies_", comment: ""), group.count))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(.secondaryLabel))
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color(.tertiaryLabel))
         }
     }
 
