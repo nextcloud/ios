@@ -42,6 +42,11 @@ actor NCNetworkingProcess {
     // Delay during pending transfers before post-upload processing.
     private let postUploadProcessingInterval: TimeInterval = 2 * 60
 
+    /// How many files are deleted on the server at the same time. Half of the connections the app
+    /// keeps to a server, so browsing and previews go on meanwhile; more at once on one folder
+    /// makes a server answer "locked".
+    private let maxConcurrentDeletes = 4
+
     private var timer: DispatchSourceTimer?
     private let timerQueue = DispatchQueue(label: "com.nextcloud.timerProcess", qos: .utility)
     private var lastUsedInterval: TimeInterval = 3.5
@@ -817,9 +822,31 @@ actor NCNetworkingProcess {
         // DELETE
         //
         results = metadatas.filter { $0.status == global.metadataStatusWaitDelete }.sorted { $0.serverUrl < $1.serverUrl }
-        for metadata in results {
+        // Folders first and one at a time, a parent before what it contains: the server then answers
+        // "not found" for the rest, which counts as deleted.
+        for metadata in results where metadata.directory {
             let error = await networking.deleteFileOrFolder(metadata: metadata)
             guard error == .success, timer != nil else {
+                return .cancelled
+            }
+        }
+        // Files a few at a time: one after the other, hundreds of them take minutes.
+        let files = results.filter { !$0.directory }
+        let network = self.networking
+        for start in stride(from: 0, to: files.count, by: maxConcurrentDeletes) {
+            let batch = files[start..<min(start + maxConcurrentDeletes, files.count)]
+            let failed = await withTaskGroup(of: NKError.self) { group in
+                for metadata in batch {
+                    group.addTask { await network.deleteFileOrFolder(metadata: metadata) }
+                }
+                var failed = false
+                for await error in group where error != .success {
+                    failed = true
+                }
+                return failed
+            }
+            // A file that failed is shown again; the others wait for the next pass, as before.
+            guard !failed, timer != nil else {
                 return .cancelled
             }
         }

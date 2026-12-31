@@ -503,6 +503,8 @@ class NCMediaNavigationController: NCMainNavigationController {
         })
 
         let hostingController = UIHostingController(rootView: albumListView)
+        // The sheet has no tint of its own: without this its symbols are in the system colour.
+        hostingController.view.tintColor = NCBrandColor.shared.getElement(account: controller.account)
         if let sheet = hostingController.sheetPresentationController {
             sheet.detents = [.large()]
             sheet.prefersGrabberVisible = true

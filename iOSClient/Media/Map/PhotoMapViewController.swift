@@ -188,6 +188,8 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         }
         var configuration = UIContentUnavailableConfiguration.empty()
         configuration.image = UIImage(systemName: "map")
+        // In the colour of the account's theme, as the other empty screens: by default the symbol is gray.
+        configuration.imageProperties.tintColor = NCBrandColor.shared.getElement(account: controller?.account)
         configuration.text = NSLocalizedString("_photo_map_empty_", comment: "")
         configuration.secondaryText = NSLocalizedString("_photo_map_empty_desc_", comment: "")
         var background = UIBackgroundConfiguration.clear()

@@ -36,7 +36,7 @@ final class TransfersViewModel: ObservableObject, NCMetadataDownloadTransfersSuc
     private let transfersLimit = 100
 
     // Dependencies
-    private let session: NCSession.Session
+    let session: NCSession.Session
     private let database = NCManageDatabase.shared
     private let networking = NCNetworking.shared
     private let utilityFileSystem = NCUtilityFileSystem()

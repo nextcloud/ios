@@ -42,10 +42,13 @@ extension NCMedia: NCTransferDelegate {
     }
 
     func transferReloadDataSource(serverUrl: String?, requestData: Bool, status: Int?) {
+        // Photos queued for deletion leave the query at once, whatever the server does later:
+        // they are taken out now, without waiting for the debouncer.
+        let immediate = status == global.metadataStatusWaitDelete
         Task {
-            await self.debouncerLoadDataSource.call {
+            await self.debouncerLoadDataSource.call({
                 await self.loadDataSource()
-            }
+            }, immediate: immediate)
         }
     }
 
@@ -63,6 +66,10 @@ extension NCMedia: NCTransferDelegate {
             networkingStatus == global.networkingStatusRename ||
             networkingStatus == global.networkingStatusCopyMove ||
             networkingStatus == global.networkingStatusFavorite {
+            // A deleted photo was taken out when it was queued; only one the server refused comes back.
+            if networkingStatus == global.networkingStatusDelete, error == .success {
+                return
+            }
             Task {
                 await self.debouncerLoadDataSource.call {
                     await self.loadDataSource()
