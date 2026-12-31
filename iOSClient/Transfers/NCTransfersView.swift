@@ -223,7 +223,8 @@ struct EmptyTransfersView: View {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: flash ? "checkmark.circle" : "arrow.left.arrow.right.circle")
                     .font(.icon(48))
-                    .foregroundStyle(flash ? .green : .secondary)
+                    // In the colour of the account's theme, as the other empty screens.
+                    .foregroundStyle(flash ? Color.green : Color(NCBrandColor.shared.getElement(account: model.session.account)))
                     .symbolEffect(.bounce, value: flash)
             }
 
