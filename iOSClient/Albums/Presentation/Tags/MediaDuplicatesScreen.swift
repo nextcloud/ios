@@ -38,15 +38,19 @@ struct MediaDuplicatesScreen: View {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in isActive = true }
             // Back from a group: the copies deleted there are gone.
             .onAppear { Task { await removeDeleted() } }
-            .confirmationDialog(NSLocalizedString("_media_duplicates_merge_message_", comment: ""),
-                                isPresented: Binding(get: { groupsToMerge != nil }, set: { if !$0 { groupsToMerge = nil } }),
-                                titleVisibility: .visible,
-                                presenting: groupsToMerge) { groups in
+            // An alert, not a confirmation dialog: on a wide window that one is a popover, which has
+            // nothing to point at when the selection is merged and no way to say "Cancel".
+            .alert(NSLocalizedString("_media_duplicates_merge_", comment: ""),
+                   isPresented: Binding(get: { groupsToMerge != nil }, set: { if !$0 { groupsToMerge = nil } }),
+                   presenting: groupsToMerge) { groups in
                 // Every copy but the one kept of each picture.
                 let copies = groups.reduce(0) { $0 + $1.count - 1 }
                 Button(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_delete_copies_", comment: ""), copies), role: .destructive) {
                     Task { await merge(groups) }
                 }
+                Button(NSLocalizedString("_cancel_", comment: ""), role: .cancel) { }
+            } message: { _ in
+                Text(NSLocalizedString("_media_duplicates_merge_message_", comment: ""))
             }
             .toolbar {
                 if !groups.isEmpty {
