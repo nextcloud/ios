@@ -228,7 +228,7 @@ struct MediaDuplicatesScreen: View {
                 // The label colors by name: inside a button, `.primary` is the tint.
                 Text(title(group))
                     .foregroundStyle(Color(.label))
-                Text(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_copies_", comment: ""), group.count))
+                Text(subtitle(group))
                     .font(.footnote)
                     .foregroundStyle(Color(.secondaryLabel))
             }
@@ -237,6 +237,19 @@ struct MediaDuplicatesScreen: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color(.tertiaryLabel))
         }
+    }
+
+    /// How many copies there are, and whether they are the same file or files that only look the same:
+    /// "4 copies · identical" can be merged unseen, "4 copies · 2 different" may be two shots of a burst.
+    private func subtitle(_ group: [AlbumPhoto]) -> String {
+        let copies = String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_copies_", comment: ""), group.count)
+        if Self.isIdentical(group) {
+            return copies + " · " + NSLocalizedString("_media_duplicates_identical_", comment: "")
+        }
+        // Told apart by their size in bytes; a size that is not known says nothing.
+        let sizes = Set(group.map(\.metadata.size))
+        guard sizes.count > 1, !sizes.contains(0) else { return copies }
+        return copies + " · " + String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_different_", comment: ""), sizes.count)
     }
 
     /// When the picture was taken, which is what its copies have in common. With the seconds:
@@ -288,6 +301,8 @@ struct MediaDuplicatesScreen: View {
                 self.total = total
             }
         }
+        // Kept on purpose, not a leftover: the numbers and the seconds of each pass tell at once why
+        // a library is slow to compare or why its photos are analyzed again.
         let summary = await NCMediaDuplicateIndex.shared.lastUpdate
         nkLog(debug: "Media duplicates: saved result \(String(format: "%.1f", shown.timeIntervalSince(start))) s, database \(String(format: "%.1f", read.timeIntervalSince(shown))) s, \(summary)\(Task.isCancelled ? ", stopped" : "")")
         guard !Task.isCancelled else { return }
