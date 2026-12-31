@@ -848,10 +848,12 @@
 "_media_duplicates_counters_"                       = "Photos with duplicates: %1$d, of which identical: %2$d";
 "_media_duplicates_identical_"                      = "identical";
 "_media_duplicates_similar_"                        = "similar";
-"_media_duplicates_select_identical_"               = "Select identical (%d)";
+"_media_duplicates_select_all_"                     = "All (%d)";
+"_media_duplicates_select_identical_"               = "Identical (%d)";
 "_media_duplicates_merge_"                          = "Merge";
 "_media_duplicates_merge_title_"                    = "Keep only the best photo?";
 "_media_duplicates_merge_message_"                  = "No photo is lost: of each one the best stays, a Live Photo before a still one, then the largest file. The others like it are moved to the deleted files.";
+"_media_duplicates_merge_message_similar_"          = "Of each photo the best stays, a Live Photo before a still one, then the largest file; the others are moved to the deleted files. Some of these photos are only similar: they can be different shots, and one of them alone stays.";
 "_shared_with_you_"            = "Shared with you";
 "_folders_"                                         = "Folders";
 "_photo_folder_empty_"                              = "No photos in here";

@@ -52,8 +52,9 @@ struct MediaDuplicatesScreen: View {
                     Task { await merge(groups) }
                 }
                 Button(NSLocalizedString("_cancel_", comment: ""), role: .cancel) { }
-            } message: { _ in
-                Text(NSLocalizedString("_media_duplicates_merge_message_", comment: ""))
+            } message: { groups in
+                // "No photo is lost" holds for copies of the same file only: similar photos can be two shots.
+                Text(NSLocalizedString(groups.allSatisfy(Self.isIdentical) ? "_media_duplicates_merge_message_" : "_media_duplicates_merge_message_similar_", comment: ""))
             }
             .toolbar {
                 if !groups.isEmpty {
@@ -160,22 +161,15 @@ struct MediaDuplicatesScreen: View {
         }
     }
 
-    /// What can be done with the selection. "Select identical" stands for "Select all": only the
-    /// pictures whose copies are the same file can be merged without looking at them.
+    /// What can be done with the selection: every picture, only those whose copies are the same file,
+    /// which can be merged without looking at them, and the merge itself.
     private var selectionBar: some View {
-        let identical = groups.filter(Self.isIdentical)
+        let all = Set(groups.map(Self.id))
+        let identical = Set(groups.filter(Self.isIdentical).map(Self.id))
         let selected = groups.filter { selection.contains(Self.id($0)) }
         return HStack(spacing: 10) {
-            // A second tap takes them out again, leaving the rows selected by hand.
-            let identicalIds = Set(identical.map(Self.id))
-            let areSelected = !identicalIds.isEmpty && identicalIds.isSubset(of: selection)
-            Button {
-                selection = areSelected ? selection.subtracting(identicalIds) : selection.union(identicalIds)
-            } label: {
-                tile(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_select_identical_", comment: ""), identical.count),
-                     systemImage: areSelected ? "checkmark.circle.fill" : "checkmark.circle")
-            }
-            .disabled(identical.isEmpty)
+            selectionTile("_media_duplicates_select_all_", ids: all)
+            selectionTile("_media_duplicates_select_identical_", ids: identical)
             Button {
                 groupsToMerge = selected
             } label: {
@@ -189,6 +183,18 @@ struct MediaDuplicatesScreen: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.bar)
+    }
+
+    /// Selects the pictures of a kind; a second tap takes them out again, leaving the others as they are.
+    private func selectionTile(_ key: String, ids: Set<String>) -> some View {
+        let areSelected = !ids.isEmpty && ids.isSubset(of: selection)
+        return Button {
+            selection = areSelected ? selection.subtracting(ids) : selection.union(ids)
+        } label: {
+            tile(String.localizedStringWithFormat(NSLocalizedString(key, comment: ""), ids.count),
+                 systemImage: areSelected ? "checkmark.circle.fill" : "checkmark.circle")
+        }
+        .disabled(ids.isEmpty)
     }
 
     /// A button as the tiles of the collections in Photos: a gray symbol and a name on a rounded plate.
