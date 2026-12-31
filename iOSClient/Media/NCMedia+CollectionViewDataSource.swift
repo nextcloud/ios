@@ -144,6 +144,15 @@ extension NCMedia: UICollectionViewDataSource {
         guard !isScrollingFast else {
             return
         }
+        // The collection view prepares cells before they are on screen. One prepared while the grid
+        // was flying by has only its thumbnail, and `loadVisiblePreviews` did not see it; one whose
+        // preview was read before it came on screen was not there to take it.
+        if let cell = cell as? NCMediaCell,
+           let compactMetadata = dataSource.getCompactMetadata(indexPath: indexPath),
+           cell.identifier == compactMetadata.ocId {
+            let ext = global.getSizeExtension(column: numberOfColumns, viewWidth: collectionView.bounds.width)
+            showPreview(in: cell, ocId: compactMetadata.ocId, etag: compactMetadata.etag, ext: ext, indexPath: indexPath)
+        }
         downloadPreviewIfNeeded(indexPath: indexPath)
     }
 
@@ -380,12 +389,23 @@ extension NCMedia: UICollectionViewDataSource {
                   cell.identifier == compactMetadata.ocId else {
                 continue
             }
-            if let image = imageCache.getImageCache(ocId: compactMetadata.ocId, etag: compactMetadata.etag, ext: ext) {
-                cell.image.image = image
-            } else {
-                loadPreview(ocId: compactMetadata.ocId, etag: compactMetadata.etag, ext: ext, indexPath: indexPath)
+            if !showPreview(in: cell, ocId: compactMetadata.ocId, etag: compactMetadata.etag, ext: ext, indexPath: indexPath) {
                 downloadPreviewIfNeeded(indexPath: indexPath)
             }
         }
+    }
+
+    /// Shows in a cell the preview of size `ext` that is in memory, or reads it from disk.
+    /// - Returns: Whether the preview was in memory.
+    @discardableResult
+    private func showPreview(in cell: NCMediaCell, ocId: String, etag: String, ext: String, indexPath: IndexPath) -> Bool {
+        guard let image = imageCache.getImageCache(ocId: ocId, etag: etag, ext: ext) else {
+            loadPreview(ocId: ocId, etag: etag, ext: ext, indexPath: indexPath)
+            return false
+        }
+        if cell.image.image !== image {
+            cell.image.image = image
+        }
+        return true
     }
 }
