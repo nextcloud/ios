@@ -142,6 +142,22 @@
 			<string>%ld 個檔案</string>
 		</dict>
 	</dict>
+	<key>_media_duplicates_copies_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@copies@</string>
+		<key>copies</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d photo</string>
+			<key>other</key>
+			<string>%d photos</string>
+		</dict>
+	</dict>
 	<key>_autoupload_assets_left_</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -152,10 +168,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d photo or video left</string>
 			<key>other</key>
-			<string>%d photos and videos left</string>
+			<string>尚餘 %d 張相片及影片</string>
 		</dict>
 	</dict>
 </dict>
