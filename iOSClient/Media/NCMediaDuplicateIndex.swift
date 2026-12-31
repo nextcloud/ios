@@ -43,10 +43,13 @@ actor NCMediaDuplicateIndex {
     static let maximumDistance: Float = 0.25
 
     /// How many analyzed photos are saved at a time. A feature print takes about 3 KB and the whole
-    /// file is written again each time, so this is not done often.
-    static let saveInterval = 1000
+    /// file is written again each time; what is not saved is analyzed again if the app is closed.
+    static let saveInterval = 200
 
     private var entries: [String: [String: Entry]] = [:]
+
+    /// What the last `update` did, in numbers, for the log.
+    private(set) var lastUpdate = ""
 
     /// Analyzes the photos taken in the same second as another one, then returns the ids of the
     /// photos that look the same, one array per picture. `progress` gets how many of the photos
@@ -61,10 +64,17 @@ actor NCMediaDuplicateIndex {
         let pending = candidates.joined().filter {
             accountEntries[$0.ocId]?.etag != $0.etag && FileManager.default.fileExists(atPath: $0.previewPath)
         }
+        let start = Date()
+        var analyzed = 0
+        var tried = 0
         for (index, photo) in pending.enumerated() {
             if Task.isCancelled { break }
+            tried += 1
+            // A photo that could not be analyzed is tried again the next time: it may have failed
+            // only because the app was no longer in front.
             if let featurePrint = Self.featurePrint(ofImageAt: photo.previewPath) {
                 accountEntries[photo.ocId] = Entry(etag: photo.etag, featurePrint: featurePrint)
+                analyzed += 1
             }
             if index % 20 == 0 {
                 progress(index, pending.count)
@@ -81,8 +91,14 @@ actor NCMediaDuplicateIndex {
             save(accountEntries, account: account)
         }
 
+        let analysis = Date().timeIntervalSince(start)
         var result: [[String]] = []
-        defer { saveGroups(result, account: account) }
+        defer {
+            saveGroups(result, account: account)
+            lastUpdate = "photos \(photos.count), same second \(ids.count), known \(known.count), to analyze \(pending.count), "
+                + "tried \(tried), analyzed \(analyzed), failed \(tried - analyzed), analysis \(String(format: "%.1f", analysis)) s, "
+                + "comparison \(String(format: "%.1f", Date().timeIntervalSince(start) - analysis)) s, pictures \(result.count)"
+        }
         for candidate in candidates {
             // A changed photo that could not be analyzed again is left out: its print is of the old picture.
             var prints: [String: [Float]] = [:]

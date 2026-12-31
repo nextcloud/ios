@@ -26,10 +26,12 @@ struct MediaDuplicatesScreen: View {
     @State private var editMode = EditMode.inactive
     @State private var selection = Set<String>()
     @State private var mergeError: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         content
-            .task { await load() }
+            // Only while the app is in front: behind it Vision fails, and the photos would be tried again and again.
+            .task(id: scenePhase == .active) { await load() }
             // Back from a group: the copies deleted there are gone.
             .onAppear { Task { await removeDeleted() } }
             .confirmationDialog(NSLocalizedString("_media_duplicates_merge_message_", comment: ""),
@@ -154,21 +156,42 @@ struct MediaDuplicatesScreen: View {
     private var selectionBar: some View {
         let identical = groups.filter(Self.isIdentical)
         let selected = groups.filter { selection.contains(Self.id($0)) }
-        return HStack {
-            Button(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_select_identical_", comment: ""), identical.count)) {
+        return HStack(spacing: 10) {
+            Button {
                 selection = Set(identical.map(Self.id))
+            } label: {
+                tile(String.localizedStringWithFormat(NSLocalizedString("_media_duplicates_select_identical_", comment: ""), identical.count),
+                     systemImage: "checkmark.circle")
             }
             .disabled(identical.isEmpty)
-            Spacer()
-            Button(NSLocalizedString("_media_duplicates_merge_", comment: "")) {
+            Button {
                 groupsToMerge = selected
+            } label: {
+                tile(NSLocalizedString("_media_duplicates_merge_", comment: ""), systemImage: "arrow.triangle.merge")
             }
-            .fontWeight(.semibold)
             .disabled(selected.isEmpty)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .background(.bar)
+    }
+
+    /// A button as the tiles of the collections in Photos: a gray symbol and a name on a rounded plate.
+    private func tile(_ title: String, systemImage: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .foregroundStyle(Color(.secondaryLabel))
+            Text(title)
+                .foregroundStyle(Color(.label))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(RoundedRectangle(cornerRadius: 10))
     }
 
     private func row(_ group: [AlbumPhoto]) -> some View {
@@ -203,6 +226,8 @@ struct MediaDuplicatesScreen: View {
     }
 
     private func load() async {
+        guard scenePhase == .active else { return }
+        let start = Date()
         isLoading = true
         done = 0
         total = 0
@@ -219,6 +244,7 @@ struct MediaDuplicatesScreen: View {
         }
 
         // Behind it, every photo of the account is read and compared again.
+        let shown = Date()
         let metadatas = await NCManageDatabase.shared.getMetadatasAsync(
             // Images only, so the movie of a Live Photo is never compared with its own image.
             predicate: NSPredicate(format: "account == %@ AND classFile == %@ AND hasPreview == true", account, NKTypeClassFile.image.rawValue)
@@ -230,12 +256,15 @@ struct MediaDuplicatesScreen: View {
             NCMediaDuplicateIndex.Photo(ocId: $0.ocId, etag: $0.etag, date: $0.datePhotosOriginal as Date,
                                         previewPath: "\(storage)/\($0.ocId)/\($0.etag)\(NCGlobal.shared.previewExt512)")
         }
+        let read = Date()
         let result = await NCMediaDuplicateIndex.shared.update(photos: photos, account: account) { done, total in
             Task { @MainActor in
                 self.done = done
                 self.total = total
             }
         }
+        let summary = await NCMediaDuplicateIndex.shared.lastUpdate
+        nkLog(debug: "Media duplicates: saved result \(String(format: "%.1f", shown.timeIntervalSince(start))) s, database \(String(format: "%.1f", read.timeIntervalSince(shown))) s, \(summary)\(Task.isCancelled ? ", stopped" : "")")
         guard !Task.isCancelled else { return }
         show(result, metadatas: metadatas)
     }
