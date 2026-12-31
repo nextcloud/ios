@@ -25,6 +25,7 @@ struct NCSettingsView: View {
 #if DEBUG
     @State private var isExportingDatabase = false
     @State private var didDeleteMediaLabels = false
+    @State private var didDeleteMediaDuplicates = false
     @State private var showDatabaseExportError = false
     @State private var databaseExportError = ""
 #endif
@@ -311,6 +312,26 @@ struct NCSettingsView: View {
                 })
                 .tint(Color(NCBrandColor.shared.textColor))
                 .disabled(didDeleteMediaLabels)
+
+                // Lets "Duplicates" in Media analyze and compare the photos again.
+                Button(action: {
+                    Task {
+                        await NCMediaDuplicateIndex.shared.removeAll()
+                        didDeleteMediaDuplicates = true
+                    }
+                }, label: {
+                    HStack {
+                        Image(systemName: "square.on.square")
+                            .font(.icon())
+                            .foregroundColor(.orange)
+                            .frame(width: 39)
+
+                        Text(didDeleteMediaDuplicates ? "Media duplicates deleted" : "Delete media duplicates (feature prints and groups)")
+                            .font(.body)
+                    }
+                })
+                .tint(Color(NCBrandColor.shared.textColor))
+                .disabled(didDeleteMediaDuplicates)
 
                 Button(action: {
                     Crashlytics.crashlytics().log("Test crash triggered")

@@ -198,5 +198,23 @@
 			<string>%d photos and videos left</string>
 		</dict>
 	</dict>
+	<key>_media_duplicates_copies_</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@copies@</string>
+		<key>copies</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d foto</string>
+			<key>many</key>
+			<string>%d foto</string>
+			<key>other</key>
+			<string>%d foto</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

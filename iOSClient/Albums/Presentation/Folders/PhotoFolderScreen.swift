@@ -15,30 +15,39 @@ struct PhotoFolderScreen: View {
     let shared: Bool
     let title: String
     let onFolderClicked: (NKPhotoFolderItem) -> Void
-    let onUseAsMediaFolder: (NKPhotoFolderItem) -> Void
 
     @State private var folders: [NKPhotoFolderItem] = []
     @State private var photos: [AlbumPhoto] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    /// Counts the files the server has deleted while the screen is open; each one has it read again.
+    @State private var deletions = 0
+    @State private var transferDelegate: NCMediaViewerTransferDelegate?
 
     init(controller: NCMainTabBarController,
          path: String,
          shared: Bool,
          title: String,
-         onFolderClicked: @escaping (NKPhotoFolderItem) -> Void,
-         onUseAsMediaFolder: @escaping (NKPhotoFolderItem) -> Void) {
+         onFolderClicked: @escaping (NKPhotoFolderItem) -> Void) {
         self.controller = controller
         self.path = path
         self.shared = shared
         self.title = title
         self.onFolderClicked = onFolderClicked
-        self.onUseAsMediaFolder = onUseAsMediaFolder
     }
 
     var body: some View {
         content
-            .task { await load() }
+            // On every appearance, not once: back from a subfolder, some of its photos may have been deleted.
+            .onAppear { Task { await load() } }
+            // A deletion is queued: when the screen reappears the server may not have done it yet.
+            .task {
+                // The dispatcher keeps its delegates weakly: the screen holds this one for as long as it is shown.
+                let delegate = NCMediaViewerTransferDelegate(onDeletedOcId: { _ in deletions += 1 }, onReloadDataSource: { })
+                transferDelegate = delegate
+                await NCNetworking.shared.transferDispatcher.addDelegate(delegate)
+            }
+            .onChange(of: deletions) { Task { await load() } }
     }
 
     @ViewBuilder
@@ -76,6 +85,7 @@ struct PhotoFolderScreen: View {
                            photos: photos,
                            albumTitle: title,
                            onRemovePhoto: nil,
+                           emptiedKey: "folder-\(shared)-\(path)",
                            header: folders.isEmpty ? nil : AnyView(folderGrid))
                 .refreshable { await load() }
         }
@@ -95,13 +105,6 @@ struct PhotoFolderScreen: View {
                             .lineLimit(1)
                     }
                 }
-                .contextMenu {
-                    Button {
-                        onUseAsMediaFolder(folder)
-                    } label: {
-                        Label(NSLocalizedString("_use_as_media_folder_", comment: ""), systemImage: "photo.on.rectangle")
-                    }
-                }
             }
         }
         .padding()
@@ -115,8 +118,12 @@ struct PhotoFolderScreen: View {
            let cached = await AlbumsManager.shared.cachedPhotoFolder(path, shared: shared, account: controller.account) {
             (folders, photos) = cached
         }
+        // Decided here, not by the server: a deletion is queued, and offline it stays so.
+        let emptied = await AlbumsManager.shared.emptiedKeys(account: controller.account)
+        folders.removeAll { emptied.contains("folder-\(shared)-\($0.path)") }
         do {
             (folders, photos) = try await AlbumsManager.shared.fetchPhotoFolder(path, shared: shared, account: controller.account)
+            folders.removeAll { emptied.contains("folder-\(shared)-\($0.path)") }
             errorMessage = nil
         } catch {
             // The server's own text is in English and technical: log it, show a translated message.

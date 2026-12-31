@@ -109,7 +109,8 @@ struct AlbumDetailsScreen: View {
                 },
                 showsMapInViewer: viewModel.isPlace,
                 // An album stays open when its last photo is deleted: read again, it shows how to add photos.
-                onEmptied: viewModel.isPlace ? nil : { viewModel.onPulledToRefresh() }
+                onEmptied: viewModel.isPlace ? nil : { viewModel.onPulledToRefresh() },
+                emptiedKey: viewModel.emptiedKey
             )
             .refreshable { viewModel.onPulledToRefresh() }
         }

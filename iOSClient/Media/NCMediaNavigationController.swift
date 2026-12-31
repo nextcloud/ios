@@ -156,7 +156,11 @@ class NCMediaNavigationController: NCMainNavigationController {
             let labels = UIAction(title: NSLocalizedString("_media_labels_", comment: ""), image: self.utility.loadImage(named: "sparkle.magnifyingglass")) { [weak self] _ in
                 self?.showLabels()
             }
-            let screens = NCBrandOptions.shared.disable_media_labels ? [folders, sharedWithYou, tags] : [folders, sharedWithYou, tags, labels]
+            let duplicates = UIAction(title: NSLocalizedString("_media_duplicates_", comment: ""), image: self.utility.loadImage(named: "square.on.square")) { [weak self] _ in
+                self?.showDuplicates()
+            }
+            // Both are found by analyzing the photos on the device, so one switch turns both off.
+            let screens = NCBrandOptions.shared.disable_media_labels ? [folders, sharedWithYou, tags] : [folders, sharedWithYou, tags, labels, duplicates]
             sections.append(UIMenu(options: .displayInline, children: screens))
             completion(sections)
         }])
@@ -187,6 +191,20 @@ class NCMediaNavigationController: NCMainNavigationController {
         pushViewController(hostingController(screen, title: NSLocalizedString("_media_labels_", comment: ""), account: account), animated: true)
     }
 
+    /// The photos that look the same and were taken at the same moment; a picture opens
+    /// its copies, where each can be deleted in the viewer.
+    private func showDuplicates() {
+        guard let controller else { return }
+        let account = controller.account
+        let windowWidth: () -> CGFloat = { [weak controller] in controller?.view.window?.bounds.width ?? 0 }
+        let screen = MediaDuplicatesScreen(account: account, windowWidth: windowWidth) { [weak self, weak controller] title, photos in
+            guard let self, let controller, controller.account == account else { return }
+            let grid = PhotosGridView(controller: controller, photos: photos, albumTitle: title, onRemovePhoto: nil)
+            self.pushViewController(self.hostingController(grid, title: title, account: account), animated: true)
+        }
+        pushViewController(hostingController(screen, title: NSLocalizedString("_media_duplicates_", comment: ""), account: account), animated: true)
+    }
+
     /// A folder as the Folders view of Nextcloud Photos shows it, starting at the account's root;
     /// a subfolder opens the same screen one level down. `shared` shows what others shared instead.
     private func showFolder(path: String, shared: Bool, title: String) {
@@ -195,13 +213,6 @@ class NCMediaNavigationController: NCMainNavigationController {
         let screen = PhotoFolderScreen(controller: controller, path: path, shared: shared, title: title) { [weak self, weak controller] folder in
             guard let self, let controller, controller.account == account else { return }
             self.showFolder(path: folder.path, shared: shared, title: folder.name)
-        } onUseAsMediaFolder: { [weak self, weak controller] folder in
-            guard let self, let controller, controller.account == account,
-                  let media = self.viewControllers.first as? NCMedia else { return }
-            Task {
-                await media.setMediaPath(folder.path, account: account)
-                self.popToRootViewController(animated: true)
-            }
         }
         pushViewController(hostingController(screen, title: title, account: account), animated: true)
     }

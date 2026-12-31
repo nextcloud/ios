@@ -50,6 +50,7 @@
 		A1B5A0D62F3C000100D0A1B1 /* PlacesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */; };
 		A1B5A0E22F3C000100D0A1B1 /* TagsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E12F3C000100D0A1B1 /* TagsScreen.swift */; };
 		A1B5A0E92F3C000100D0A1B1 /* MediaLabelsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E82F3C000100D0A1B1 /* MediaLabelsScreen.swift */; };
+		C0DEDA7E30C2000100B00006 /* MediaDuplicatesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEDA7E30C2000100B00005 /* MediaDuplicatesScreen.swift */; };
 		A1B5A0EB2F3C000100D0A1B1 /* MediaLabelTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0EA2F3C000100D0A1B1 /* MediaLabelTranslation.swift */; };
 		A1B5A0E42F3C000100D0A1B1 /* TagGridItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */; };
 		A1B5A0E62F3C000100D0A1B1 /* TagPhotosScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */; };
@@ -908,8 +909,10 @@
 		F0A512902F9B000100D0A1B1 /* NCMediaThumbnailStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A5128E2F9B000100D0A1B1 /* NCMediaThumbnailStore.swift */; };
 		F7A1D0022F2B000100C0FFEE /* NCMediaFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0012F2B000100C0FFEE /* NCMediaFilter.swift */; };
 		F7A1D0A22F2B000100C0FFEE /* NCMediaLabelIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0A12F2B000100C0FFEE /* NCMediaLabelIndex.swift */; };
+		C0DEDA7E30C2000100B00002 /* NCMediaDuplicateIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEDA7E30C2000100B00001 /* NCMediaDuplicateIndex.swift */; };
 		F7A1D0042F2B000100C0FFEE /* NCMediaFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */; };
 		F7A1D0A42F2B000100C0FFEE /* NCMediaLabelIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0A32F2B000100C0FFEE /* NCMediaLabelIndexTests.swift */; };
+		C0DEDA7E30C2000100B00004 /* NCMediaDuplicateIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEDA7E30C2000100B00003 /* NCMediaDuplicateIndexTests.swift */; };
 		F7A27B2D3053007C00EF02C7 /* NextcloudKitUI in Frameworks */ = {isa = PBXBuildFile; productRef = F7A27B2C3053007C00EF02C7 /* NextcloudKitUI */; };
 		F7A3DB932DDE23B5008F7EC8 /* NCDebouncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A3DB8F2DDE238C008F7EC8 /* NCDebouncer.swift */; };
 		F7A48415297028FC00BD1B49 /* Nextcloud Hub.png in Resources */ = {isa = PBXBuildFile; fileRef = F7A48414297028FC00BD1B49 /* Nextcloud Hub.png */; };
@@ -1393,6 +1396,7 @@
 		A1B5A0D52F3C000100D0A1B1 /* PlacesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesScreen.swift; sourceTree = "<group>"; };
 		A1B5A0E12F3C000100D0A1B1 /* TagsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagsScreen.swift; sourceTree = "<group>"; };
 		A1B5A0E82F3C000100D0A1B1 /* MediaLabelsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaLabelsScreen.swift; sourceTree = "<group>"; };
+		C0DEDA7E30C2000100B00005 /* MediaDuplicatesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaDuplicatesScreen.swift; sourceTree = "<group>"; };
 		A1B5A0EA2F3C000100D0A1B1 /* MediaLabelTranslation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaLabelTranslation.swift; sourceTree = "<group>"; };
 		A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagGridItemView.swift; sourceTree = "<group>"; };
 		A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagPhotosScreen.swift; sourceTree = "<group>"; };
@@ -2023,8 +2027,10 @@
 		F0A5128E2F9B000100D0A1B1 /* NCMediaThumbnailStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaThumbnailStore.swift; sourceTree = "<group>"; };
 		F7A1D0012F2B000100C0FFEE /* NCMediaFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaFilter.swift; sourceTree = "<group>"; };
 		F7A1D0A12F2B000100C0FFEE /* NCMediaLabelIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaLabelIndex.swift; sourceTree = "<group>"; };
+		C0DEDA7E30C2000100B00001 /* NCMediaDuplicateIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDuplicateIndex.swift; sourceTree = "<group>"; };
 		F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaFilterTests.swift; sourceTree = "<group>"; };
 		F7A1D0A32F2B000100C0FFEE /* NCMediaLabelIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaLabelIndexTests.swift; sourceTree = "<group>"; };
+		C0DEDA7E30C2000100B00003 /* NCMediaDuplicateIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDuplicateIndexTests.swift; sourceTree = "<group>"; };
 		F7A3DB8F2DDE238C008F7EC8 /* NCDebouncer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCDebouncer.swift; sourceTree = "<group>"; };
 		F7A48414297028FC00BD1B49 /* Nextcloud Hub.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Nextcloud Hub.png"; sourceTree = SOURCE_ROOT; };
 		F7A509242C26BD5D00326106 /* NCCreate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCCreate.swift; sourceTree = "<group>"; };
@@ -2454,6 +2460,7 @@
 			children = (
 				A1B5A0E12F3C000100D0A1B1 /* TagsScreen.swift */,
 				A1B5A0E82F3C000100D0A1B1 /* MediaLabelsScreen.swift */,
+				C0DEDA7E30C2000100B00005 /* MediaDuplicatesScreen.swift */,
 				A1B5A0EA2F3C000100D0A1B1 /* MediaLabelTranslation.swift */,
 				A1B5A0E32F3C000100D0A1B1 /* TagGridItemView.swift */,
 				A1B5A0E52F3C000100D0A1B1 /* TagPhotosScreen.swift */,
@@ -2516,6 +2523,7 @@
 				4E3A0C13000D000100A00005 /* NCMenuPresentationMonitorTests.swift */,
 				F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */,
 				F7A1D0A32F2B000100C0FFEE /* NCMediaLabelIndexTests.swift */,
+				C0DEDA7E30C2000100B00003 /* NCMediaDuplicateIndexTests.swift */,
 				A1B5A0F12F3C000100D0A1B1 /* PhotoMapFramingTests.swift */,
 				A1B5A0F32F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift */,
 				0F28C68021674D2CA04F63A7 /* NCMediaDateSortTests.swift */,
@@ -3964,6 +3972,7 @@
 				F7BCE48D301091E400876F4D /* NCMediaDatePickerViewController.swift */,
 				F7A1D0012F2B000100C0FFEE /* NCMediaFilter.swift */,
 				F7A1D0A12F2B000100C0FFEE /* NCMediaLabelIndex.swift */,
+				C0DEDA7E30C2000100B00001 /* NCMediaDuplicateIndex.swift */,
 				F71CFA662F2A07C6007A3AE9 /* NCMediaNetwork.swift */,
 				F7A1C0E02EF1000100A1B2C3 /* NCColumnsPinchTransition.swift */,
 				F0A5128E2F9B000100D0A1B1 /* NCMediaThumbnailStore.swift */,
@@ -4948,6 +4957,7 @@
 				4E3A0C13000D000100A00006 /* NCMenuPresentationMonitorTests.swift in Sources */,
 				F7A1D0042F2B000100C0FFEE /* NCMediaFilterTests.swift in Sources */,
 				F7A1D0A42F2B000100C0FFEE /* NCMediaLabelIndexTests.swift in Sources */,
+				C0DEDA7E30C2000100B00004 /* NCMediaDuplicateIndexTests.swift in Sources */,
 				A1B5A0F22F3C000100D0A1B1 /* PhotoMapFramingTests.swift in Sources */,
 				A1B5A0F42F3C000100D0A1B1 /* NCPreferencesMigrationTests.swift in Sources */,
 				A2BE9A5387CA4DD2A8D871C2 /* NCMediaDateSortTests.swift in Sources */,
@@ -5458,6 +5468,7 @@
 				AAE330042D2ED20200B04903 /* NCShareNavigationTitleSetting.swift in Sources */,
 				F7A1D0022F2B000100C0FFEE /* NCMediaFilter.swift in Sources */,
 				F7A1D0A22F2B000100C0FFEE /* NCMediaLabelIndex.swift in Sources */,
+				C0DEDA7E30C2000100B00002 /* NCMediaDuplicateIndex.swift in Sources */,
 				F71CFA672F2A07DB007A3AE9 /* NCMediaNetwork.swift in Sources */,
 				F7DF7B422F1A36C100514020 /* HelperBanner.swift in Sources */,
 				F78ACD4A21903F850088454D /* NCTrashListCell.swift in Sources */,
@@ -5647,6 +5658,7 @@
 				A1B5A0D62F3C000100D0A1B1 /* PlacesScreen.swift in Sources */,
 				A1B5A0E22F3C000100D0A1B1 /* TagsScreen.swift in Sources */,
 				A1B5A0E92F3C000100D0A1B1 /* MediaLabelsScreen.swift in Sources */,
+				C0DEDA7E30C2000100B00006 /* MediaDuplicatesScreen.swift in Sources */,
 				A1B5A0EB2F3C000100D0A1B1 /* MediaLabelTranslation.swift in Sources */,
 				A1B5A1022F3C000100D0A1B1 /* PhotoFolderScreen.swift in Sources */,
 				A1B5A1042F3C000100D0A1B1 /* PhotoFolderGridItemView.swift in Sources */,

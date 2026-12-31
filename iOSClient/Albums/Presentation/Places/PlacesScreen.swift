@@ -13,10 +13,22 @@ struct PlacesScreen: View {
     @State private var places: [Album] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    /// Counts the files the server has deleted while the screen is open; each one has it read again.
+    @State private var deletions = 0
+    @State private var transferDelegate: NCMediaViewerTransferDelegate?
 
     var body: some View {
         content
-            .task { await load() }
+            // On every appearance, not once: back from the photos of a place, some may have been deleted.
+            .onAppear { Task { await load() } }
+            // A deletion is queued: when the screen reappears the server may not have done it yet.
+            .task {
+                // The dispatcher keeps its delegates weakly: the screen holds this one for as long as it is shown.
+                let delegate = NCMediaViewerTransferDelegate(onDeletedOcId: { _ in deletions += 1 }, onReloadDataSource: { })
+                transferDelegate = delegate
+                await NCNetworking.shared.transferDispatcher.addDelegate(delegate)
+            }
+            .onChange(of: deletions) { Task { await load() } }
     }
 
     @ViewBuilder
@@ -73,8 +85,11 @@ struct PlacesScreen: View {
         if places.isEmpty {
             places = sorted(NCManageDatabase.shared.getAlbums(account: account, places: true) ?? [])
         }
+        // Decided here, not by the server: a deletion is queued, and offline it stays so.
+        let emptied = await AlbumsManager.shared.emptiedKeys(account: account)
+        places.removeAll { emptied.contains("place-\($0.id)") }
         do {
-            places = sorted(try await AlbumsManager.shared.refreshPlaces(for: account))
+            places = sorted(try await AlbumsManager.shared.refreshPlaces(for: account)).filter { !emptied.contains("place-\($0.id)") }
             errorMessage = nil
         } catch {
             // The server's own text is in English and technical: log it, show a translated message.

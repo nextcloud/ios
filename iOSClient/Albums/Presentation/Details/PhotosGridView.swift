@@ -22,6 +22,9 @@ struct PhotosGridView: View {
     private let header: AnyView?
 
     @State private var photoToRemove: AlbumPhoto?
+    /// The photo a long press is about to delete, while the confirmation is shown.
+    @State private var photoToDelete: AlbumPhoto?
+    @State private var deleteError: String?
     @State private var openingPhoto: AlbumPhoto?
     @State private var isOpeningFromCover = false
     /// Where the visible photos sit in the window, by photo id, for the viewer to zoom out of and back
@@ -35,6 +38,8 @@ struct PhotosGridView: View {
     /// Called when the last photo was deleted, as in an album, which stays open to get new photos.
     /// nil closes the screen instead: a label, a tag or a place without photos no longer exists.
     private let onEmptied: (() -> Void)?
+    /// Names what the grid shows to the list it was opened from, which leaves it out once it is emptied.
+    private let emptiedKey: String?
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -44,6 +49,7 @@ struct PhotosGridView: View {
         onRemovePhoto: ((AlbumPhoto) -> Void)?,
         showsMapInViewer: Bool = false,
         onEmptied: (() -> Void)? = nil,
+        emptiedKey: String? = nil,
         header: AnyView? = nil
     ) {
         self.controller = controller
@@ -52,6 +58,7 @@ struct PhotosGridView: View {
         self.onRemovePhoto = onRemovePhoto
         self.showsMapInViewer = showsMapInViewer
         self.onEmptied = onEmptied
+        self.emptiedKey = emptiedKey
         self.dateSort = NCMediaNetwork.DateSort.chosen(account: controller.account)
         self.header = header
     }
@@ -132,6 +139,13 @@ struct PhotosGridView: View {
                             }
                             .disabled(openingPhoto != nil)
                             .contextMenu {
+                                // Without opening the viewer first, which is one step too many for a photo
+                                // that is already known, as a copy among duplicates.
+                                Button(role: .destructive) {
+                                    photoToDelete = photo
+                                } label: {
+                                    Label(NSLocalizedString("_delete_file_", comment: ""), systemImage: "trash")
+                                }
                                 if onRemovePhoto != nil {
                                     Button(role: .destructive) {
                                         photoToRemove = photo
@@ -164,6 +178,9 @@ struct PhotosGridView: View {
         .onChange(of: deletedOcIds) {
             // A folder left with subfolders alone still has something to show.
             guard sortedPhotos.isEmpty, header == nil else { return }
+            if let emptiedKey {
+                AlbumsManager.shared.markEmptied(emptiedKey, account: controller.account)
+            }
             if let onEmptied {
                 onEmptied()
             } else {
@@ -173,6 +190,20 @@ struct PhotosGridView: View {
         .task(id: openingPhoto?.id) {
             guard let photo = openingPhoto else { return }
             await openPhotoViewer(photo: photo)
+        }
+        .alert(NSLocalizedString("_delete_file_", comment: ""),
+               isPresented: Binding(get: { photoToDelete != nil }, set: { if !$0 { photoToDelete = nil } }),
+               presenting: photoToDelete) { photo in
+            Button(NSLocalizedString("_delete_", comment: ""), role: .destructive) {
+                Task { await delete(photo) }
+            }
+            Button(NSLocalizedString("_cancel_", comment: ""), role: .cancel) {}
+        }
+        .alert(NSLocalizedString("_error_", comment: ""),
+               isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+            Button(NSLocalizedString("_ok_", comment: ""), role: .cancel) {}
+        } message: {
+            Text(deleteError ?? "")
         }
         .alert(
             NSLocalizedString("_remove_from_album_", comment: ""),
@@ -189,6 +220,17 @@ struct PhotosGridView: View {
         } message: { _ in
             Text(NSLocalizedString("_want_remove_from_album_", comment: ""))
         }
+    }
+
+    /// Deletes the file the way a selection of Media is deleted, and leaves the photo out at once.
+    @MainActor
+    private func delete(_ photo: AlbumPhoto) async {
+        let error = await NCNetworking.shared.setStatusWaitDelete(metadatas: [photo.metadata])
+        guard error == .success else {
+            deleteError = NSLocalizedString(error.errorDescription, comment: "")
+            return
+        }
+        deletedOcIds.insert(photo.metadata.ocId)
     }
 
     @MainActor
