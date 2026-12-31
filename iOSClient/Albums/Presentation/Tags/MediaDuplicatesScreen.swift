@@ -26,12 +26,16 @@ struct MediaDuplicatesScreen: View {
     @State private var editMode = EditMode.inactive
     @State private var selection = Set<String>()
     @State private var mergeError: String?
-    @Environment(\.scenePhase) private var scenePhase
+    /// Whether the app is in front, from UIKit: this screen is hosted in a UIKit navigation
+    /// controller, where the scene phase of SwiftUI is not to be trusted.
+    @State private var isActive = UIApplication.shared.applicationState != .background
 
     var body: some View {
         content
             // Only while the app is in front: behind it Vision fails, and the photos would be tried again and again.
-            .task(id: scenePhase == .active) { await load() }
+            .task(id: isActive) { await load() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in isActive = false }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in isActive = true }
             // Back from a group: the copies deleted there are gone.
             .onAppear { Task { await removeDeleted() } }
             .confirmationDialog(NSLocalizedString("_media_duplicates_merge_message_", comment: ""),
@@ -226,7 +230,7 @@ struct MediaDuplicatesScreen: View {
     }
 
     private func load() async {
-        guard scenePhase == .active else { return }
+        guard isActive else { return }
         let start = Date()
         isLoading = true
         done = 0
