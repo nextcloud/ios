@@ -204,9 +204,19 @@ struct MediaDuplicatesScreen: View {
     private func row(_ group: [AlbumPhoto]) -> some View {
         HStack(spacing: 8) {
             // The first copies side by side, to see at a glance that they are the same picture.
-            ForEach(group.prefix(3)) { photo in
+            let shown = Array(group.prefix(3))
+            ForEach(shown) { photo in
                 PhotoGridItemView(photo: photo, showsMediaTypeIcon: false)
                     .frame(width: 64, height: 64)
+                    .overlay {
+                        // The copies that have no room are counted on the last one shown.
+                        if group.count > shown.count, photo.id == shown.last?.id {
+                            Color.black.opacity(0.55)
+                            Text("+\(group.count - shown.count)")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                        }
+                    }
                     .clipped()
                     .cornerRadius(6)
             }
