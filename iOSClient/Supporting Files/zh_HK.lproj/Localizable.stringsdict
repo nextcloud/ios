@@ -152,10 +152,8 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d photo</string>
 			<key>other</key>
-			<string>%d photos</string>
+			<string>%d 張照片</string>
 		</dict>
 	</dict>
 	<key>_autoupload_assets_left_</key>
