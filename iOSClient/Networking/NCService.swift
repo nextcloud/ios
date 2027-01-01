@@ -231,11 +231,12 @@ class NCService: NSObject {
 
         nkLog(tag: self.global.logTagSync, emoji: .start, message: "Synchronize favorite for account: \(account)")
 
+        let ticket = NCManageDatabase.listingTicket()
         let resultsFavorite = await NextcloudKit.shared.listingFavoritesAsync(showHiddenFiles: showHiddenFiles, account: account)
 
         if resultsFavorite.error == .success, let files = resultsFavorite.files {
             let (_, metadatas) = await NCManageDatabaseCreateMetadata().convertFilesToMetadatasAsync(files)
-            await self.database.updateMetadatasFavoriteAsync(account: account, metadatas: metadatas)
+            await self.database.updateMetadatasFavoriteAsync(account: account, metadatas: metadatas, ticket: ticket)
         }
 
         // Files already downloading.

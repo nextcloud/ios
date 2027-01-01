@@ -84,6 +84,7 @@ class NCFavorite: NCCollectionViewCommon {
         startGUIGetServerData()
 
         let showHiddenFiles = NCPreferences().getShowHiddenFiles(account: session.account)
+        let ticket = NCManageDatabase.listingTicket()
         let resultsListingFavorites = await NextcloudKit.shared.listingFavoritesAsync(showHiddenFiles: showHiddenFiles, account: session.account) { task in
             Task { @MainActor in
                 self.dataSourceTask = task
@@ -96,7 +97,7 @@ class NCFavorite: NCCollectionViewCommon {
 
         if resultsListingFavorites.error == .success, let files = resultsListingFavorites.files {
             let (_, metadatas) = await NCManageDatabaseCreateMetadata().convertFilesToMetadatasAsync(files)
-            await self.database.updateMetadatasFavoriteAsync(account: session.account, metadatas: metadatas)
+            await self.database.updateMetadatasFavoriteAsync(account: session.account, metadatas: metadatas, ticket: ticket)
             await self.reloadDataSource()
         }
     }
