@@ -173,9 +173,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d photo</string>
+			<string>%d foto</string>
 			<key>other</key>
-			<string>%d photos</string>
+			<string>%d fotos</string>
 		</dict>
 	</dict>
 	<key>_autoupload_assets_left_</key>
@@ -189,9 +189,9 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d photo or video left</string>
+			<string>Queda %d foto o vídeo</string>
 			<key>other</key>
-			<string>%d photos and videos left</string>
+			<string>Queden %d fotos i vídeos</string>
 		</dict>
 	</dict>
 </dict>

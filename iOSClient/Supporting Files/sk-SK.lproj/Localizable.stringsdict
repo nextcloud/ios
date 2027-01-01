@@ -213,9 +213,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d photo</string>
+			<string>%d fotka</string>
+			<key>few</key>
+			<string>%d fotky</string>
+			<key>many</key>
+			<string>%d fotky</string>
 			<key>other</key>
-			<string>%d photos</string>
+			<string>%d fotiek</string>
 		</dict>
 	</dict>
 	<key>_autoupload_assets_left_</key>
@@ -229,9 +233,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d photo or video left</string>
+			<string>Zostáva %d fotka alebo video</string>
+			<key>few</key>
+			<string>Zostávajú %d fotky a videá</string>
+			<key>many</key>
+			<string>Zostáva %d fotky a videa</string>
 			<key>other</key>
-			<string>%d photos and videos left</string>
+			<string>Zostáva %d fotiek a videí</string>
 		</dict>
 	</dict>
 </dict>
