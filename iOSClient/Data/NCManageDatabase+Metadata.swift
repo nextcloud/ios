@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+import os
 import UIKit
 import RealmSwift
 import NextcloudKit
@@ -445,6 +446,60 @@ extension NCManageDatabase {
     }
 #endif
 
+    // MARK: - Deleted rows
+
+    /// The rows this process destroyed since it started: how many, and each file's place in that count.
+    ///
+    /// A listing the server prepared before a file was deleted still names that file. Once its row
+    /// is gone nothing tells it from a new file, so the listing would create the row again and the
+    /// file would show until the next listing. The count gives the order of the two events: whoever
+    /// asks the server for a listing takes ``listingTicket()`` first, and hands it over with the
+    /// listing; a file destroyed after that ticket is left out, see ``droppingRowsDeleted(after:from:ocId:)``.
+    ///
+    /// It is an order, not a time: nothing here waits or expires. It lives in memory, as a listing
+    /// on its way does.
+    private static let deletedRows = OSAllocatedUnfairLock(initialState: (count: 0, numbers: [String: Int]()))
+
+    /// How many rows were destroyed so far. Take it before asking the server for a listing.
+    static func listingTicket() -> Int {
+        deletedRows.withLock { $0.count }
+    }
+
+    /// Records rows that are being destroyed because their files are gone.
+    ///
+    /// Not for a refresh that deletes rows to write them again from the listing in its hands.
+    static func rememberDeletedRows(ocIds: some Sequence<String>) {
+        deletedRows.withLock { rows in
+            for ocId in ocIds {
+                rows.count += 1
+                rows.numbers[ocId] = rows.count
+            }
+        }
+    }
+
+    /// Takes out of a listing the files whose rows were destroyed after the listing was asked for.
+    ///
+    /// A file destroyed before the ticket stays: the server names it after the deletion, so it
+    /// exists again, for example restored from the trash.
+    ///
+    /// - Parameters:
+    ///   - ticket: What ``listingTicket()`` returned before the server was asked.
+    ///   - items: The listing, as files or as rows made from them.
+    ///   - ocId: How to read the identifier of an item.
+    static func droppingRowsDeleted<Item>(after ticket: Int, from items: [Item], ocId: (Item) -> String) -> [Item] {
+        let deletedLater = deletedRows.withLock { rows -> Set<String> in
+            // Nothing was destroyed since: the usual case, and no work.
+            guard rows.count > ticket else {
+                return []
+            }
+            return Set(rows.numbers.lazy.filter { $0.value > ticket }.map(\.key))
+        }
+        guard !deletedLater.isEmpty else {
+            return items
+        }
+        return items.filter { !deletedLater.contains(ocId($0)) }
+    }
+
     // MARK: - Realm Write
 
     func addAndReturnMetadata(_ metadata: tableMetadata) -> tableMetadata? {
@@ -540,6 +595,7 @@ extension NCManageDatabase {
         await core.performRealmWriteAsync { realm in
             let result = realm.objects(tableMetadata.self)
                 .filter("ocId == %@ OR fileId == %@", id, id)
+            Self.rememberDeletedRows(ocIds: result.map(\.ocId))
             realm.delete(result)
         }
     }
@@ -547,6 +603,7 @@ extension NCManageDatabase {
     func deleteMetadataAsync(ocId: String) async {
         await core.performRealmWriteAsync { realm in
             if let object = realm.object(ofType: tableMetadata.self, forPrimaryKey: ocId) {
+                Self.rememberDeletedRows(ocIds: [ocId])
                 realm.delete(object)
             }
         }
@@ -662,6 +719,7 @@ extension NCManageDatabase {
         await core.performRealmWriteAsync { realm in
             for detached in detached {
                 if let managed = realm.object(ofType: tableMetadata.self, forPrimaryKey: detached.ocId) {
+                    Self.rememberDeletedRows(ocIds: [detached.ocId])
                     realm.delete(managed)
                 }
             }
@@ -675,6 +733,7 @@ extension NCManageDatabase {
         await core.performRealmWriteAsync { realm in
             let results = realm.objects(tableMetadata.self)
                 .filter("ocId IN %@", ocIds)
+            Self.rememberDeletedRows(ocIds: results.map(\.ocId))
             realm.delete(results)
         }
     }
@@ -782,8 +841,11 @@ extension NCManageDatabase {
         }
     }
 
-    func updateMetadatasFavoriteAsync(account: String, metadatas: [tableMetadata]) async {
+    /// - Parameter ticket: What ``listingTicket()`` returned before the server was asked for the
+    ///   favorites: a file whose row was destroyed since is not written again.
+    func updateMetadatasFavoriteAsync(account: String, metadatas: [tableMetadata], ticket: Int) async {
         guard !metadatas.isEmpty else { return }
+        let metadatas = Self.droppingRowsDeleted(after: ticket, from: metadatas) { $0.ocId }
 
         await core.performRealmWriteAsync { realm in
             let oldFavorites = realm.objects(tableMetadata.self)
@@ -807,11 +869,19 @@ extension NCManageDatabase {
     ///   - metadatas: An array of incoming detached `tableMetadata` objects to insert or update.
     ///   - serverUrl: The server URL used to scope the metadata refresh.
     ///   - account: The account identifier used to scope the metadata refresh.
+    ///   - ticket: What ``listingTicket()`` returned before the server was asked for this listing:
+    ///     a file whose row was destroyed since is not written again. `nil` only where the process
+    ///     never deletes files.
     func updateMetadatasFilesAsync(
         _ metadatas: [tableMetadata],
         serverUrl: String,
-        account: String
+        account: String,
+        ticket: Int?
     ) async {
+        var metadatas = metadatas
+        if let ticket {
+            metadatas = Self.droppingRowsDeleted(after: ticket, from: metadatas) { $0.ocId }
+        }
         await core.performRealmWriteAsync { realm in
             // Collect metadata currently involved in non-normal operations.
             // These entries must not be deleted or overwritten by the refresh.
@@ -962,8 +1032,11 @@ extension NCManageDatabase {
 
     func syncPlaceholderMetadatasAsync(
         files: [NKFile],
-        metadatas: [tableMetadata]
+        metadatas: [tableMetadata],
+        ticket: Int
     ) async -> (inserted: Int, updated: Int, deleted: [tableMetadata]) {
+        // A file whose row was destroyed after the server was asked must not come back as a new one.
+        let files = Self.droppingRowsDeleted(after: ticket, from: files) { $0.ocId }
         // A range now empty on the server: every cached file in it is a deletion candidate.
         guard !files.isEmpty else {
             return (0, 0, metadatas)

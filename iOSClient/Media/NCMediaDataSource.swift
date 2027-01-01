@@ -360,6 +360,7 @@ extension NCMedia {
               self.dateSort == dateSort,
               self.filter == filter {
             var receivedFiles: [NKFile] = []
+            let ticket = NCManageDatabase.listingTicket()
             let result = await NCMediaNetwork().searchMediaPage(
                 path: mediaPath,
                 firstDate: upperDate,
@@ -385,6 +386,7 @@ extension NCMedia {
             // Keep the boundary inclusive: several files can have the same timestamp.
             await self.updateMediaMetadatas(
                 files: receivedFiles,
+                ticket: ticket,
                 firstDate: upperDate as NSDate,
                 lastDate: oldestDate as NSDate,
                 mediaPath: mediaPath,
@@ -428,6 +430,7 @@ extension NCMedia {
         }
 
         var receivedFiles: [NKFile] = []
+        let ticket = NCManageDatabase.listingTicket()
         let result = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
@@ -456,6 +459,7 @@ extension NCMedia {
 
         await self.updateMediaMetadatas(
             files: receivedFiles,
+            ticket: ticket,
             firstDate: firstDate as NSDate,
             lastDate: searchedLastDate as NSDate,
             mediaPath: mediaPath,
@@ -486,6 +490,7 @@ extension NCMedia {
         // Compare the whole requested range at once: by page, a file deleted at either edge of the
         // visible range, or a range now empty on the server, would never be compared.
         var receivedFiles: [NKFile] = []
+        let ticket = NCManageDatabase.listingTicket()
         let result = await NCMediaNetwork().searchMediaPage(
             path: mediaPath,
             firstDate: firstDate,
@@ -511,6 +516,7 @@ extension NCMedia {
 
         await self.updateMediaMetadatas(
             files: receivedFiles,
+            ticket: ticket,
             firstDate: firstDate as NSDate,
             lastDate: checkedLastDate as NSDate,
             mediaPath: mediaPath,
@@ -530,6 +536,7 @@ extension NCMedia {
     }
 
     private func updateMediaMetadatas(files: [NKFile],
+                                      ticket: Int,
                                       firstDate: NSDate,
                                       lastDate: NSDate,
                                       mediaPath: String,
@@ -556,7 +563,8 @@ extension NCMedia {
             return
         }
         let results = await self.database.syncPlaceholderMetadatasAsync(files: files,
-                                                                        metadatas: metadatas)
+                                                                        metadatas: metadatas,
+                                                                        ticket: ticket)
         guard !Task.isCancelled,
               self.session.account == account else {
             return
@@ -594,6 +602,7 @@ extension NCMedia {
 
             // Read the file rather than only checking that it exists: a file the search did not
             // return because its local capture date is stale then moves to its real date.
+            let checksTicket = NCManageDatabase.listingTicket()
             let checks = await withTaskGroup(of: (ocId: String, file: NKFile?)?.self,
                                              returning: (ocIdsToDelete: Set<String>, existingFiles: [NKFile]).self) { group in
                 for metadata in batch {
@@ -651,7 +660,7 @@ extension NCMedia {
 
             var changed = false
             if !checks.existingFiles.isEmpty {
-                let results = await self.database.syncPlaceholderMetadatasAsync(files: checks.existingFiles, metadatas: [])
+                let results = await self.database.syncPlaceholderMetadatasAsync(files: checks.existingFiles, metadatas: [], ticket: checksTicket)
                 changed = results.updated > 0
             }
             if !checks.ocIdsToDelete.isEmpty {

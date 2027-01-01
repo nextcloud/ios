@@ -63,6 +63,7 @@ extension NCCollectionViewCommon {
         let showHiddenFiles = NCPreferences().getShowHiddenFiles(account: session.account)
         let urlBase = NCSession.shared.getSession(account: session.account).urlBase
 
+        let ticket = NCManageDatabase.listingTicket()
         let results = await NextcloudKit.shared.searchLiteralAsync(
             serverUrl: urlBase,
             depth: "infinity",
@@ -82,8 +83,10 @@ extension NCCollectionViewCommon {
             return false
         }
 
-        let (_, metadatas) = await NCManageDatabaseCreateMetadata().convertFilesToMetadatasAsync(files)
+        let (_, found) = await NCManageDatabaseCreateMetadata().convertFilesToMetadatasAsync(files)
         guard isSearchingMode, activeSearchID == searchID else { return false }
+        // A file deleted while the answer travelled must not be written, or shown, again.
+        let metadatas = NCManageDatabase.droppingRowsDeleted(after: ticket, from: found) { $0.ocId }
         database.addMetadatas(metadatas)
         dataSource = NCCollectionViewDataSource(
             metadatas: metadatas,

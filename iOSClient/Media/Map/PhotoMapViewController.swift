@@ -128,6 +128,7 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         guard let tableAccount = await NCManageDatabase.shared.getTableAccountAsync(predicate: NSPredicate(format: "account == %@", account)) else { return }
 
         var files: [NKFile] = []
+        let ticket = NCManageDatabase.listingTicket()
         await NCMediaNetwork().searchMediaPage(
             path: tableAccount.mediaPath,
             firstDate: .distantFuture,
@@ -142,7 +143,7 @@ final class PhotoMapViewController: UIViewController, MKMapViewDelegate, UIGestu
         }
 
         guard !files.isEmpty, self.controller?.account == account else { return }
-        _ = await NCManageDatabase.shared.syncPlaceholderMetadatasAsync(files: files, metadatas: [])
+        _ = await NCManageDatabase.shared.syncPlaceholderMetadatasAsync(files: files, metadatas: [], ticket: ticket)
         await loadPhotos()
     }
 

@@ -17,6 +17,8 @@ extension NCNetworking {
                          taskHandler: @escaping (_ task: URLSessionTask) -> Void = { _ in }) async -> (account: String, metadataFolder: tableMetadata?, metadatas: [tableMetadata]?, error: NKError) {
 
         let showHiddenFiles = NCPreferences().getShowHiddenFiles(account: account)
+        // Before asking: a file deleted while the answer travels must not be written again.
+        let ticket = NCManageDatabase.listingTicket()
 
         let resultsReadFolder = await NextcloudKit.shared.readFileOrFolderAsync(serverUrlFileName: serverUrl, depth: "1", showHiddenFiles: showHiddenFiles, account: account, options: options) { task in
             taskHandler(task)
@@ -28,7 +30,7 @@ extension NCNetworking {
         let (metadataFolder, metadatas) = await NCManageDatabaseCreateMetadata().convertFilesToMetadatasAsync(files, serverUrlMetadataFolder: serverUrl)
 
         await NCManageDatabase.shared.createDirectory(metadata: metadataFolder)
-        await NCManageDatabase.shared.updateMetadatasFilesAsync(metadatas, serverUrl: serverUrl, account: account)
+        await NCManageDatabase.shared.updateMetadatasFilesAsync(metadatas, serverUrl: serverUrl, account: account, ticket: ticket)
 
         return (account, metadataFolder, metadatas, .success)
     }

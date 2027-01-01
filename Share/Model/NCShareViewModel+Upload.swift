@@ -123,7 +123,7 @@ extension NCShareViewModel {
         try Task.checkCancellation()
         // Retain the current encrypted-name mapping for the shared E2EE service.
         await NCManageDatabase.shared.createDirectory(metadata: listing.metadataFolder)
-        await NCManageDatabase.shared.updateMetadatasFilesAsync(listing.metadatas, serverUrl: destination, account: session.account)
+        await NCManageDatabase.shared.updateMetadatasFilesAsync(listing.metadatas, serverUrl: destination, account: session.account, ticket: nil)
         let names = Set(listing.metadatas.map(\.fileNameView))
         let allocated = NCShareUploadNamePlanner.fileNames(for: requestedNames, existingNames: names)
         let items = zip(sourceNames, allocated).map { NCShareUploadItem(sourceName: $0.0, fileName: $0.1) }

@@ -144,6 +144,7 @@ extension NCManageDatabase {
                 let localFiles = realm.objects(tableLocalFile.self)
                     .filter("ocId IN %@", ocIds)
 
+                Self.rememberDeletedRows(ocIds: ocIds)
                 realm.delete(localFiles)
                 realm.delete(metadatas)
             }

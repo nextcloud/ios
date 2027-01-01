@@ -170,6 +170,7 @@ class NCRecent: NCCollectionViewCommon {
 
         startGUIGetServerData()
 
+        let ticket = NCManageDatabase.listingTicket()
         let resultsSearch = await NextcloudKit.shared.searchBodyRequestAsync(serverUrl: session.urlBase,
                                                                              requestBody: requestBody,
                                                                              showHiddenFiles: showHiddenFiles,
@@ -188,7 +189,8 @@ class NCRecent: NCCollectionViewCommon {
         }
 
         let results = await NCManageDatabaseCreateMetadata().convertFilesToMetadatasAsync(files)
-        await self.database.addMetadatasAsync(results.metadatas)
+        // A file deleted while the answer travelled must not be written again.
+        await self.database.addMetadatasAsync(NCManageDatabase.droppingRowsDeleted(after: ticket, from: results.metadatas) { $0.ocId })
 
         if results.metadatas.isEmpty {
             await NCNetworking.shared.transferDispatcher.notifyAllDelegates { delegate in

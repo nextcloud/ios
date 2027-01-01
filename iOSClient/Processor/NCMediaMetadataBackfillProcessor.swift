@@ -101,6 +101,7 @@ final class NCMediaMetadataBackfillProcessor {
                 return .cancelled(account: account.account, processed: processed, inserted: inserted, updated: updated)
             }
 
+            let ticket = NCManageDatabase.listingTicket()
             let result = await runSearch(
                 mediaPath: account.mediaPath,
                 account: account.account,
@@ -140,7 +141,8 @@ final class NCMediaMetadataBackfillProcessor {
 
             let resultPlaceholders = await database.syncPlaceholderMetadatasAsync(
                 files: visibleFiles,
-                metadatas: []
+                metadatas: [],
+                ticket: ticket
             )
 
             processed += files.count
