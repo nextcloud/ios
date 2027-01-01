@@ -97,7 +97,7 @@ final class NCShareLoaderItemProvider {
         do {
             var output = Output()
             // Sequential imports bound peak memory use and preserve attachment order.
-            for (index, provider) in items.flatMap({ $0.attachments ?? [] }).enumerated() {
+            for (index, provider) in attachments(of: items).enumerated() {
                 try Task.checkCancellation()
                 do {
                     let name = try await load(provider: provider, index: index, directory: directory)
@@ -112,6 +112,26 @@ final class NCShareLoaderItemProvider {
         } catch {
             try? FileManager.default.removeItem(at: directory)
             throw error
+        }
+    }
+
+    /// The attachments to import from a share request. An app that shares a
+    /// file it downloaded (Safari showing a PDF) adds a second item holding the
+    /// web address the file came from; downloading that link would import the
+    /// same file twice.
+    private static func attachments(of items: [NSExtensionItem]) -> [NSItemProvider] {
+        let providers = items.flatMap { $0.attachments ?? [] }
+        guard providers.contains(where: { !fileTypes(of: $0).isEmpty }) else { return providers }
+        return providers.filter { provider in
+            let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
+            return types.isEmpty || !types.allSatisfy { $0.conforms(to: .url) && !$0.conforms(to: .fileURL) }
+        }
+    }
+
+    /// The representations of an attachment that hold file contents.
+    private static func fileTypes(of provider: NSItemProvider) -> [UTType] {
+        provider.registeredTypeIdentifiers.compactMap { UTType($0) }.filter {
+            $0.conforms(to: .data) && !$0.conforms(to: .url) && !$0.conforms(to: .plainText)
         }
     }
 
@@ -134,10 +154,7 @@ final class NCShareLoaderItemProvider {
         // These are alternative representations of the same attachment, not
         // separate files. Stop at the first successful import and prefer a file
         // representation over loading the entire payload into memory.
-        let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }.filter {
-            $0.conforms(to: .data) && !$0.conforms(to: .url) && !$0.conforms(to: .plainText)
-        }
-        for type in types {
+        for type in fileTypes(of: provider) {
             try Task.checkCancellation()
             do {
                 return try await loadFile(provider: provider, type: type, name: suggestedName, fallbackName: fallbackName, directory: directory)

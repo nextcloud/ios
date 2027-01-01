@@ -184,6 +184,26 @@ struct NCShareLoaderItemProviderTests {
         #expect(try Data(contentsOf: directory.appendingPathComponent(name)) == bytes)
     }
 
+    @Test("The web address attached to a shared file is not imported as a second file")
+    func fileWithSourceLink() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let bytes = Data("contents".utf8)
+        let link = try #require(URL(string: "https://example.invalid/report.pdf"))
+        // Safari sends the file and its address as two separate items.
+        let items = [provider(data: bytes, type: .pdf, name: "report.pdf"), NSItemProvider(object: link as NSURL)].map {
+            let item = NSExtensionItem()
+            item.attachments = [$0]
+            return item
+        }
+
+        let output = try await NCShareLoaderItemProvider.load(items: items, directory: directory)
+
+        #expect(output.failures.isEmpty)
+        #expect(output.fileNames == ["report.pdf"])
+        #expect(try Data(contentsOf: directory.appendingPathComponent("report.pdf")) == bytes)
+    }
+
     @Test("Unsupported and missing attachments complete with an explicit result")
     func unsupportedInput() async throws {
         let directory = temporaryDirectory()
