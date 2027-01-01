@@ -386,7 +386,7 @@ class NCContextMenuMain: NSObject {
                 }
             } else if let viewController = self.viewController as? NCMedia {
                 Task {
-                    await viewController.deleteImage(with: metadata.ocId)
+                    await viewController.deleteImages(with: [metadata.ocId])
                 }
             }
         }
