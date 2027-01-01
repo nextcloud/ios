@@ -142,6 +142,8 @@ class NCAccount: NSObject {
             }
             // Networking Process
             await NCNetworkingProcess.shared.setCurrentAccount(account)
+            // After a first login nothing else starts the queue: it may have been created when the app was already active.
+            await NCNetworkingProcess.shared.startTimer(interval: NCNetworkingProcess.shared.maxInterval)
 
             // Update the account and the file context together, before starting network requests.
             controller?.account = account
