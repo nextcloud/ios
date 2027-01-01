@@ -89,6 +89,11 @@ The following details are important when working on the iOS client.
 - Write new code to be Swift 6-compatible and strict-concurrency-friendly (proper actor isolation, `Sendable` types). Note that the project currently builds in Swift 5 language mode without strict concurrency checking, so the compiler will not enforce this.
 - CI runs SwiftLint on every non-draft PR using the root `.swiftlint.yml`; `Tests/`, `Brand/NCBrand.swift` and `iOSClient/NCGlobal.swift` are excluded from linting.
 
+### Empty Screens
+
+- A screen with nothing to show (no files, no results, loading, an error in place of the content) must use `NCEmptyStateView` in SwiftUI or `UIContentUnavailableConfiguration.emptyState(…)` in UIKit, both in `iOSClient/GUI/NCEmptyStateView.swift`. They give every empty screen the same system layout and fonts and colour the SF Symbol with the account's theme.
+- Do not build an empty screen by hand, do not use `ContentUnavailableView` or `UIContentUnavailableConfiguration.empty()` directly, and do not set fonts, sizes or colours on the shared view. The SwiftLint rule `empty_state_style` fails CI otherwise. If a screen needs something the shared view lacks, extend the shared view.
+
 ### Tests
 
 - Build and run the tests locally before handing over a change (see the last item for the command), then give the contributor steps to verify it on a device or a live Nextcloud instance.

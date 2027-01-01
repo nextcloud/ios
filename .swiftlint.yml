@@ -51,4 +51,16 @@ excluded:
   - DerivedData
   - .claude
   
+custom_rules:
+  # Every empty screen has one look, defined in iOSClient/GUI/NCEmptyStateView.swift.
+  empty_state_style:
+    name: "Empty state style"
+    regex: '\bContentUnavailableView\b|\bUIContentUnavailableConfiguration\s*\.\s*(empty|search)\s*\('
+    excluded: "iOSClient/GUI/NCEmptyStateView\\.swift"
+    match_kinds:
+      - identifier
+      - typeidentifier
+    message: "Use NCEmptyStateView (SwiftUI) or UIContentUnavailableConfiguration.emptyState (UIKit), so that every empty screen looks the same."
+    severity: error
+
 reporter: "xcode"

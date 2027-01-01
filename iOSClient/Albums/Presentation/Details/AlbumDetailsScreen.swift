@@ -68,26 +68,12 @@ struct AlbumDetailsScreen: View {
     private func content() -> some View {
         if viewModel.isLoading && !viewModel.hasCachedPhotos {
             // The same message Media shows while it searches.
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
-                } icon: {
-                    Image(systemName: "photo")
-                        .foregroundStyle(.tint)
-                }
-            }
+            NCEmptyStateView(NSLocalizedString("_search_in_progress_", comment: ""), systemImage: "photo", account: controller.account)
         } else if let error = viewModel.errorMessage {
             // Pull to refresh keeps working, so the scroll view spans the screen.
             GeometryReader { proxy in
                 ScrollView {
-                    ContentUnavailableView {
-                        Label {
-                            Text(error)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle")
-                                .foregroundStyle(.tint)
-                        }
-                    }
+                    NCEmptyStateView(error, systemImage: "exclamationmark.triangle", account: controller.account)
                     .frame(minHeight: proxy.size.height)
                 }
             }

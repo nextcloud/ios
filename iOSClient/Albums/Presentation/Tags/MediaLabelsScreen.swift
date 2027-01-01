@@ -76,14 +76,7 @@ struct MediaLabelsScreen: View {
     @ViewBuilder
     private var content: some View {
         if isLoading && labels.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_media_labels_analyzing_", comment: ""))
-                } icon: {
-                    Image(systemName: "sparkle.magnifyingglass")
-                        .foregroundStyle(.tint)
-                }
-            } description: {
+            NCEmptyStateView(NSLocalizedString("_media_labels_analyzing_", comment: ""), systemImage: "sparkle.magnifyingglass", account: account) {
                 if total > 0 {
                     ProgressView(value: Double(done), total: Double(total)) {
                         Text("\(done) / \(total)")
@@ -92,21 +85,12 @@ struct MediaLabelsScreen: View {
                 }
             }
         } else if labels.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_media_labels_empty_", comment: ""))
-                } icon: {
-                    Image(systemName: "sparkle.magnifyingglass")
-                        .foregroundStyle(.tint)
-                }
-            } description: {
-                Text(NSLocalizedString("_media_labels_empty_desc_", comment: ""))
-            }
+            NCEmptyStateView(NSLocalizedString("_media_labels_empty_", comment: ""), systemImage: "sparkle.magnifyingglass", description: NSLocalizedString("_media_labels_empty_desc_", comment: ""), account: account)
         } else {
             // Worked out once for both: it sorts and merges every label.
             let shown = shownLabels
             if shown.isEmpty {
-                ContentUnavailableView.search(text: searchText)
+                NCEmptyStateView(NSLocalizedString("_search_no_record_found_", comment: ""), systemImage: "magnifyingglass", account: account)
             } else {
                 grid(shown)
             }

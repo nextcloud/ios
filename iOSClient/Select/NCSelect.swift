@@ -83,7 +83,7 @@ class NCSelect: UIViewController, UIGestureRecognizerDelegate, UIAdaptivePresent
         collectionView.collectionViewLayout = NCListLayout()
 
         // Header
-        collectionView.register(UINib(nibName: "NCSectionFirstHeaderEmptyData", bundle: nil), forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "sectionFirstHeaderEmptyData")
+        collectionView.register(NCSectionFirstHeaderEmptyData.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "sectionFirstHeaderEmptyData")
         collectionView.register(UINib(nibName: "NCSectionFirstHeader", bundle: nil), forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader, withReuseIdentifier: "sectionFirstHeader")
 
         // Footer
@@ -428,17 +428,11 @@ extension NCSelect: UICollectionViewDataSource {
             if self.dataSource.isEmpty() {
                 guard let header = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: "sectionFirstHeaderEmptyData", for: indexPath) as? NCSectionFirstHeaderEmptyData else { return NCSectionFirstHeaderEmptyData() }
                 if self.dataSourceTask?.state == .running {
-                    header.emptyImage.image = utility.loadImage(named: "wifi", colors: [NCBrandColor.shared.getElement(account: session.account)])
-                    header.emptyTitle.text = NSLocalizedString("_request_in_progress_", comment: "")
-                    header.emptyDescription.text = ""
+                    header.setContent(systemImage: "wifi", title: NSLocalizedString("_request_in_progress_", comment: ""), account: session.account)
                 } else {
-                    header.emptyImage.image = NCImageCache.shared.getFolder(account: session.account)
-                    if includeImages {
-                        header.emptyTitle.text = NSLocalizedString("_files_no_files_", comment: "")
-                    } else {
-                        header.emptyTitle.text = NSLocalizedString("_files_no_folders_", comment: "")
-                    }
-                    header.emptyDescription.text = ""
+                    header.setContent(systemImage: "folder",
+                                      title: NSLocalizedString(includeImages ? "_files_no_files_" : "_files_no_folders_", comment: ""),
+                                      account: session.account)
                 }
                 return header
             } else {

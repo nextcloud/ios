@@ -230,48 +230,39 @@ extension NCCollectionViewCommon: UICollectionViewDataSource {
                                   delegate: self)
 
             } else if let header = header as? NCSectionFirstHeaderEmptyData {
-                var emptyImage: UIImage?
-                var emptyTitle: String?
+                // Every case has the look of `NCEmptyStateView`: only the symbol and the texts change.
+                var systemImage = "folder"
+                var title: String?
+                var description: String?
 
                 if isSearchingMode {
-                    emptyImage = utility.loadImage(named: "magnifyingglass", colors: [NCBrandColor.shared.getElement(account: session.account)])
+                    systemImage = "magnifyingglass"
                     if activeSearchID != nil {
-                        emptyTitle = NSLocalizedString("_search_in_progress_", comment: "")
+                        title = NSLocalizedString("_search_in_progress_", comment: "")
                     } else if let completedSearchText, completedSearchText == searchResultText {
-                        emptyTitle = NSLocalizedString("_search_no_record_found_", comment: "")
+                        title = NSLocalizedString("_search_no_record_found_", comment: "")
                     }
-                    emptyDescription = NSLocalizedString("_search_instruction_", comment: "")
+                    description = NSLocalizedString("_search_instruction_", comment: "")
                 } else if self.searchTask?.state == .running || !self.dataSource.getGetServerData() {
-                    emptyImage = utility.loadImage(named: "wifi", colors: [NCBrandColor.shared.getElement(account: session.account)])
-                    emptyTitle = NSLocalizedString("_request_in_progress_", comment: "")
-                    emptyDescription = ""
+                    systemImage = "wifi"
+                    title = NSLocalizedString("_request_in_progress_", comment: "")
+                } else if serverUrl.isEmpty {
+                    systemImage = emptyImageName ?? "folder"
+                    title = NSLocalizedString(emptyTitle, comment: "")
+                    description = NSLocalizedString(emptyDescription, comment: "")
+                } else if self.metadataFolder?.status == global.metadataStatusWaitCreateFolder {
+                    systemImage = "arrow.triangle.2.circlepath"
+                    title = NSLocalizedString("_files_no_files_", comment: "")
+                    description = NSLocalizedString("_folder_offline_desc_", comment: "")
+                } else if let metadataFolder, !metadataFolder.isCreatable {
+                    title = NSLocalizedString("_files_no_files_", comment: "")
+                    description = NSLocalizedString("_no_file_no_permission_to_create_", comment: "")
                 } else {
-                    if serverUrl.isEmpty {
-                        if let emptyImageName {
-                            emptyImage = utility.loadImage(named: emptyImageName, colors: emptyImageColors != nil ? emptyImageColors : [NCBrandColor.shared.getElement(account: session.account)])
-                        } else {
-                            emptyImage = imageCache.getFolder(account: session.account)
-                        }
-                        emptyTitle = NSLocalizedString(self.emptyTitle, comment: "")
-                        emptyDescription = NSLocalizedString(emptyDescription, comment: "")
-                    } else if self.metadataFolder?.status == global.metadataStatusWaitCreateFolder {
-                        emptyImage = utility.loadImage(named: "arrow.triangle.2.circlepath", colors: [NCBrandColor.shared.getElement(account: session.account)])
-                        emptyTitle = NSLocalizedString("_files_no_files_", comment: "")
-                        emptyDescription = NSLocalizedString("_folder_offline_desc_", comment: "")
-                    } else if let metadataFolder, !metadataFolder.isCreatable {
-                        emptyImage = imageCache.getFolder(account: session.account)
-                        emptyTitle = NSLocalizedString("_files_no_files_", comment: "")
-                        emptyDescription = NSLocalizedString("_no_file_no_permission_to_create_", comment: "")
-                    } else {
-                        emptyImage = imageCache.getFolder(account: session.account)
-                        emptyTitle = NSLocalizedString("_files_no_files_", comment: "")
-                        emptyDescription = NSLocalizedString("_no_file_pull_down_", comment: "")
-                    }
+                    title = NSLocalizedString("_files_no_files_", comment: "")
+                    description = NSLocalizedString("_no_file_pull_down_", comment: "")
                 }
 
-                header.setContent(emptyImage: emptyImage,
-                                  emptyTitle: emptyTitle,
-                                  emptyDescription: emptyDescription)
+                header.setContent(systemImage: systemImage, title: title, description: description, account: session.account)
 
             } else if let header = header as? NCSectionHeader {
                 let text = self.dataSource.getSectionValueLocalization(indexPath: indexPath)

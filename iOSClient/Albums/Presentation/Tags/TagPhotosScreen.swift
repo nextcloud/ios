@@ -27,25 +27,11 @@ struct TagPhotosScreen: View {
     @ViewBuilder
     private var content: some View {
         if isLoading && photos.isEmpty {
-            ContentUnavailableView {
-                Label {
-                    Text(NSLocalizedString("_search_in_progress_", comment: ""))
-                } icon: {
-                    Image(systemName: "photo")
-                        .foregroundStyle(.tint)
-                }
-            }
+            NCEmptyStateView(NSLocalizedString("_search_in_progress_", comment: ""), systemImage: "photo", account: controller.account)
         } else if photos.isEmpty {
             GeometryReader { proxy in
                 ScrollView {
-                    ContentUnavailableView {
-                        Label {
-                            Text(errorMessage ?? NSLocalizedString("_tag_no_photos_", comment: ""))
-                        } icon: {
-                            Image(systemName: errorMessage == nil ? "tag" : "exclamationmark.triangle")
-                                .foregroundStyle(.tint)
-                        }
-                    }
+                    NCEmptyStateView(errorMessage ?? NSLocalizedString("_tag_no_photos_", comment: ""), systemImage: errorMessage == nil ? "tag" : "exclamationmark.triangle", account: controller.account)
                     .frame(minHeight: proxy.size.height)
                 }
                 .refreshable { await load() }

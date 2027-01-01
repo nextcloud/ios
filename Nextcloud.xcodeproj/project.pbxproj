@@ -910,6 +910,7 @@
 		F7A1D0022F2B000100C0FFEE /* NCMediaFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0012F2B000100C0FFEE /* NCMediaFilter.swift */; };
 		F7A1D0A22F2B000100C0FFEE /* NCMediaLabelIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0A12F2B000100C0FFEE /* NCMediaLabelIndex.swift */; };
 		C0DEDA7E30C2000100B00002 /* NCMediaDuplicateIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEDA7E30C2000100B00001 /* NCMediaDuplicateIndex.swift */; };
+		E3A7C57A7E00000000000002 /* NCEmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3A7C57A7E00000000000001 /* NCEmptyStateView.swift */; };
 		F7A1D0042F2B000100C0FFEE /* NCMediaFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */; };
 		F7A1D0A42F2B000100C0FFEE /* NCMediaLabelIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A1D0A32F2B000100C0FFEE /* NCMediaLabelIndexTests.swift */; };
 		C0DEDA7E30C2000100B00004 /* NCMediaDuplicateIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DEDA7E30C2000100B00003 /* NCMediaDuplicateIndexTests.swift */; };
@@ -1027,7 +1028,6 @@
 		F7CAFE232F17A37C00DB35A5 /* ProgressQuantizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CAFE1C2F17A34F00DB35A5 /* ProgressQuantizer.swift */; };
 		F7CB77642F5843E500DE649A /* UIFont+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CB77632F5843D700DE649A /* UIFont+Extension.swift */; };
 		F7CB77652F58463E00DE649A /* UIFont+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CB77632F5843D700DE649A /* UIFont+Extension.swift */; };
-		F7CBC1232BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.xib in Resources */ = {isa = PBXBuildFile; fileRef = F7CBC1212BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.xib */; };
 		F7CBC1252BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CBC1222BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.swift */; };
 		F7CCAB512ECF316700F8E68B /* NCCollectionViewCommon+SyncMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CCAB502ECF315F00F8E68B /* NCCollectionViewCommon+SyncMetadata.swift */; };
 		F7CEE6002BA9A5C9003EFD89 /* NCTrashGridCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = F7CEE5FE2BA9A5C9003EFD89 /* NCTrashGridCell.xib */; };
@@ -2028,6 +2028,7 @@
 		F7A1D0012F2B000100C0FFEE /* NCMediaFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaFilter.swift; sourceTree = "<group>"; };
 		F7A1D0A12F2B000100C0FFEE /* NCMediaLabelIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaLabelIndex.swift; sourceTree = "<group>"; };
 		C0DEDA7E30C2000100B00001 /* NCMediaDuplicateIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDuplicateIndex.swift; sourceTree = "<group>"; };
+		E3A7C57A7E00000000000001 /* NCEmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCEmptyStateView.swift; sourceTree = "<group>"; };
 		F7A1D0032F2B000100C0FFEE /* NCMediaFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaFilterTests.swift; sourceTree = "<group>"; };
 		F7A1D0A32F2B000100C0FFEE /* NCMediaLabelIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaLabelIndexTests.swift; sourceTree = "<group>"; };
 		C0DEDA7E30C2000100B00003 /* NCMediaDuplicateIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NCMediaDuplicateIndexTests.swift; sourceTree = "<group>"; };
@@ -2173,7 +2174,6 @@
 		F7CAFE172F164B9200DB35A5 /* NCCollectionViewCommon+CellDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NCCollectionViewCommon+CellDelegate.swift"; sourceTree = "<group>"; };
 		F7CAFE1C2F17A34F00DB35A5 /* ProgressQuantizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressQuantizer.swift; sourceTree = "<group>"; };
 		F7CB77632F5843D700DE649A /* UIFont+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIFont+Extension.swift"; sourceTree = "<group>"; };
-		F7CBC1212BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = NCSectionFirstHeaderEmptyData.xib; sourceTree = "<group>"; };
 		F7CBC1222BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NCSectionFirstHeaderEmptyData.swift; sourceTree = "<group>"; };
 		F7CC04E61F5AD50D00378CEF /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		F7CCAB502ECF315F00F8E68B /* NCCollectionViewCommon+SyncMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NCCollectionViewCommon+SyncMetadata.swift"; sourceTree = "<group>"; };
@@ -3504,6 +3504,7 @@
 				F768823F2C0DD30B001CF441 /* ViewOnAppear.swift */,
 				F75CA1462962F13700B01130 /* NCHUDView.swift */,
 				BFA11D182026111900000001 /* NCFoldSeparator.swift */,
+				E3A7C57A7E00000000000001 /* NCEmptyStateView.swift */,
 				AB17A0022F90000100FE2802 /* NCFilenameUILabel.swift */,
 				AB17B0022F90000100FE2802 /* NCFilenameParts.swift */,
 			);
@@ -3592,7 +3593,6 @@
 				F78ACD51219046DC0088454D /* NCSectionFirstHeader.swift */,
 				F7B398412A6A91D5007538D6 /* NCSectionFirstHeader.xib */,
 				F7CBC1222BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.swift */,
-				F7CBC1212BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.xib */,
 				F799DF812C4B7DCC003410B5 /* NCSectionFooter.swift */,
 				F78ACD53219047D40088454D /* NCSectionFooter.xib */,
 				F799DF842C4B7E56003410B5 /* NCSectionHeader.swift */,
@@ -4766,7 +4766,6 @@
 				F78ACD4B21903F850088454D /* NCTrashListCell.xib in Resources */,
 				AF93471927E2361E002537EE /* NCShareAdvancePermissionFooter.xib in Resources */,
 				F7725A61251F33BB00D125E0 /* NCFiles.storyboard in Resources */,
-				F7CBC1232BAC8B0000EC1D55 /* NCSectionFirstHeaderEmptyData.xib in Resources */,
 				F700510122DF63AC003A3356 /* NCShare.storyboard in Resources */,
 				F787704F22E7019900F287A9 /* NCShareLinkCell.xib in Resources */,
 				F7AC934A296193050002BC0F /* Reasons to use Nextcloud.pdf in Resources */,
@@ -5469,6 +5468,7 @@
 				F7A1D0022F2B000100C0FFEE /* NCMediaFilter.swift in Sources */,
 				F7A1D0A22F2B000100C0FFEE /* NCMediaLabelIndex.swift in Sources */,
 				C0DEDA7E30C2000100B00002 /* NCMediaDuplicateIndex.swift in Sources */,
+				E3A7C57A7E00000000000002 /* NCEmptyStateView.swift in Sources */,
 				F71CFA672F2A07DB007A3AE9 /* NCMediaNetwork.swift in Sources */,
 				F7DF7B422F1A36C100514020 /* HelperBanner.swift in Sources */,
 				F78ACD4A21903F850088454D /* NCTrashListCell.swift in Sources */,
