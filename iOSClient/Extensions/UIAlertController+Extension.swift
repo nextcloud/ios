@@ -124,7 +124,7 @@ extension UIAlertController {
                 }
                 let folderName = text.trimmingCharacters(in: .whitespaces)
                 let isFileHidden = FileNameValidator.isFileHidden(text)
-                let textCheck = FileNameValidator.checkFileName(folderName, account: session.account, capabilities: capabilities)
+                let textCheck = FileNameValidator.checkFileName(text, account: session.account, capabilities: capabilities)
                 let alreadyExists = NCManageDatabase.shared.getMetadata(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND fileNameView == %@", session.account, serverUrl, folderName)) != nil
 
                 okAction.isEnabled = !text.isEmpty && textCheck?.error == nil && alreadyExists == false
@@ -227,8 +227,7 @@ extension UIAlertController {
 
         let oldExtension = fileName.fileExtension
 
-        let text = alertController.textFields?.first?.text?.trimmingCharacters(in: .whitespaces) ?? ""
-        let textCheck = FileNameValidator.checkFileName(text, account: account, capabilities: capabilities)
+        let textCheck = FileNameValidator.checkFileName(fileName, account: account, capabilities: capabilities)
         var message = textCheck?.error.localizedDescription ?? ""
         var messageColor = UIColor.red
 
