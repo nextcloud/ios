@@ -36,6 +36,18 @@ enum NCMetadataPermissions {
         return metadata.permissions.contains(permissionCanMove)
     }
 
+    static func canReparentItem(_ metadata: tableMetadata, isRoot: Bool) -> Bool {
+        guard !isRoot else { return false }
+        if metadata.directory {
+            return metadata.canUnlock(as: metadata.userId) && metadata.isCopyableMovable
+        }
+        return !metadata.lock && !metadata.isEndToEndEncrypted
+    }
+
+    static func canMoveIntoDirectory(_ destination: tableMetadata) -> Bool {
+        destination.directory && !destination.isEndToEndEncrypted
+    }
+
     /// Whether an item is the top of a share received from another user.
     ///
     /// The server marks every item inside a received share with `S`, so the top of the
