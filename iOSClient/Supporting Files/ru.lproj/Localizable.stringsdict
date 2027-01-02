@@ -213,9 +213,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
 			<key>one</key>
-			<string>%d photo</string>
+			<string>%d фотография</string>
+			<key>few</key>
+			<string>%d фотографии</string>
+			<key>many</key>
+			<string>%d фотографий</string>
 			<key>other</key>
-			<string>%d photos</string>
+			<string>%d фотографии</string>
 		</dict>
 	</dict>
 	<key>_autoupload_assets_left_</key>
