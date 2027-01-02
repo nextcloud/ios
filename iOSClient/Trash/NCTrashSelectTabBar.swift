@@ -24,8 +24,6 @@ class NCTrashSelectTabBar: ObservableObject {
             return
         }
         let rootView = NCTrashSelectTabBarView(tabBarSelect: self)
-        let bottomAreaInsets: CGFloat = controller.tabBar.safeAreaInsets.bottom == 0 ? 34 : 0
-        let height = controller.tabBar.frame.height + bottomAreaInsets
         hostingController = UIHostingController(rootView: rootView)
         guard let hostingController else {
             return
@@ -44,7 +42,8 @@ class NCTrashSelectTabBar: ObservableObject {
             hostingController.view.leadingAnchor.constraint(equalTo: viewController.view.leadingAnchor),
             hostingController.view.trailingAnchor.constraint(equalTo: viewController.view.trailingAnchor),
             hostingController.view.bottomAnchor.constraint(equalTo: viewController.view.bottomAnchor),
-            hostingController.view.heightAnchor.constraint(equalToConstant: height)
+            // The same height as in Files and Media: the tab bar is as tall as the screen when it sits on the side.
+            hostingController.view.heightAnchor.constraint(equalToConstant: NCCollectionViewCommonSelectTabBar.height)
         ])
     }
 

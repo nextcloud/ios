@@ -251,10 +251,7 @@ extension NCMedia: NCMediaSelectTabBarDelegate {
                 Task {
                     await (self.navigationController as? NCMediaNavigationController)?.setNavigationRightItems()
 
-                    for ocId in ocIds {
-                        await self.deleteImage(with: ocId)
-                    }
-                    self.collectionViewReloadData()
+                    await self.deleteImages(with: ocIds)
                 }
             })
 
@@ -264,29 +261,32 @@ extension NCMedia: NCMediaSelectTabBarDelegate {
         }
     }
 
-    func deleteImage(with ocId: String) async {
-        guard let metadata = await self.database.getMetadataFromOcIdAsync(ocId) else {
-            await MainActor.run {
-                self.dataSource.removeCompactMetadata([ocId])
-                self.collectionViewReloadData()
+    /// Deletes photos the way Files does: they are queued, so they leave the grid at once, show in
+    /// Transfers and are deleted a few at a time.
+    func deleteImages(with ocIds: [String]) async {
+        let metadatas = await self.database.getMetadatasAsync(predicate: NSPredicate(format: "ocId IN %@", ocIds))
+        // A photo without a row has nothing left to delete: it only leaves the grid.
+        var removed = Set(ocIds).subtracting(metadatas.map(\.ocId))
+
+        // An encrypted folder has its own delete, which the queue does not do.
+        for metadata in metadatas where metadata.isDirectoryE2EE {
+            let error = await NCNetworkingE2EEDelete().delete(metadata: metadata)
+            if error == .success || error.errorCode == self.global.errorResourceNotFound {
+                removed.insert(metadata.ocId)
             }
-            return
         }
 
-        // The shared delete also removes a Live Photo's video, the downloaded copy and the cached metadata.
-        let deleteError: NKError
-        if metadata.isDirectoryE2EE {
-            deleteError = await NCNetworkingE2EEDelete().delete(metadata: metadata)
-        } else {
-            deleteError = await NCNetworking.shared.deleteFileOrFolder(metadata: metadata)
+        // Queueing reloads the grid without these photos, see `transferReloadDataSource`.
+        let queued = metadatas.filter { !$0.isDirectoryE2EE }
+        if !queued.isEmpty {
+            let error = await self.networking.setStatusWaitDelete(metadatas: queued)
+            if error != .success {
+                await showErrorBanner(windowScene: self.windowScene, error: error)
+            }
         }
 
-        guard deleteError == .success || deleteError.errorCode == self.global.errorResourceNotFound else {
-            return
-        }
-
-        await MainActor.run {
-            self.dataSource.removeCompactMetadata([ocId])
+        if !removed.isEmpty {
+            self.dataSource.removeCompactMetadata(Array(removed))
             self.collectionViewReloadData()
         }
     }
