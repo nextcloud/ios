@@ -29,6 +29,8 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
         let items: Int
     }
     var paginateItems: [PageInfo] = []
+    // The ocIds of every page of the current listing, to remove what is no longer on the server after the last page
+    var listedOcIds: Set<String> = []
 
     init(enumeratedItemIdentifier: NSFileProviderItemIdentifier) {
         self.enumeratedItemIdentifier = enumeratedItemIdentifier
@@ -38,14 +40,18 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
             return
         }
 
+        self.serverUrl = resolveServerUrl(session: session)
+    }
+
+    private func resolveServerUrl(session: NCSession.Session) -> String? {
         if enumeratedItemIdentifier == .rootContainer {
-            self.serverUrl = NCUtilityFileSystem().getHomeServer(session: session)
-        } else {
-            if let metadata = fileProviderUtility().getTableMetadataFromItemIdentifier(enumeratedItemIdentifier),
-               let directorySource = NCManageDatabase.shared.getTableDirectory(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", metadata.account, metadata.serverUrl)) {
-                serverUrl = NCUtilityFileSystem().createServerUrl(serverUrl: directorySource.serverUrl, fileName: metadata.fileName)
-            }
+            return NCUtilityFileSystem().getHomeServer(session: session)
         }
+        guard let metadata = fileProviderUtility().getTableMetadataFromItemIdentifier(enumeratedItemIdentifier),
+              let directorySource = NCManageDatabase.shared.getTableDirectory(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@", metadata.account, metadata.serverUrl)) else {
+            return nil
+        }
+        return NCUtilityFileSystem().createServerUrl(serverUrl: directorySource.serverUrl, fileName: metadata.fileName)
     }
 
     func invalidate() { }
@@ -91,19 +97,25 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
                 observer.finishEnumerating(upTo: nil)
 
             } else {
-                guard let serverUrl = serverUrl else {
-                    observer.finishEnumerating(upTo: nil)
+                // The folder may not have been in the database yet when the enumerator was created.
+                // Never report an unknown folder as an empty one: Files would show it without any content.
+                guard let serverUrl = serverUrl ?? resolveServerUrl(session: session) else {
+                    observer.finishEnumeratingWithError(NSFileProviderError(.noSuchItem))
                     return
                 }
+                self.serverUrl = serverUrl
                 var pageNumber = 0
                 if let stringPage = String(data: page.rawValue, encoding: .utf8),
                    let intPage = Int(stringPage) {
                     pageNumber = intPage
                 }
 
-                let (items, ncPaginated) = await fetchItemsForPage(session: session,
-                                                                   serverUrl: serverUrl,
-                                                                   pageNumber: pageNumber)
+                guard let (items, ncPaginated) = await fetchItemsForPage(session: session,
+                                                                         serverUrl: serverUrl,
+                                                                         pageNumber: pageNumber) else {
+                    observer.finishEnumeratingWithError(NSFileProviderError(.noSuchItem))
+                    return
+                }
                 observer.didEnumerate(items)
 
                 if !items.isEmpty,
@@ -159,11 +171,17 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
         completionHandler(NSFileProviderSyncAnchor(data))
     }
 
-    func fetchItemsForPage(session: NCSession.Session, serverUrl: String, pageNumber: Int) async -> (items: [NSFileProviderItem], ncPaginate: Bool) {
+    /// Returns one page of the folder, or `nil` if the folder itself is not in the database.
+    func fetchItemsForPage(session: NCSession.Session, serverUrl: String, pageNumber: Int) async -> (items: [NSFileProviderItem], ncPaginate: Bool)? {
         let fileProviderUtility = fileProviderUtility()
         let createMetadata = NCManageDatabaseCreateMetadata()
 
-        func getItemsFrom(metadatas: [tableMetadata], addOnDB: Bool) async -> [NSFileProviderItem] {
+        // NO E2EE OR NO VIDEO PART OF LIVE PHOTO
+        func isVisible(_ metadata: tableMetadata) -> Bool {
+            !metadata.e2eEncrypted && (metadata.classFile != NKTypeClassFile.video.rawValue || metadata.livePhotoFile.isEmpty)
+        }
+
+        func getItemsFrom(metadatas: [tableMetadata]) async -> [NSFileProviderItem]? {
             var items: [NSFileProviderItem] = []
 
             // Get parentItemIdentifier
@@ -172,23 +190,11 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
                     session: session,
                     directory: directory
                   ) else {
-                return ([])
+                return nil
             }
 
             // make items
-            for metadata in metadatas {
-                // NO E2EE OR NO VIDEO PART OF LIVE PHOTO
-                if metadata.e2eEncrypted || (metadata.classFile == NKTypeClassFile.video.rawValue && !metadata.livePhotoFile.isEmpty) {
-                    continue
-                }
-
-                if addOnDB {
-                    if metadata.directory {
-                        await NCManageDatabase.shared.createDirectory(metadata: metadata)
-                    }
-                    await NCManageDatabase.shared.addMetadataAsync(metadata)
-                }
-
+            for metadata in metadatas where isVisible(metadata) {
                 autoreleasepool {
                     let item = FileProviderItem(metadata: metadata, parentItemIdentifier: parentItemIdentifier)
                     items.append(item)
@@ -208,6 +214,7 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
             paginateToken = nil
             paginatedTotal = 0
             paginateItems.removeAll()
+            listedOcIds.removeAll()
         }
         let optionsPaginate = await FileProviderData.shared.isPaginatedAvailabile(serverUrl: serverUrl, session: session)
         let options = NKRequestOptions(paginate: optionsPaginate,
@@ -245,14 +252,24 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
             let (metadataFolder, metadatas) = await createMetadata.convertFilesToMetadatasAsync(files, serverUrlMetadataFolder: pageNumber == 0 ? serverUrl : nil)
             self.paginateItems.append(PageInfo(page: pageNumber, items: metadatas.count))
 
-            if pageNumber == 0 {
-                await NCManageDatabase.shared.deleteMetadataAsync(predicate: NSPredicate(format: "account == %@ AND serverUrl == %@ AND status == %d", session.account, serverUrl, NCGlobal.shared.metadataStatusNormal))
-                await NCManageDatabase.shared.createDirectory(metadata: metadataFolder)
+            if metadatas.isEmpty || self.totalItems() >= self.paginatedTotal {
+                ncPaginate = false
             }
 
-            let items = await getItemsFrom(metadatas: Array(metadatas), addOnDB: true)
-            if self.totalItems() >= self.paginatedTotal {
-                ncPaginate = false
+            let folder = pageNumber == 0 ? metadataFolder : nil
+            let children = metadatas.filter { isVisible($0) }
+            self.listedOcIds.formUnion(children.map(\.ocId))
+            if let folder {
+                self.listedOcIds.insert(folder.ocId)
+            }
+            await NCManageDatabase.shared.writeFolderListingAsync(folder: folder,
+                                                                  children: children,
+                                                                  account: session.account,
+                                                                  serverUrl: serverUrl,
+                                                                  listedOcIds: ncPaginate ? nil : self.listedOcIds)
+
+            guard let items = await getItemsFrom(metadatas: children) else {
+                return nil
             }
             return (items, ncPaginate)
         } else {
@@ -274,7 +291,9 @@ class FileProviderEnumerator: NSObject, NSFileProviderEnumerator {
             guard let metadatas = await NCManageDatabase.shared.getResultsMetadatasAsync(predicate: predicate) else {
                 return ([], false)
             }
-            let items = await getItemsFrom(metadatas: Array(metadatas), addOnDB: false)
+            guard let items = await getItemsFrom(metadatas: Array(metadatas)) else {
+                return nil
+            }
             return (items, false)
         }
     }

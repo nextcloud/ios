@@ -91,4 +91,61 @@ struct NCDirectoryWriteTests {
         #expect(directories(at: "Projects", in: realm).first?.ocId == "00000003instance")
         #expect(realm.objects(tableDirectory.self).count == 3)
     }
+
+    // MARK: - Folder listings
+
+    private func writeListing(_ children: [tableMetadata], listedOcIds: Set<String>?, in realm: Realm) throws {
+        try realm.write {
+            NCManageDatabase.writeFolderListing(folder: nil, children: children, account: account, serverUrl: homeServerUrl, listedOcIds: listedOcIds, in: realm)
+        }
+    }
+
+    private func hasMetadata(_ ocId: String, in realm: Realm) -> Bool {
+        realm.object(ofType: tableMetadata.self, forPrimaryKey: ocId) != nil
+    }
+
+    @Test("Listing a folder again updates its subfolders")
+    func listingAgainUpdatesSubfolders() throws {
+        let realm = try makeRealm()
+        try writeListing([makeFolder(ocId: "1", etag: "old")], listedOcIds: ["1"], in: realm)
+        try writeListing([makeFolder(ocId: "1", etag: "new")], listedOcIds: ["1"], in: realm)
+
+        #expect(hasMetadata("1", in: realm))
+        #expect(directories(at: "Projects", in: realm).count == 1)
+        #expect(directories(at: "Projects", in: realm).first?.etag == "new")
+    }
+
+    @Test("Items that are no longer listed are removed only after the last page")
+    func unlistedItemsAreRemovedAfterLastPage() throws {
+        let realm = try makeRealm()
+        let folders = ["1", "2", "3"].map { makeFolder(ocId: $0, fileName: "Folder \($0)") }
+        try writeListing(folders, listedOcIds: ["1", "2", "3"], in: realm)
+
+        try writeListing([makeFolder(ocId: "1", fileName: "Folder 1")], listedOcIds: nil, in: realm)
+        #expect(hasMetadata("2", in: realm))
+        #expect(hasMetadata("3", in: realm))
+
+        try writeListing([makeFolder(ocId: "2", fileName: "Folder 2")], listedOcIds: ["1", "2"], in: realm)
+        #expect(hasMetadata("1", in: realm))
+        #expect(hasMetadata("2", in: realm))
+        #expect(!hasMetadata("3", in: realm))
+    }
+
+    @Test("Removing unlisted items keeps running transfers and other folders")
+    func unrelatedItemsAreKept() throws {
+        let realm = try makeRealm()
+        let uploading = makeFolder(ocId: "uploading", fileName: "upload.txt")
+        uploading.directory = false
+        uploading.status = NCGlobal.shared.metadataStatusUploading
+        let elsewhere = makeFolder(ocId: "elsewhere", fileName: "Elsewhere")
+        elsewhere.serverUrl = homeServerUrl + "/Other"
+        try write(makeFolder(ocId: "other", account: "other"), in: realm)
+        try realm.write { realm.add([uploading, elsewhere]) }
+
+        try writeListing([], listedOcIds: [], in: realm)
+
+        #expect(hasMetadata("uploading", in: realm))
+        #expect(hasMetadata("elsewhere", in: realm))
+        #expect(hasMetadata("other", in: realm))
+    }
 }
