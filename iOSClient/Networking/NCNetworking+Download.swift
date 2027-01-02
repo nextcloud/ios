@@ -24,6 +24,17 @@ extension NCNetworking {
         let options = NKRequestOptions(queue: .global(qos: .utility))
         let fileNameLocalPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId, fileName: metadata.fileName, userId: metadata.userId, urlBase: metadata.urlBase)
 
+#if NC
+        if NCPDFEditStore.pending(metadata) != nil {
+            if metadata.isDownload { await NCManageDatabase.shared.clearMetadatasSessionAsync(ocId: metadata.ocId) }
+            await transferDispatcher.notifyAllDelegates { delegate in
+                delegate.transferChange(networkingStatus: self.global.networkingStatusDownloaded,
+                                        account: metadata.account, fileName: metadata.fileName, serverUrl: metadata.serverUrl,
+                                        selector: metadata.sessionSelector, ocId: metadata.ocId, destination: nil, error: .success)
+            }
+            return (metadata.account, metadata.etag, metadata.date as Date, metadata.size, .success)
+        }
+#endif
         if metadata.status == global.metadataStatusDownloading || metadata.status == global.metadataStatusUploading {
             return(metadata.account, metadata.etag, metadata.date as Date, metadata.size, .success)
         }
@@ -92,6 +103,12 @@ extension NCNetworking {
                                   start: @escaping () -> Void = { }) async -> NKError {
         let fileNameLocalPath = utilityFileSystem.getDirectoryProviderStorageOcId(metadata.ocId, fileName: metadata.fileNameView, userId: metadata.userId, urlBase: metadata.urlBase)
 
+#if NC
+        if NCPDFEditStore.pending(metadata) != nil {
+            if metadata.isDownload { await NCManageDatabase.shared.clearMetadatasSessionAsync(ocId: metadata.ocId) }
+            return .success
+        }
+#endif
         start()
 
         let (task, error) = await backgroundSession.downloadAsync(serverUrlFileName: metadata.serverUrlFileName,
@@ -257,6 +274,9 @@ extension NCNetworking {
                 continue
             }
 
+#if NC
+            guard NCPDFEditStore.pending(metadata) == nil else { continue }
+#endif
             guard await isFileDifferent(ocId: file.ocId,
                                         fileName: file.fileName,
                                         etag: file.etag,

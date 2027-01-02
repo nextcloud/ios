@@ -64,6 +64,21 @@ extension NCNetworking: NCTransferDelegate {
                                                                                           fileName: metadata.fileNameView,
                                                                                           userId: metadata.userId,
                                                                                           urlBase: metadata.urlBase)
+                if metadata.isPDF {
+                    // Quick Look reads the ordinary provider cache. Restore a pinned save
+                    // first if a download or a cache eviction replaced the working file.
+                    do {
+                        if let store = NCPDFEditStore(metadata), let edit = try store.current(metadata.ocId) {
+                            try store.install(edit)
+                        }
+                    } catch {
+                        await showErrorBanner(windowScene: windowScene, error: NKError(error: error))
+                        return
+                    }
+                    let viewer = NCViewerQuickLook(with: URL(fileURLWithPath: fileNamePath), isEditingEnabled: true, metadata: metadata)
+                    controller.present(viewer, animated: true)
+                    return
+                }
                 // One stable copy per photo, so repeated edits overwrite it instead of piling up.
                 let directoryTemp = NSTemporaryDirectory() + "QuickLookEdit/" + metadata.ocId
                 try? FileManager.default.createDirectory(atPath: directoryTemp, withIntermediateDirectories: true)

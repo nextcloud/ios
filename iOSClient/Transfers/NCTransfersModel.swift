@@ -23,6 +23,7 @@ internal enum TransfersFilter: Sendable {
 }
 
 final class TransfersViewModel: ObservableObject, NCMetadataDownloadTransfersSuccessDelegate, NCMetadataUploadTransfersSuccessDelegate {
+    @Published private(set) var pdfTransfers: [NCPDFEditStore.Edit] = []
     @Published var metadatas: [tableMetadata] = []
     @Published var progressMap: [String: Float] = [:]
     @Published var showFlushMessage = false
@@ -98,10 +99,45 @@ final class TransfersViewModel: ObservableObject, NCMetadataDownloadTransfersSuc
             limit: transfersLimit
         )
 
+        let edits = pdfStore?.all() ?? []
+        let uploading = NCPDFEditSync.shared.uploading
+        func filter(_ edit: NCPDFEditStore.Edit) -> TransfersFilter {
+            if edit.id == uploading { return .progress }
+            return edit.failure == nil && edit.intent != .draft ? .waiting : .error
+        }
+        pdfTransfers = edits.filter { filter($0) == selectedFilter }
         metadatas = result.metadatas
-        inWaitingCount = result.inWaiting
-        inProgressCount = result.inProgress
-        inErrorCount = result.inError
+        inWaitingCount = result.inWaiting + edits.filter { filter($0) == .waiting }.count
+        inProgressCount = result.inProgress + edits.filter { filter($0) == .progress }.count
+        inErrorCount = result.inError + edits.filter { filter($0) == .error }.count
+    }
+
+    private var pdfStore: NCPDFEditStore? {
+        NCPDFEditStore(account: session.account, userId: session.userId, urlBase: session.urlBase)
+    }
+
+    func exportURL(_ edit: NCPDFEditStore.Edit) -> URL? {
+        guard !NCBrandOptions.shared.disable_openin_file else { return nil }
+        return pdfStore?.payload(edit)
+    }
+
+    @MainActor
+    func retryPDF(_ edit: NCPDFEditStore.Edit) {
+        NCPDFEditSync.shared.retry(edit, account: session.account)
+    }
+
+    @MainActor
+    func discardPDF(_ edit: NCPDFEditStore.Edit) async {
+        guard let store = pdfStore, NCPDFEditSync.shared.uploading != edit.id else { return }
+        do {
+            try store.discard(edit)
+            await loadTransfers()
+            await networking.transferDispatcher.notifyAllDelegatesAsync { delegate in
+                delegate.transferReloadDataSource(serverUrl: edit.serverUrl, requestData: true, status: nil)
+            }
+        } catch {
+            nkLog(error: "Could not discard the PDF edit: \(error)")
+        }
     }
 
     func cancel(item: tableMetadata) async {

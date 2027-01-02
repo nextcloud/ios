@@ -60,6 +60,9 @@ class NCViewerPDF: UIViewController, NCViewerPDFSearchDelegate {
                                                                              fileName: metadata.fileNameView,
                                                                              userId: metadata.userId,
                                                                              urlBase: metadata.urlBase)
+            if let pinned = NCPDFEditStore.pending(metadata) {
+                filePath = pinned.path
+            }
             pdfDocument = PDFDocument(url: URL(fileURLWithPath: filePath))
             documentModificationDate = fileModificationDate()
 
@@ -531,6 +534,15 @@ extension NCViewerPDF {
 
     /// Shows the new content when the local copy was replaced, for example after saving an edit made with QuickLook.
     private func reloadDocumentIfChanged() {
+        if let metadata, !filePath.isEmpty {
+            let path = NCPDFEditStore.pending(metadata)?.path ?? NCUtilityFileSystem().getDirectoryProviderStorageOcId(
+                metadata.ocId, fileName: metadata.fileNameView, userId: metadata.userId, urlBase: metadata.urlBase)
+            if path != filePath {
+                filePath = path
+                reloadDocument()
+                return
+            }
+        }
         guard !filePath.isEmpty,
               let date = fileModificationDate(),
               date != documentModificationDate else {

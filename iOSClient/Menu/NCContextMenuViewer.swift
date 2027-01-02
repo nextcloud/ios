@@ -37,6 +37,9 @@ class NCContextMenuViewer: NSObject {
     func viewMenu(preferredTopElementSize: UIMenu.ElementSize = .medium, onToggleFavorite: (() -> Void)? = nil) -> UIMenu? {
         guard let controller,
               let capabilities = NCNetworking.shared.capabilities[metadata.account] else {
+            if !webView, !metadata.isSharedAlbumPhoto, metadata.isPDF, metadata.isModifiableWithQuickLook, utilityFileSystem.fileProviderStorageExists(metadata) {
+                return UIMenu(children: [makeModifyWithQuickLook()])
+            }
             return nil
         }
 
@@ -109,7 +112,7 @@ class NCContextMenuViewer: NSObject {
 
         if !webView, isFileOfAccount,
            metadata.isModifiableWithQuickLook,
-           NCNetworking.shared.isOnline || utilityFileSystem.fileSizeIfExists(metadata) {
+           NCNetworking.shared.isOnline || utilityFileSystem.fileSizeIfExists(metadata) || NCPDFEditStore.pending(metadata) != nil {
             editingActions.append(makeModifyWithQuickLook())
         }
 
@@ -302,7 +305,7 @@ class NCContextMenuViewer: NSObject {
             image: utility.loadImage(named: "pencil.tip.crop.circle", colors: [NCBrandColor.shared.iconImageColor])
         ) { _ in
             Task {
-                if !self.utilityFileSystem.fileSizeIfExists(self.metadata) {
+                if !self.utilityFileSystem.fileSizeIfExists(self.metadata), NCPDFEditStore.pending(self.metadata) == nil {
                     // Only a preview is on the device: let the media viewer download the original first.
                     guard let viewer = self.viewController as? NCMediaViewerHostingController,
                           await viewer.downloadOriginalForEditing(self.metadata) else {
