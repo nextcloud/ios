@@ -35,6 +35,8 @@ struct NCSidebarView: View {
     let openRecent: () -> Void
     let openShares: () -> Void
     let openGroupfolders: () -> Void
+    let openTeams: () -> Void
+    let openTeam: (NKTeam) -> Void
     let openTransfers: () -> Void
     let openOffline: () -> Void
     let openTrash: () -> Void
@@ -70,6 +72,10 @@ struct NCSidebarView: View {
     /// starts with the rows the column shows, instead of adding Shares and Team folders a moment later.
     private static var knownCapabilities: [String: NKCapabilities.Capabilities] = [:]
     @State private var notificationCount: Int?
+    @State private var savedTeams: [TableTeam] = []
+    @State private var syncedTeams: [String: NKTeam] = [:]
+    @State private var isSyncingTeams = false
+    @State private var teamsCollapsed = NCPreferences().sidebarTeamsCollapsed
     @State private var isVisible = false
     @State private var isClosing = false
     /// Opening from the column: what the column does not show (titles, the rows below Transfers) shows
@@ -79,6 +85,11 @@ struct NCSidebarView: View {
     @State private var hidesBeyondRail = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
+
+    /// Invitations first, then a few of the user's teams; the rest are under All teams.
+    private var sidebarTeams: ArraySlice<TableTeam> {
+        savedTeams.prefix(5)
+    }
 
     private var activeAccount: String {
         updatedAccount ?? account
@@ -212,6 +223,8 @@ struct NCSidebarView: View {
             // Hide the previous account's actions while loading the new cached capabilities.
             updatedAccount = account
             externalSites = []
+            savedTeams = []
+            syncedTeams = [:]
             autoUploadEnabled = nil
             autoUploadCounter.stop(reset: true)
             quotaDescription = ""
@@ -248,6 +261,37 @@ struct NCSidebarView: View {
                 await updateTransfersSubtitle()
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
             }
+        }
+        .task(id: "\(activeAccount)-\(capabilitiesRevision)") {
+            // The column doesn't show the teams.
+            guard !isRail else { return }
+
+            let account = activeAccount
+            savedTeams = await NCManageDatabase.shared.getTeamsAsync(account: account)
+
+            guard !Task.isCancelled else { return }
+
+            isSyncingTeams = true
+
+            let result = await NextcloudKit.shared.getTeams(account: account)
+
+            guard !Task.isCancelled else { return }
+
+            isSyncingTeams = false
+
+            // Not found means Teams is gone from the server, so saved teams go too; other failures keep them.
+            guard result.error == .success || result.error.kind == .notFound else { return }
+
+            let sections = NCTeamsSections(teams: result.teams ?? [])
+            let teams = sections.invitations + sections.myTeams
+
+            await NCManageDatabase.shared.setTeamsAsync(account: account, teams: teams)
+            let saved = await NCManageDatabase.shared.getTeamsAsync(account: account)
+
+            guard !Task.isCancelled else { return }
+
+            savedTeams = saved
+            syncedTeams = Dictionary(teams.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         }
         .task(id: "\(activeAccount)-\(capabilitiesRevision)") {
             // Account changes and server updates cancel the previous read automatically.
@@ -342,8 +386,35 @@ struct NCSidebarView: View {
                                 .accessibilityIdentifier("sidebarTransfers")
                             // Not in the column: they fade in as the sidebar opens from it.
                             Group {
+                                teamsHeader
+                                if !teamsCollapsed {
+                                    ForEach(sidebarTeams, id: \.id) { saved in
+                                        // A saved team opens only once the server confirms it.
+                                        let team = syncedTeams[saved.id]
+
+                                        sidebarItem(Text(verbatim: saved.displayName),
+                                                    icon: NCTeamAvatarView(source: .team(id: saved.id),
+                                                                           displayName: saved.displayName,
+                                                                           session: NCSession.shared.getSession(account: activeAccount),
+                                                                           size: 28),
+                                                    subtitle: saved.isInvitation ? NSLocalizedString("_teams_invited_", comment: "") : nil) {
+                                            if let team {
+                                                openTeam(team)
+                                            }
+                                        }
+                                        .disabled(team == nil)
+                                        .opacity(team == nil ? 0.4 : 1)
+                                        .accessibilityIdentifier("sidebarTeam-\(saved.id)")
+                                    }
+                                    sidebarItem(Text("_teams_all_"),
+                                                icon: Image(systemName: "person.3").resizable().scaledToFit().frame(width: 28),
+                                                isSelected: selectedDestination == "sidebarTeams",
+                                                showsDisclosure: true,
+                                                action: openTeams)
+                                        .accessibilityIdentifier("sidebarTeams")
+                                }
                                 sectionTitle("_media_", top: 20)
-                                sidebarItem("_auto_upload_folder_", icon: autoUploadIcon, subtitle: autoUploadSubtitle, action: openAutoUpload)
+                                sidebarItem(Text("_auto_upload_folder_"), icon: autoUploadIcon, subtitle: autoUploadSubtitle, action: openAutoUpload)
                                     .accessibilityIdentifier("sidebarAutoUpload")
                                 sidebarItem("_scanned_images_", systemImage: "doc.text.viewfinder", isSelected: false, action: openScannedImages)
                                     .accessibilityIdentifier("sidebarScannedImages")
@@ -656,16 +727,51 @@ struct NCSidebarView: View {
             .accessibilityHidden(isRail)
     }
 
+    /// The Teams section's title, which folds the section away.
+    private var teamsHeader: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy) {
+                teamsCollapsed.toggle()
+            }
+
+            NCPreferences().sidebarTeamsCollapsed = teamsCollapsed
+        } label: {
+            HStack {
+                Text("_teams_")
+                Spacer()
+                if isSyncingTeams {
+                    ProgressView()
+                        .controlSize(.mini)
+                }
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .rotationEffect(.degrees(teamsCollapsed ? -90 : 0))
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, alignsWithRail ? 20 : 32)
+        .padding(.trailing, 32)
+        .padding(.top, 20)
+        .padding(.bottom, 8)
+        .accessibilityLabel(String(format: NSLocalizedString(teamsCollapsed ? "_share_expand_folder_" : "_share_collapse_folder_", comment: ""),
+                                   NSLocalizedString("_teams_", comment: "")))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("sidebarTeamsHeader")
+    }
+
     /// A fixed icon column keeps every destination's title aligned.
     private func sidebarItem(_ title: LocalizedStringKey, systemImage: String, isSelected: Bool, subtitle: String? = nil, action: @escaping () -> Void) -> some View {
-        sidebarItem(title, icon: Image(systemName: systemImage).font(.system(size: 20, weight: .regular)), isSelected: isSelected, subtitle: subtitle, action: action)
+        sidebarItem(Text(title), icon: Image(systemName: systemImage).font(.system(size: 20, weight: .regular)), isSelected: isSelected, subtitle: subtitle, action: action)
     }
 
     private func sidebarApp(_ title: LocalizedStringKey, image: String, action: @escaping () -> Void) -> some View {
-        sidebarItem(title, icon: Image(image).resizable().scaledToFit().frame(width: 20, height: 20), action: action)
+        sidebarItem(Text(title), icon: Image(image).resizable().scaledToFit().frame(width: 20, height: 20), action: action)
     }
 
-    private func sidebarItem<Icon: View>(_ title: LocalizedStringKey, icon: Icon, isSelected: Bool = false, subtitle: String? = nil, action: @escaping () -> Void) -> some View {
+    private func sidebarItem<Icon: View>(_ title: Text, icon: Icon, isSelected: Bool = false, subtitle: String? = nil, showsDisclosure: Bool = false, action: @escaping () -> Void) -> some View {
         Button {
             // The docked sidebar and the column stay beside the content while it changes.
             if isPinned {
@@ -677,7 +783,7 @@ struct NCSidebarView: View {
             HStack(spacing: 12) {
                 icon.frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    title
                         .font(.callout)
                         .fontWeight(isSelected ? .semibold : .regular)
                     if let subtitle {
@@ -690,6 +796,13 @@ struct NCSidebarView: View {
                 // The column keeps the titles' room, so its rows are as tall as the sidebar's;
                 // opening from it, they fade in rather than showing a sliver inside it.
                 .opacity(beyondRailOpacity)
+                if showsDisclosure {
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Beside the column, the icon centers in its lane, 32 points from the edge.

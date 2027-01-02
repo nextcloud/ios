@@ -256,7 +256,7 @@ final class NCManageDatabase: @unchecked Sendable {
             // Other server data
             tableActivity.self, tableActivityLatestId.self, tableActivityPreview.self, tableActivitySubjectRich.self,
             tableAvatar.self, tableComments.self, tableDashboardWidget.self, tableDashboardWidgetButton.self,
-            tableExternalSites.self, TableGroupfolders.self, TableGroupfoldersGroups.self,
+            tableExternalSites.self, TableGroupfolders.self, TableGroupfoldersGroups.self, TableTeam.self,
             // Place names from the system geocoder
             tableGPS.self
         ]
@@ -323,6 +323,7 @@ final class NCManageDatabase: @unchecked Sendable {
         self.clearTable(tableGPS.self, account: nil)
         self.clearTable(TableGroupfolders.self, account: account)
         self.clearTable(TableGroupfoldersGroups.self, account: account)
+        self.clearTable(TableTeam.self, account: account)
         self.clearTable(NCDBLayoutForView.self, account: account)
         self.clearTable(tableLivePhoto.self, account: account)
         self.clearTable(tableLocalFile.self, account: account)

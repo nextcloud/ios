@@ -921,6 +921,50 @@
 
 "_background_upload_job_missing_" = "Upload failed. Please retry.";
 
+// MARK: Teams
+
+"_teams_"                                   = "Teams";
+"_teams_all_"                               = "All teams";
+"_teams_invited_"                           = "Invited";
+"_teams_my_teams_"                          = "My teams";
+"_teams_invitations_"                       = "Invitations";
+"_teams_invitation_accept_"                 = "Accept";
+"_teams_invitation_decline_"                = "Decline";
+"_teams_invitation_accept_failed_"          = "Could not accept invitation";
+"_teams_invitation_decline_failed_"         = "Could not decline invitation";
+"_teams_create_"                            = "Create team";
+"_teams_name_hint_"                         = "Team name";
+"_teams_empty_"                             = "No teams yet";
+"_teams_search_hint_"                       = "Search teams";
+"_teams_search_no_results_"                 = "No teams found";
+"_teams_load_failed_"                       = "Could not load teams";
+"_teams_create_failed_"                     = "Could not create team";
+"_teams_error_invalid_name_"                = "This team name is not allowed";
+"_teams_error_create_not_allowed_"          = "You are not allowed to create teams";
+"_teams_error_not_available_"               = "Teams are not available on this server";
+"_teams_error_too_many_requests_"           = "Too many teams created in a short time. Try again in a minute.";
+"_team_tab_resources_"                      = "Resources";
+"_team_tab_members_"                        = "Members";
+"_team_settings_"                           = "Team settings";
+"_team_resources_empty_"                    = "Nothing shared with this team yet";
+"_team_folder_"                             = "Team folder";
+"_team_members_empty_"                      = "No members";
+"_team_members_search_hint_"                = "Search among current members";
+"_team_members_search_no_results_"          = "No members found matching your search";
+"_team_load_failed_"                        = "Could not load team";
+"_team_error_not_found_"                    = "Team not found";
+"_team_pending_approval_"                   = "Your request to join this team is pending approval";
+"_team_add_member_"                         = "Add member";
+"_team_add_member_hint_"                    = "Search users, groups or email";
+"_team_add_member_failed_"                  = "Could not add member";
+"_team_error_add_member_not_allowed_"       = "You are not allowed to add members to this team";
+"_team_error_add_member_invalid_"           = "This member cannot be added to the team";
+"_team_role_owner_"                         = "Owner";
+"_team_role_admin_"                         = "Admin";
+"_team_role_moderator_"                     = "Moderator";
+"_team_role_member_"                        = "Member";
+"_team_role_pending_"                       = "Pending";
+
 // MARK: Error messages
 
 "_error_title_upload_" = "Couldn't upload “%@”";

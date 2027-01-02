@@ -22,14 +22,13 @@ class NCViewer: NSObject {
         // URL
         if metadata.classFile == NKTypeClassFile.url.rawValue,
            !NCUtilityFileSystem().isDirectoryE2EE(serverUrl: metadata.serverUrl, urlBase: session.urlBase, userId: session.userId, account: session.account) {
-            // nextcloudtalk://open-conversation?server={serverURL}&user={userId}&withRoomToken={roomToken}
             if metadata.name == NCGlobal.shared.talkName {
                 let pathComponents = metadata.url.components(separatedBy: "/")
                 if pathComponents.contains("call") {
                     let talkComponents = pathComponents.last?.components(separatedBy: "#")
                     if let roomToken = talkComponents?.first {
-                        let urlString = "nextcloudtalk://open-conversation?server=\(session.urlBase)&user=\(session.userId)&withRoomToken=\(roomToken)"
-                        if let url = URL(string: urlString), UIApplication.shared.canOpenURL(url) {
+                        if let url = NCTalkLink.conversation(urlBase: session.urlBase, userId: session.userId, roomToken: roomToken),
+                           UIApplication.shared.canOpenURL(url) {
                             await UIApplication.shared.open(url)
                         }
                     }

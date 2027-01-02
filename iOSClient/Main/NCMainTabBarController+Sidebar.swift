@@ -4,6 +4,7 @@
 
 import SwiftUI
 import UIKit
+import NextcloudKit
 
 extension NCMainTabBarController {
     /// - Parameter interactive: the opening drag widens it out of the column; otherwise it widens by itself.
@@ -145,6 +146,12 @@ extension NCMainTabBarController {
         }, openGroupfolders: { [weak self] in
             self?.removeSidebar()
             self?.openSidebarCollection(storyboard: "NCGroupfolders")
+        }, openTeams: { [weak self] in
+            self?.removeSidebar()
+            self?.openSidebarTeams()
+        }, openTeam: { [weak self] team in
+            self?.removeSidebar()
+            self?.openSidebarTeams(showing: team)
         }, openTransfers: { [weak self] in
             self?.removeSidebar()
             self?.openSidebarTransfers()
@@ -197,6 +204,8 @@ extension NCMainTabBarController {
             return "sidebarTrash"
         case is UIHostingController<TransfersView>:
             return "sidebarTransfers"
+        case is UIHostingController<NCTeamsView>:
+            return "sidebarTeams"
         default:
             return nil
         }
@@ -368,6 +377,35 @@ extension NCMainTabBarController {
             return
         }
         selectSidebarDestination(navigationController)
+    }
+
+    /// Opens the Teams list, pushing `team` unless it is an invitation, which is answered from the list.
+    private func openSidebarTeams(showing team: NKTeam? = nil) {
+        let model = NCTeamsModel(session: NCSession.shared.getSession(controller: self), sceneIdentifier: sceneIdentifier)
+
+        let hostingController = UIHostingController(rootView: NCTeamsView(model: model))
+        hostingController.title = NSLocalizedString("_teams_", comment: "")
+        hostingController.navigationItem.largeTitleDisplayMode = .never
+
+        hostingController.navigationItem.rightBarButtonItem = UIBarButtonItem(
+            image: UIImage(systemName: "plus"),
+            primaryAction: UIAction { [weak model] _ in
+                model?.isCreatingTeam = true
+            }
+        )
+        hostingController.navigationItem.rightBarButtonItem?.accessibilityLabel = NSLocalizedString("_teams_create_", comment: "")
+
+        let navigationController = NCTeamsNavigationController(rootViewController: hostingController)
+
+        model.openTeam = { [weak navigationController] team in
+            navigationController?.showTeam(team)
+        }
+
+        selectSidebarDestination(navigationController)
+
+        if let team, !team.isInvitation {
+            navigationController.showTeam(team, animated: false)
+        }
     }
 
     func openSidebarTransfers() {

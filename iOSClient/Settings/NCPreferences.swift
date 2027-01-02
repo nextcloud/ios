@@ -101,6 +101,15 @@ final class NCPreferences: NSObject {
         }
     }
 
+    var sidebarTeamsCollapsed: Bool {
+        get {
+            return getBoolPreference(key: "sidebarTeamsCollapsed", defaultValue: false)
+        }
+        set {
+            setUserDefaults(newValue, forKey: "sidebarTeamsCollapsed")
+        }
+    }
+
     var typeFilterScanDocument: NCGlobal.TypeFilterScanDocument {
         get {
             let rawValue = getStringPreference(key: "ScanDocumentTypeFilter", defaultValue: NCGlobal.TypeFilterScanDocument.original.rawValue)
